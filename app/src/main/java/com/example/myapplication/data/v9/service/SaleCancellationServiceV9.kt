@@ -111,15 +111,15 @@ class SaleCancellationServiceV9(
             if (batch.itemId != movement.itemId || batch.unitCost < 0L) {
                 return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             }
+            if (movementDao.isSaleBlockedByPurchaseCorrection(batchId, movement.movementId)) {
+                return@withTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
+            }
             val expectedFrozenCost = BigInteger.valueOf(allocation.qtyBase)
                 .multiply(BigInteger.valueOf(batch.unitCost))
             if (expectedFrozenCost != BigInteger.valueOf(allocation.costFrozen) ||
                 expectedFrozenCost > BigInteger.valueOf(Long.MAX_VALUE)
             ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
 
-            if (movementDao.isSaleBlockedByPurchaseCorrection(batchId, movement.movementId)) {
-                return@withTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
-            }
 
             val expectedCurrentCost = BigInteger.valueOf(batch.qtyRemaining)
                 .multiply(BigInteger.valueOf(batch.unitCost))

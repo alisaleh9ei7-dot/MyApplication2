@@ -1,0 +1,52 @@
+package com.example.myapplication.data.v9.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import com.example.myapplication.data.v9.entity.BatchEntity
+import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
+import com.example.myapplication.data.v9.entity.PurchaseLineEntity
+
+@Dao
+interface PurchaseDaoV9 {
+    @Insert
+    suspend fun insertInvoice(invoice: PurchaseInvoiceEntity): Long
+
+    @Insert
+    suspend fun insertLine(line: PurchaseLineEntity): Long
+
+    @Insert
+    suspend fun insertBatch(batch: BatchEntity): Long
+
+    @Query("SELECT * FROM purchase_invoices WHERE purchaseId = :purchaseId LIMIT 1")
+    suspend fun getInvoice(purchaseId: Long): PurchaseInvoiceEntity?
+
+    @Query("SELECT * FROM purchase_lines WHERE purchaseId = :purchaseId ORDER BY lineId")
+    suspend fun linesFor(purchaseId: Long): List<PurchaseLineEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = :purchaseId))")
+    suspend fun hasPurchaseBatches(purchaseId: Long): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM stock_movements WHERE type = 'PURCHASE' AND invoiceRef = :purchaseRef)")
+    suspend fun hasPurchaseMovements(purchaseRef: String): Boolean
+
+    @Query("""UPDATE purchase_lines SET paidQty = :paidQty, freeQty = :freeQty,
+        lineTotal = :lineTotal, unitCost = :unitCost,
+        initialRoundingDelta = :roundingDelta
+        WHERE lineId = :lineId AND purchaseId = :purchaseId""")
+    suspend fun updateCalculatedLine(
+        lineId: Long,
+        purchaseId: Long,
+        paidQty: Long,
+        freeQty: Long,
+        lineTotal: Long,
+        unitCost: Long,
+        roundingDelta: Long
+    ): Int
+
+    /** Must be the final state transition in the purchase-confirmation transaction. */
+    @Query("""UPDATE purchase_invoices SET status = 'CONFIRMED', confirmedAt = :confirmedAt,
+        netTotal = :netTotal WHERE purchaseId = :purchaseId AND status = 'DRAFT'
+        AND confirmedAt IS NULL""")
+    suspend fun confirmDraft(purchaseId: Long, confirmedAt: Long, netTotal: Long): Int
+}

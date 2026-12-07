@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.example.myapplication.data.v9.dao.BatchDaoV9
 import com.example.myapplication.data.v9.dao.ItemDaoV9
+import com.example.myapplication.data.v9.dao.PurchaseDaoV9
 import com.example.myapplication.data.v9.dao.SalesDaoV9
 import com.example.myapplication.data.v9.dao.StockMovementDaoV9
 import com.example.myapplication.data.v9.entity.*
@@ -31,6 +32,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     abstract fun itemDao(): ItemDaoV9
     abstract fun batchDao(): BatchDaoV9
     abstract fun salesDao(): SalesDaoV9
+    abstract fun purchaseDao(): PurchaseDaoV9
     abstract fun stockMovementDao(): StockMovementDaoV9
 
     companion object {
