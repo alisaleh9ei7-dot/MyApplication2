@@ -26,82 +26,70 @@ object PurchaseCorrectionCalculator {
         baseUnitsPerBox: Long
     ): PurchaseCorrectionCalculation {
 
-        require(currentLineCost >= 0L)
-        require(currentQty > 0L)
-        require(costRemaining in 0..currentLineCost)
-        require(qtyRemaining in 0..currentQty)
-        require(previousUnitCost >= 0L)
-        require(correctedPaidBoxes >= 0L)
-        require(correctedFreeBoxes >= 0L)
-        require(correctedUnitPurchasePrice >= 0L)
-        require(baseUnitsPerBox > 0L)
+        require(currentLineCost >= 0L) { "Current line cost must be non-negative" }
+        require(currentQty > 0L) { "Current quantity must be positive" }
+        // Cost remaining can exceed the supplier line total because unitCost is rounded
+        // to Money.SCALE and the rounding difference is tracked separately.
+        require(costRemaining >= 0L) { "Remaining cost must be non-negative" }
+        require(qtyRemaining in 0..currentQty) { "Remaining quantity is out of range" }
+        require(previousUnitCost >= 0L) { "Previous unit cost must be non-negative" }
+        require(correctedPaidBoxes >= 0L) { "Paid boxes must be non-negative" }
+        require(correctedFreeBoxes >= 0L) { "Free boxes must be non-negative" }
+        require(correctedUnitPurchasePrice >= 0L) { "Purchase price must be non-negative" }
+        require(baseUnitsPerBox > 0L) { "Base units per box must be positive" }
 
         val qCur = BigInteger.valueOf(currentQty)
         val lCur = BigInteger.valueOf(currentLineCost)
         val costRem = BigInteger.valueOf(costRemaining)
         val qtyRem = BigInteger.valueOf(qtyRemaining)
+        val previousUnitCostValue = BigInteger.valueOf(previousUnitCost)
+
+        // The current batch balance must agree with its fixed unit cost.
+        // Use BigInteger for the multiplication so the validation itself cannot overflow.
+        require(
+            qtyRem.multiply(previousUnitCostValue) == costRem
+        ) {
+            "Remaining cost does not match remaining quantity × previous unit cost"
+        }
 
         val paidBoxes = BigInteger.valueOf(correctedPaidBoxes)
         val freeBoxes = BigInteger.valueOf(correctedFreeBoxes)
         val unitPrice = BigInteger.valueOf(correctedUnitPurchasePrice)
         val unitsPerBox = BigInteger.valueOf(baseUnitsPerBox)
 
-        // صافي الكمية المباعة بعد الإلغاءات.
+        // Net sold quantity after sales cancellations.
         val soldQty = qCur.subtract(qtyRem)
 
-        // إجمالي الكمية وقيمة المورد بعد التصحيح.
-        val q1 = paidBoxes
-            .add(freeBoxes)
-            .multiply(unitsPerBox)
-
+        // Corrected received quantity and supplier line total.
+        val q1 = paidBoxes.add(freeBoxes).multiply(unitsPerBox)
         val l1 = paidBoxes.multiply(unitPrice)
 
-        require(q1.signum() > 0) {
-            "Corrected quantity must be positive"
-        }
+        require(q1.signum() > 0) { "Corrected quantity must be positive" }
+        require(q1 >= soldQty) { "Corrected quantity is less than net sold quantity" }
 
-        require(q1 >= soldQty) {
-            "Corrected quantity is less than net sold quantity"
-        }
+        // These are stored Long values in the correction line; reject overflow now.
+        q1.longValueExact()
+        l1.longValueExact()
 
-        // تكلفة الوحدة المصححة بوحدة Money.SCALE.
+        // Corrected unit cost in Money.SCALE=1000 using integer HALF_UP.
         val correctedUnitCost = roundHalfUp(l1, q1)
 
-        // الكمية المتبقية بعد التصحيح.
         val newQtyRemaining = q1.subtract(soldQty)
+        val newRemainingCost = newQtyRemaining.multiply(correctedUnitCost)
+        // The resulting batch cost is persisted as Long independently of its delta.
+        newRemainingCost.longValueExact()
 
-        // تكلفة المخزون المتبقي وفق تكلفة الوحدة الجديدة.
-        val newRemainingCost = newQtyRemaining
-            .multiply(correctedUnitCost)
-
-        val previousUnitCostValue =
-            BigInteger.valueOf(previousUnitCost)
-
-        // فرق تكلفة المخزون المتبقي.
-        val remainingCostDelta =
-            newRemainingCost.subtract(costRem)
-
-        // تسوية صافي الجزء المباع في فترة التصحيح.
+        val remainingCostDelta = newRemainingCost.subtract(costRem)
         val soldCostAdjustment = soldQty.multiply(
             correctedUnitCost.subtract(previousUnitCostValue)
         )
-
-        // فرق ذمة المورد.
-        val lineSupplierAmountDelta =
-            l1.subtract(lCur)
-
-        // فرق التقريب/المطابقة.
+        val lineSupplierAmountDelta = l1.subtract(lCur)
         val roundingDelta = lineSupplierAmountDelta
             .subtract(remainingCostDelta)
             .subtract(soldCostAdjustment)
-
-        // فرق الكمية المستلمة.
         val qtyDeltaBase = q1.subtract(qCur)
 
-        // تحقق من تطابق فرق الكمية.
-        check(
-            newQtyRemaining.subtract(qtyRem) == qtyDeltaBase
-        ) {
+        check(newQtyRemaining.subtract(qtyRem) == qtyDeltaBase) {
             "Quantity delta invariant failed"
         }
 
@@ -109,12 +97,9 @@ object PurchaseCorrectionCalculator {
             correctedUnitCost = correctedUnitCost.longValueExact(),
             newQtyRemaining = newQtyRemaining.longValueExact(),
             qtyDeltaBase = qtyDeltaBase.longValueExact(),
-            lineSupplierAmountDelta =
-                lineSupplierAmountDelta.longValueExact(),
-            remainingCostDelta =
-                remainingCostDelta.longValueExact(),
-            soldCostAdjustment =
-                soldCostAdjustment.longValueExact(),
+            lineSupplierAmountDelta = lineSupplierAmountDelta.longValueExact(),
+            remainingCostDelta = remainingCostDelta.longValueExact(),
+            soldCostAdjustment = soldCostAdjustment.longValueExact(),
             roundingDelta = roundingDelta.longValueExact()
         )
     }
