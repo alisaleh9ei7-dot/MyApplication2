@@ -1,0 +1,278 @@
+package com.example.myapplication.data.v9.service
+
+import androidx.room.withTransaction
+import com.example.myapplication.core.AppClock
+import com.example.myapplication.core.SystemAppClock
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.BatchEntity
+import com.example.myapplication.data.v9.entity.MovementType
+import com.example.myapplication.data.v9.entity.SaleAllocationEntity
+import com.example.myapplication.data.v9.entity.SaleStatus
+import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
+import com.example.myapplication.data.v9.entity.SalesLineEntity
+import com.example.myapplication.data.v9.entity.StockMovementEntity
+import com.example.myapplication.data.v9.entity.UnitType
+import java.math.BigInteger
+import java.time.Instant
+
+sealed interface SaleConfirmationResultV9 {
+    data class Confirmed(val saleId: Long, val allocationCount: Int) : SaleConfirmationResultV9
+    data object InvoiceNotFound : SaleConfirmationResultV9
+    data object AlreadyConfirmed : SaleConfirmationResultV9
+    data object AlreadyCancelled : SaleConfirmationResultV9
+    data object EmptyInvoice : SaleConfirmationResultV9
+    data object InvalidInvoiceTotals : SaleConfirmationResultV9
+    data object InvalidSaleLine : SaleConfirmationResultV9
+    data object InvalidBatchCostBalance : SaleConfirmationResultV9
+    data class ItemUnavailable(val itemId: Long) : SaleConfirmationResultV9
+    data class ItemFactorMismatch(val itemId: Long) : SaleConfirmationResultV9
+    data class BatchFactorMismatch(val itemId: Long, val batchId: Long) : SaleConfirmationResultV9
+    data class InsufficientStock(
+        val itemId: Long,
+        val requestedBaseQty: Long,
+        val availableBaseQty: Long
+    ) : SaleConfirmationResultV9
+}
+
+/** V9 sale posting: allocation, batch balance and immutable SALE movement are atomic. */
+class SaleServiceV9(
+    private val database: PharmacyDatabaseV9,
+    private val clock: AppClock = SystemAppClock
+) {
+    suspend fun confirmPendingSale(saleId: Long): SaleConfirmationResultV9 {
+        return try {
+            database.withTransaction {
+                val salesDao = database.salesDao()
+                val batchDao = database.batchDao()
+                val itemDao = database.itemDao()
+                val movementDao = database.stockMovementDao()
+
+                val invoice = salesDao.getInvoice(saleId)
+                    ?: return@withTransaction SaleConfirmationResultV9.InvoiceNotFound
+                when (invoice.status) {
+                    SaleStatus.CONFIRMED -> return@withTransaction SaleConfirmationResultV9.AlreadyConfirmed
+                    SaleStatus.CANCELLED -> return@withTransaction SaleConfirmationResultV9.AlreadyCancelled
+                    SaleStatus.PENDING -> Unit
+                }
+
+                val lines = salesDao.linesFor(saleId).sortedBy { it.lineId }
+                if (lines.isEmpty()) return@withTransaction SaleConfirmationResultV9.EmptyInvoice
+                // A PENDING invoice must not already have posted stock or allocation rows.
+                if (salesDao.allocationsFor(saleId).isNotEmpty() ||
+                    movementDao.forSaleId(saleId).isNotEmpty()
+                ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                if (invoice.confirmedAt != null || invoice.cancelledAt != null ||
+                    invoice.cancelReason != null
+                ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                if (!validateInvoiceTotals(invoice, lines)) {
+                    return@withTransaction SaleConfirmationResultV9.InvalidInvoiceTotals
+                }
+
+                val now = clock.nowMillis()
+                if (now < 0L) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                val todayEpochDay = Instant.ofEpochMilli(now)
+                    .atZone(clock.timeZone().toZoneId())
+                    .toLocalDate()
+                    .toEpochDay()
+
+                // Plan the entire invoice first. Virtual balances handle multiple lines using one batch.
+                val virtualBalances = mutableMapOf<Long, VirtualBatchBalance>()
+                val planned = mutableListOf<PlannedAllocation>()
+
+                for (line in lines) {
+                    if (!isValidLine(line)) {
+                        return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                    }
+                    val item = itemDao.getById(line.itemId)
+                        ?: return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
+                    if (!item.isActive) {
+                        return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
+                    }
+                    val currentFactor = item.stripsPerBox ?: 1
+                    if (currentFactor != line.stripsPerBoxFrozen) {
+                        return@withTransaction SaleConfirmationResultV9.ItemFactorMismatch(line.itemId)
+                    }
+
+                    val eligible = batchDao.sellableFefo(line.itemId, todayEpochDay)
+                    val mismatched = eligible.firstOrNull { it.baseUnitsPerBox != line.stripsPerBoxFrozen.toLong() }
+                    if (mismatched != null) {
+                        return@withTransaction SaleConfirmationResultV9.BatchFactorMismatch(
+                            line.itemId, mismatched.batchId
+                        )
+                    }
+
+                    val available = sumAvailable(eligible, virtualBalances)
+                    if (available < line.baseQty) {
+                        return@withTransaction SaleConfirmationResultV9.InsufficientStock(
+                            line.itemId, line.baseQty, available
+                        )
+                    }
+
+                    var remaining = line.baseQty
+                    val takes = mutableListOf<LineTake>()
+                    for (batch in eligible) {
+                        if (remaining == 0L) break
+                        val balance = virtualBalances.getOrPut(batch.batchId) {
+                            val expectedCost = multiplyExactNonNegative(batch.qtyRemaining, batch.unitCost)
+                                ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                            if (batch.qtyRemaining < 0L || batch.costRemaining < 0L ||
+                                expectedCost != batch.costRemaining || batch.unitCost < 0L
+                            ) return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                            VirtualBatchBalance(batch.qtyRemaining, batch.costRemaining, batch.unitCost)
+                        }
+                        if (balance.qtyRemaining <= 0L) continue
+                        val takeQty = minOf(remaining, balance.qtyRemaining)
+                        val costOut = multiplyExactNonNegative(takeQty, balance.unitCost)
+                            ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                        if (costOut > balance.costRemaining) {
+                            return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                        }
+                        takes += LineTake(batch, takeQty, costOut)
+                        balance.qtyRemaining -= takeQty
+                        balance.costRemaining -= costOut
+                        remaining -= takeQty
+                    }
+                    if (remaining != 0L) {
+                        return@withTransaction SaleConfirmationResultV9.InsufficientStock(
+                            line.itemId, line.baseQty, line.baseQty - remaining
+                        )
+                    }
+
+                    val revenueShares = allocateRevenue(line.lineTotal, line.baseQty, takes)
+                    takes.forEachIndexed { index, take ->
+                        planned += PlannedAllocation(
+                            lineId = line.lineId,
+                            itemId = line.itemId,
+                            batch = take.batch,
+                            qtyBase = take.qty,
+                            revenueFrozen = revenueShares[index],
+                            costFrozen = take.cost
+                        )
+                    }
+                }
+
+                planned.forEach { allocation ->
+                    if (batchDao.deductIfAvailable(
+                            allocation.batch.batchId, allocation.qtyBase, allocation.costFrozen
+                        ) != 1
+                    ) {
+                        throw SaleConfirmationAbortV9(
+                            SaleConfirmationResultV9.InsufficientStock(
+                                allocation.itemId, allocation.qtyBase, 0L
+                            )
+                        )
+                    }
+                    val allocId = salesDao.insertAllocation(
+                        SaleAllocationEntity(
+                            lineId = allocation.lineId,
+                            batchId = allocation.batch.batchId,
+                            qtyBase = allocation.qtyBase,
+                            revenueFrozen = allocation.revenueFrozen,
+                            costFrozen = allocation.costFrozen
+                        )
+                    )
+                    movementDao.insert(
+                        StockMovementEntity(
+                            movementDate = now,
+                            type = MovementType.SALE,
+                            batchId = allocation.batch.batchId,
+                            itemId = allocation.itemId,
+                            qtyDelta = -allocation.qtyBase,
+                            costDelta = -allocation.costFrozen,
+                            invoiceRef = invoice.displayNo,
+                            saleId = invoice.saleId,
+                            allocId = allocId
+                        )
+                    )
+                }
+
+                // The status transition is deliberately the final write in this transaction.
+                if (salesDao.confirmPending(saleId, now) != 1) {
+                    throw SaleConfirmationAbortV9(SaleConfirmationResultV9.AlreadyConfirmed)
+                }
+                SaleConfirmationResultV9.Confirmed(saleId, planned.size)
+            }
+        } catch (abort: SaleConfirmationAbortV9) {
+            abort.result
+        }
+    }
+
+    private fun validateInvoiceTotals(invoice: SalesInvoiceEntity, lines: List<SalesLineEntity>): Boolean {
+        if (invoice.grossTotal < 0L || invoice.discountTotal < 0L || invoice.netTotal < 0L) return false
+        var gross = BigInteger.ZERO
+        var discount = BigInteger.ZERO
+        var net = BigInteger.ZERO
+        for (line in lines) {
+            if (!isValidLine(line)) return false
+            gross = gross.add(BigInteger.valueOf(line.unitPrice).multiply(BigInteger.valueOf(line.qty)))
+            discount = discount.add(BigInteger.valueOf(line.lineDiscount))
+            net = net.add(BigInteger.valueOf(line.lineTotal))
+        }
+        return gross == BigInteger.valueOf(invoice.grossTotal) &&
+            discount == BigInteger.valueOf(invoice.discountTotal) &&
+            net == BigInteger.valueOf(invoice.netTotal)
+    }
+
+    private fun isValidLine(line: SalesLineEntity): Boolean {
+        if (line.qty <= 0L || line.baseQty <= 0L || line.unitPrice < 0L ||
+            line.lineDiscount < 0L || line.lineTotal < 0L || line.stripsPerBoxFrozen < 1
+        ) return false
+        val gross = BigInteger.valueOf(line.unitPrice).multiply(BigInteger.valueOf(line.qty))
+        val net = gross.subtract(BigInteger.valueOf(line.lineDiscount))
+        if (net.signum() < 0 || net != BigInteger.valueOf(line.lineTotal)) return false
+        return when (line.unitType) {
+            UnitType.BOX -> BigInteger.valueOf(line.qty)
+                .multiply(BigInteger.valueOf(line.stripsPerBoxFrozen.toLong())) == BigInteger.valueOf(line.baseQty)
+            UnitType.STRIP -> line.stripsPerBoxFrozen >= 2 && line.baseQty == line.qty
+        }
+    }
+
+    private fun sumAvailable(
+        batches: List<BatchEntity>,
+        balances: Map<Long, VirtualBatchBalance>
+    ): Long {
+        val total = batches.fold(BigInteger.ZERO) { acc, batch ->
+            val qty = balances[batch.batchId]?.qtyRemaining ?: batch.qtyRemaining
+            acc.add(BigInteger.valueOf(qty.coerceAtLeast(0L)))
+        }
+        return total.min(BigInteger.valueOf(Long.MAX_VALUE)).longValueExact()
+    }
+
+    private fun multiplyExactNonNegative(a: Long, b: Long): Long? {
+        if (a < 0L || b < 0L) return null
+        val result = BigInteger.valueOf(a).multiply(BigInteger.valueOf(b))
+        return if (result > BigInteger.valueOf(Long.MAX_VALUE)) null else result.longValueExact()
+    }
+
+    /** Largest remainder; equal remainders retain FEFO allocation order. */
+    private fun allocateRevenue(total: Long, totalQty: Long, takes: List<LineTake>): List<Long> {
+        require(total >= 0L && totalQty > 0L && takes.isNotEmpty())
+        data class Share(val index: Int, val floor: Long, val remainder: BigInteger)
+        val denominator = BigInteger.valueOf(totalQty)
+        val shares = takes.mapIndexed { index, take ->
+            val division = BigInteger.valueOf(total)
+                .multiply(BigInteger.valueOf(take.qty)).divideAndRemainder(denominator)
+            Share(index, division[0].longValueExact(), division[1])
+        }
+        val result = shares.map { it.floor }.toMutableList()
+        val assigned = result.fold(BigInteger.ZERO) { acc, value -> acc.add(BigInteger.valueOf(value)) }
+        val remaining = BigInteger.valueOf(total).subtract(assigned).intValueExact()
+        shares.sortedWith(compareByDescending<Share> { it.remainder }.thenBy { it.index })
+            .take(remaining).forEach { result[it.index] = Math.addExact(result[it.index], 1L) }
+        return result
+    }
+
+    private data class VirtualBatchBalance(var qtyRemaining: Long, var costRemaining: Long, val unitCost: Long)
+    private data class LineTake(val batch: BatchEntity, val qty: Long, val cost: Long)
+    private data class PlannedAllocation(
+        val lineId: Long,
+        val itemId: Long,
+        val batch: BatchEntity,
+        val qtyBase: Long,
+        val revenueFrozen: Long,
+        val costFrozen: Long
+    )
+
+    private class SaleConfirmationAbortV9(val result: SaleConfirmationResultV9) :
+        RuntimeException(null, null, false, false)
+}
