@@ -152,9 +152,9 @@ class PurchaseServiceV9Test {
         )
 
         return sql.query(
-            "SELECT itemId FROM items WHERE tradeName = '$name' ORDER BY itemId DESC LIMIT 1"
+            "SELECT supplierId FROM suppliers WHERE name = 'Test Supplier' ORDER BY supplierId DESC LIMIT 1"
         ).use { c ->
-            check(c.moveToFirst())
+            check(c.moveToFirst()) { "supplier not found" }
             c.getLong(0)
         }
     }
@@ -172,8 +172,11 @@ class PurchaseServiceV9Test {
                isActive, createdAt, requiresExpiry)
                VALUES ('$name', '', '', '', '', '', NULL, NULL, 0, $stripsPerBox, NULL, 0, 1, 1000, ${if (requiresExpiry) 1 else 0})"""
         )
-        return sql.query("SELECT last_insert_rowid()").use { c ->
-            check(c.moveToFirst()); c.getLong(0)
+        return sql.query(
+            "SELECT itemId FROM items WHERE tradeName = '$name' ORDER BY itemId DESC LIMIT 1"
+        ).use { c ->
+            check(c.moveToFirst()) { "item '$name' not found" }
+            c.getLong(0)
         }
     }
 
