@@ -12,10 +12,8 @@ import com.example.myapplication.data.v9.entity.StockMovementEntity
 
 /**
  * Persistence surface for V9 purchase corrections.
- *
- * This DAO deliberately does not perform business calculations or confirmation
- * orchestration. Those belong to PurchaseCorrectionServiceV9 and must run in
- * one Room transaction.
+ * Business calculations and confirmation orchestration belong to the service.
+ * Draft mutations invalidate the preview in the same Room transaction.
  */
 @Dao
 interface PurchaseCorrectionDaoV9 {
@@ -24,7 +22,21 @@ interface PurchaseCorrectionDaoV9 {
     suspend fun insertCorrection(correction: PurchaseCorrectionEntity): Long
 
     @Insert
-    suspend fun insertCorrectionLine(line: PurchaseCorrectionLineEntity): Long
+    suspend fun insertCorrectionLineData(line: PurchaseCorrectionLineEntity): Long
+
+    @Transaction
+    suspend fun insertCorrectionLine(line: PurchaseCorrectionLineEntity): Long {
+        val parent = getCorrection(line.correctionId)
+            ?: throw IllegalArgumentException("Correction ${line.correctionId} does not exist")
+
+        check(
+            parent.status == "DRAFT" &&
+                    parent.confirmedAt == null &&
+                    parent.ledgerMark == 0L
+        ) { "Correction is not editable" }
+
+        return insertCorrectionLineData(line)
+    }
 
     @Query("SELECT * FROM purchase_corrections WHERE correctionId = :correctionId LIMIT 1")
     suspend fun getCorrection(correctionId: Long): PurchaseCorrectionEntity?
@@ -70,7 +82,10 @@ interface PurchaseCorrectionDaoV9 {
           AND correctionId = :correctionId
           AND EXISTS (
               SELECT 1 FROM purchase_corrections
-              WHERE correctionId = :correctionId AND status = 'DRAFT'
+              WHERE correctionId = :correctionId
+                AND status = 'DRAFT'
+                AND confirmedAt IS NULL
+                AND ledgerMark = 0
           )
     """)
     suspend fun saveLinePreviewSnapshot(
@@ -91,6 +106,21 @@ interface PurchaseCorrectionDaoV9 {
           AND status = 'DRAFT'
           AND confirmedAt IS NULL
           AND ledgerMark = 0
+          AND EXISTS (
+              SELECT 1 FROM purchase_correction_lines
+              WHERE correctionId = :correctionId
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM purchase_correction_lines
+              WHERE correctionId = :correctionId
+                AND (
+                    previewQtyReceived IS NULL
+                    OR previewQtyRemaining IS NULL
+                    OR previewCostRemaining IS NULL
+                    OR previewUnitCost IS NULL
+                    OR previewLastMovementId IS NULL
+                )
+          )
     """)
     suspend fun markPreviewed(
         correctionId: Long,
@@ -176,10 +206,7 @@ interface PurchaseCorrectionDaoV9 {
             roundingDelta = roundingDelta
         )
 
-        if (changed == 1) {
-            invalidateCorrectionPreview(correctionId)
-        }
-
+        if (changed == 1) invalidateCorrectionPreview(correctionId)
         return changed
     }
 
@@ -199,11 +226,7 @@ interface PurchaseCorrectionDaoV9 {
     @Transaction
     suspend fun deleteDraftLines(correctionId: Long): Int {
         val deleted = deleteDraftLinesData(correctionId)
-
-        if (deleted > 0) {
-            invalidateCorrectionPreview(correctionId)
-        }
-
+        if (deleted > 0) invalidateCorrectionPreview(correctionId)
         return deleted
     }
 
@@ -214,7 +237,21 @@ interface PurchaseCorrectionDaoV9 {
           AND confirmedAt IS NULL
           AND ledgerMark = 0
     """)
-    suspend fun deleteDraftCorrection(correctionId: Long): Int
+    suspend fun deleteDraftCorrectionData(correctionId: Long): Int
+
+    @Transaction
+    suspend fun deleteDraftCorrection(correctionId: Long): Int {
+        val correction = getCorrection(correctionId) ?: return 0
+
+        check(
+            correction.status == "DRAFT" &&
+                    correction.confirmedAt == null &&
+                    correction.ledgerMark == 0L
+        ) { "Only an unconfirmed draft correction can be deleted" }
+
+        deleteDraftLinesData(correctionId)
+        return deleteDraftCorrectionData(correctionId)
+    }
 
     /** Compare-and-set batch update; caller must already be in the confirmation transaction. */
     @Query("""
