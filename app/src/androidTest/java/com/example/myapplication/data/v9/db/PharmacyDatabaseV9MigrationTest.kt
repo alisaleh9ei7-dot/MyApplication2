@@ -48,4 +48,44 @@ class PharmacyDatabaseV9MigrationTest {
         migrated.close()
         context.deleteDatabase(testDb)
     }
+
+    @Test fun migration10To11PreservesLegacySupplierEntriesAndAddsPreviewSnapshotColumns() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 10).apply {
+            execSQL("INSERT INTO suppliers(name,isActive,createdAt) VALUES('Legacy Supplier',1,1)")
+            execSQL("INSERT INTO supplier_entries(supplierId,type,amount,entryDate,status) VALUES(1,'PAYMENT',75,1,'ACTIVE')")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 11, true, PharmacyDatabaseV9.MIGRATION_10_11
+        )
+        migrated.query("SELECT amount FROM supplier_entries WHERE entryId=1").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(75L, it.getLong(0))
+        }
+
+        val expectedColumns = setOf(
+            "previewedAt",
+            "previewQtyReceived",
+            "previewQtyRemaining",
+            "previewCostRemaining",
+            "previewUnitCost",
+            "previewLastMovementId"
+        )
+        val actualColumns = mutableSetOf<String>()
+        migrated.query("PRAGMA table_info(purchase_corrections)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) actualColumns += cursor.getString(nameIndex)
+        }
+        assertTrue(actualColumns.contains("previewedAt"))
+        val lineColumns = mutableSetOf<String>()
+        migrated.query("PRAGMA table_info(purchase_correction_lines)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            while (cursor.moveToNext()) lineColumns += cursor.getString(nameIndex)
+        }
+        assertTrue(lineColumns.containsAll(expectedColumns - "previewedAt"))
+        migrated.close()
+        context.deleteDatabase(testDb)
+    }
 }

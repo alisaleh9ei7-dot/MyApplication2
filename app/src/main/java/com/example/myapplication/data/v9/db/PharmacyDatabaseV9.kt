@@ -28,7 +28,7 @@ import com.example.myapplication.data.v9.entity.*
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -52,6 +52,17 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE purchase_corrections ADD COLUMN previewedAt INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewQtyReceived INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewQtyRemaining INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewCostRemaining INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewUnitCost INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewLastMovementId INTEGER")
+            }
+        }
+
         @Volatile
         private var INSTANCE: PharmacyDatabaseV9? = null
 
@@ -61,7 +72,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     context.applicationContext,
                     PharmacyDatabaseV9::class.java,
                     DATABASE_NAME
-                ).addMigrations(MIGRATION_9_10).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_9_10, MIGRATION_10_11).build().also { INSTANCE = it }
             }
     }
 }

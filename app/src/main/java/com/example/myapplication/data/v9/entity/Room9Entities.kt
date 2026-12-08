@@ -316,7 +316,8 @@ data class PurchaseCorrectionEntity(
     val supplierAmountDelta: Long,
     val createdAt: Long,
     val confirmedAt: Long? = null,
-    @ColumnInfo(defaultValue = "0") val ledgerMark: Long = 0
+    @ColumnInfo(defaultValue = "0") val ledgerMark: Long = 0,
+    val previewedAt: Long? = null
 )
 
 @Entity(
@@ -350,7 +351,12 @@ data class PurchaseCorrectionLineEntity(
     val qtyDeltaBase: Long,
     val remainingCostDelta: Long,
     val soldCostAdjustment: Long,
-    val roundingDelta: Long
+    val roundingDelta: Long,
+    val previewQtyReceived: Long? = null,
+    val previewQtyRemaining: Long? = null,
+    val previewCostRemaining: Long? = null,
+    val previewUnitCost: Long? = null,
+    val previewLastMovementId: Long? = null
 )
 
 @Entity(
