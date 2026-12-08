@@ -9,6 +9,7 @@ import com.example.myapplication.data.v9.dao.ItemDaoV9
 import com.example.myapplication.data.v9.dao.PurchaseDaoV9
 import com.example.myapplication.data.v9.dao.SalesDaoV9
 import com.example.myapplication.data.v9.dao.StockMovementDaoV9
+import com.example.myapplication.data.v9.dao.SupplierDaoV9
 import com.example.myapplication.data.v9.entity.*
 
 /** Independent clean Room 9 database. V8/V7 are not referenced or migrated. */
@@ -34,6 +35,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     abstract fun salesDao(): SalesDaoV9
     abstract fun purchaseDao(): PurchaseDaoV9
     abstract fun stockMovementDao(): StockMovementDaoV9
+    abstract fun supplierDao(): SupplierDaoV9
 
     companion object {
         const val DATABASE_NAME = "pharmacy_v9.db"
