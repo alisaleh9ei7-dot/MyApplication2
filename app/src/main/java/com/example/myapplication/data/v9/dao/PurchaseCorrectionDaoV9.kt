@@ -1,0 +1,216 @@
+package com.example.myapplication.data.v9.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import com.example.myapplication.data.v9.entity.BatchEntity
+import com.example.myapplication.data.v9.entity.PurchaseCorrectionEntity
+import com.example.myapplication.data.v9.entity.PurchaseCorrectionLineEntity
+import com.example.myapplication.data.v9.entity.PurchaseLineEntity
+import com.example.myapplication.data.v9.entity.StockMovementEntity
+
+/**
+ * Persistence surface for V9 purchase corrections.
+ *
+ * This DAO deliberately does not perform business calculations or confirmation
+ * orchestration. Those belong to PurchaseCorrectionServiceV9 and must run in
+ * one Room transaction.
+ */
+@Dao
+interface PurchaseCorrectionDaoV9 {
+
+    @Insert
+    suspend fun insertCorrection(correction: PurchaseCorrectionEntity): Long
+
+    @Insert
+    suspend fun insertCorrectionLine(line: PurchaseCorrectionLineEntity): Long
+
+    @Query("SELECT * FROM purchase_corrections WHERE correctionId = :correctionId LIMIT 1")
+    suspend fun getCorrection(correctionId: Long): PurchaseCorrectionEntity?
+
+    @Query("SELECT * FROM purchase_corrections WHERE requestUuid = :requestUuid LIMIT 1")
+    suspend fun getCorrectionByRequestUuid(requestUuid: String): PurchaseCorrectionEntity?
+
+    @Query("SELECT * FROM purchase_corrections WHERE purchaseId = :purchaseId ORDER BY correctionId")
+    suspend fun correctionsForPurchase(purchaseId: Long): List<PurchaseCorrectionEntity>
+
+    @Query("SELECT * FROM purchase_correction_lines WHERE correctionId = :correctionId ORDER BY correctionLineId")
+    suspend fun linesForCorrection(correctionId: Long): List<PurchaseCorrectionLineEntity>
+
+    @Query("""
+        SELECT pcl.* FROM purchase_correction_lines AS pcl
+        INNER JOIN purchase_corrections AS pc ON pc.correctionId = pcl.correctionId
+        WHERE pcl.purchaseLineId = :purchaseLineId AND pc.status = 'CONFIRMED'
+        ORDER BY pc.correctionId DESC, pcl.correctionLineId DESC
+        LIMIT 1
+    """)
+    suspend fun latestConfirmedLineCorrection(purchaseLineId: Long): PurchaseCorrectionLineEntity?
+
+    @Query("SELECT * FROM purchase_lines WHERE lineId = :purchaseLineId LIMIT 1")
+    suspend fun getPurchaseLine(purchaseLineId: Long): PurchaseLineEntity?
+
+    @Query("SELECT * FROM batches WHERE batchId = :batchId LIMIT 1")
+    suspend fun getBatch(batchId: Long): BatchEntity?
+
+    @Query("SELECT * FROM stock_movements WHERE batchId = :batchId ORDER BY movementId")
+    suspend fun movementsForBatch(batchId: Long): List<StockMovementEntity>
+
+    @Query("SELECT COALESCE(MAX(movementId), 0) FROM stock_movements")
+    suspend fun maxMovementId(): Long
+
+    @Query("""
+        UPDATE purchase_correction_lines
+        SET previewQtyReceived = :qtyReceived,
+            previewQtyRemaining = :qtyRemaining,
+            previewCostRemaining = :costRemaining,
+            previewUnitCost = :unitCost,
+            previewLastMovementId = :lastMovementId
+        WHERE correctionLineId = :correctionLineId
+          AND correctionId = :correctionId
+          AND EXISTS (
+              SELECT 1 FROM purchase_corrections
+              WHERE correctionId = :correctionId AND status = 'DRAFT'
+          )
+    """)
+    suspend fun saveLinePreviewSnapshot(
+        correctionId: Long,
+        correctionLineId: Long,
+        qtyReceived: Long,
+        qtyRemaining: Long,
+        costRemaining: Long,
+        unitCost: Long,
+        lastMovementId: Long
+    ): Int
+
+    @Query("""
+        UPDATE purchase_corrections
+        SET supplierAmountDelta = :supplierAmountDelta,
+            previewedAt = :previewedAt
+        WHERE correctionId = :correctionId
+          AND status = 'DRAFT'
+          AND confirmedAt IS NULL
+          AND ledgerMark = 0
+    """)
+    suspend fun markPreviewed(
+        correctionId: Long,
+        supplierAmountDelta: Long,
+        previewedAt: Long
+    ): Int
+
+    @Query("""
+        UPDATE purchase_correction_lines
+        SET correctedPaidBoxes = :paidBoxes,
+            correctedFreeBoxes = :freeBoxes,
+            correctedUnitPurchasePrice = :unitPurchasePrice,
+            correctedLineTotal = :lineTotal,
+            correctedUnitCost = :unitCost,
+            qtyDeltaBase = :qtyDeltaBase,
+            remainingCostDelta = :remainingCostDelta,
+            soldCostAdjustment = :soldCostAdjustment,
+            roundingDelta = :roundingDelta,
+            previewQtyReceived = NULL,
+            previewQtyRemaining = NULL,
+            previewCostRemaining = NULL,
+            previewUnitCost = NULL,
+            previewLastMovementId = NULL
+        WHERE correctionLineId = :correctionLineId
+          AND correctionId = :correctionId
+          AND EXISTS (
+              SELECT 1 FROM purchase_corrections
+              WHERE correctionId = :correctionId AND status = 'DRAFT'
+          )
+    """)
+    suspend fun updateDraftLine(
+        correctionId: Long,
+        correctionLineId: Long,
+        paidBoxes: Long,
+        freeBoxes: Long,
+        unitPurchasePrice: Long,
+        lineTotal: Long,
+        unitCost: Long,
+        qtyDeltaBase: Long,
+        remainingCostDelta: Long,
+        soldCostAdjustment: Long,
+        roundingDelta: Long
+    ): Int
+
+    @Query("""
+        UPDATE purchase_corrections
+        SET correctionDate = :correctionDate,
+            reason = :reason,
+            previewedAt = NULL
+        WHERE correctionId = :correctionId
+          AND status = 'DRAFT'
+          AND confirmedAt IS NULL
+          AND ledgerMark = 0
+    """)
+    suspend fun updateDraftHeader(
+        correctionId: Long,
+        correctionDate: Long,
+        reason: String
+    ): Int
+
+    @Query("""
+        DELETE FROM purchase_correction_lines
+        WHERE correctionId = :correctionId
+          AND EXISTS (
+              SELECT 1 FROM purchase_corrections
+              WHERE correctionId = :correctionId AND status = 'DRAFT'
+          )
+    """)
+    suspend fun deleteDraftLines(correctionId: Long): Int
+
+    @Query("""
+        DELETE FROM purchase_corrections
+        WHERE correctionId = :correctionId
+          AND status = 'DRAFT'
+          AND confirmedAt IS NULL
+          AND ledgerMark = 0
+    """)
+    suspend fun deleteDraftCorrection(correctionId: Long): Int
+
+    /** Compare-and-set batch update; caller must already be in the confirmation transaction. */
+    @Query("""
+        UPDATE batches
+        SET qtyReceived = :newQtyReceived,
+            qtyRemaining = :newQtyRemaining,
+            costRemaining = :newCostRemaining,
+            unitCost = :newUnitCost
+        WHERE batchId = :batchId
+          AND qtyReceived = :expectedQtyReceived
+          AND qtyRemaining = :expectedQtyRemaining
+          AND costRemaining = :expectedCostRemaining
+          AND unitCost = :expectedUnitCost
+    """)
+    suspend fun updateBatchAfterCorrection(
+        batchId: Long,
+        expectedQtyReceived: Long,
+        expectedQtyRemaining: Long,
+        expectedCostRemaining: Long,
+        expectedUnitCost: Long,
+        newQtyReceived: Long,
+        newQtyRemaining: Long,
+        newCostRemaining: Long,
+        newUnitCost: Long
+    ): Int
+
+    /** Final header transition; ledgerMark is captured by the service immediately beforehand. */
+    @Query("""
+        UPDATE purchase_corrections
+        SET status = 'CONFIRMED',
+            supplierAmountDelta = :supplierAmountDelta,
+            confirmedAt = :confirmedAt,
+            ledgerMark = :ledgerMark
+        WHERE correctionId = :correctionId
+          AND status = 'DRAFT'
+          AND previewedAt IS NOT NULL
+          AND confirmedAt IS NULL
+          AND ledgerMark = 0
+    """)
+    suspend fun confirmDraftCorrection(
+        correctionId: Long,
+        supplierAmountDelta: Long,
+        confirmedAt: Long,
+        ledgerMark: Long
+    ): Int
+}
