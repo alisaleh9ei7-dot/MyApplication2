@@ -13,6 +13,7 @@ import com.example.myapplication.data.v9.dao.SalesDaoV9
 import com.example.myapplication.data.v9.dao.StockMovementDaoV9
 import com.example.myapplication.data.v9.dao.SupplierDaoV9
 import com.example.myapplication.data.v9.entity.*
+import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
 
 /** Independent clean Room 9 database. V8/V7 are not referenced or migrated. */
 @Database(
@@ -36,6 +37,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     abstract fun batchDao(): BatchDaoV9
     abstract fun salesDao(): SalesDaoV9
     abstract fun purchaseDao(): PurchaseDaoV9
+    abstract fun purchaseCorrectionDao(): PurchaseCorrectionDaoV9
     abstract fun stockMovementDao(): StockMovementDaoV9
     abstract fun supplierDao(): SupplierDaoV9
 
