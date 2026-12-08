@@ -3,6 +3,7 @@ package com.example.myapplication.data.v9.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.PurchaseCorrectionEntity
 import com.example.myapplication.data.v9.entity.PurchaseCorrectionLineEntity
@@ -117,10 +118,13 @@ interface PurchaseCorrectionDaoV9 {
           AND correctionId = :correctionId
           AND EXISTS (
               SELECT 1 FROM purchase_corrections
-              WHERE correctionId = :correctionId AND status = 'DRAFT'
+              WHERE correctionId = :correctionId
+                AND status = 'DRAFT'
+                AND confirmedAt IS NULL
+                AND ledgerMark = 0
           )
     """)
-    suspend fun updateDraftLine(
+    suspend fun updateDraftLineData(
         correctionId: Long,
         correctionLineId: Long,
         paidBoxes: Long,
@@ -136,29 +140,72 @@ interface PurchaseCorrectionDaoV9 {
 
     @Query("""
         UPDATE purchase_corrections
-        SET correctionDate = :correctionDate,
-            reason = :reason,
-            previewedAt = NULL
+        SET previewedAt = NULL
         WHERE correctionId = :correctionId
           AND status = 'DRAFT'
           AND confirmedAt IS NULL
           AND ledgerMark = 0
     """)
-    suspend fun updateDraftHeader(
+    suspend fun invalidateCorrectionPreview(correctionId: Long): Int
+
+    @Transaction
+    suspend fun updateDraftLine(
         correctionId: Long,
-        correctionDate: Long,
-        reason: String
-    ): Int
+        correctionLineId: Long,
+        paidBoxes: Long,
+        freeBoxes: Long,
+        unitPurchasePrice: Long,
+        lineTotal: Long,
+        unitCost: Long,
+        qtyDeltaBase: Long,
+        remainingCostDelta: Long,
+        soldCostAdjustment: Long,
+        roundingDelta: Long
+    ): Int {
+        val changed = updateDraftLineData(
+            correctionId = correctionId,
+            correctionLineId = correctionLineId,
+            paidBoxes = paidBoxes,
+            freeBoxes = freeBoxes,
+            unitPurchasePrice = unitPurchasePrice,
+            lineTotal = lineTotal,
+            unitCost = unitCost,
+            qtyDeltaBase = qtyDeltaBase,
+            remainingCostDelta = remainingCostDelta,
+            soldCostAdjustment = soldCostAdjustment,
+            roundingDelta = roundingDelta
+        )
+
+        if (changed == 1) {
+            invalidateCorrectionPreview(correctionId)
+        }
+
+        return changed
+    }
 
     @Query("""
         DELETE FROM purchase_correction_lines
         WHERE correctionId = :correctionId
           AND EXISTS (
               SELECT 1 FROM purchase_corrections
-              WHERE correctionId = :correctionId AND status = 'DRAFT'
+              WHERE correctionId = :correctionId
+                AND status = 'DRAFT'
+                AND confirmedAt IS NULL
+                AND ledgerMark = 0
           )
     """)
-    suspend fun deleteDraftLines(correctionId: Long): Int
+    suspend fun deleteDraftLinesData(correctionId: Long): Int
+
+    @Transaction
+    suspend fun deleteDraftLines(correctionId: Long): Int {
+        val deleted = deleteDraftLinesData(correctionId)
+
+        if (deleted > 0) {
+            invalidateCorrectionPreview(correctionId)
+        }
+
+        return deleted
+    }
 
     @Query("""
         DELETE FROM purchase_corrections
