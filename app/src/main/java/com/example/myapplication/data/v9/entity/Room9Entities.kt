@@ -82,7 +82,10 @@ data class SupplierEntity(
         entity = SupplierEntity::class, parentColumns = ["supplierId"], childColumns = ["supplierId"],
         onDelete = ForeignKey.RESTRICT
     )],
-    indices = [Index(value = ["supplierId"]), Index(value = ["entryDate"])]
+    indices = [
+        Index(value = ["supplierId"]), Index(value = ["entryDate"]),
+        Index(value = ["requestUuid"], unique = true)
+    ]
 )
 data class SupplierEntryEntity(
     @PrimaryKey(autoGenerate = true) val entryId: Long = 0,
@@ -94,7 +97,8 @@ data class SupplierEntryEntity(
     val reference: String? = null,
     val note: String? = null,
     val cancelReason: String? = null,
-    val cancelledAt: Long? = null
+    val cancelledAt: Long? = null,
+    @ColumnInfo(defaultValue = "NULL") val requestUuid: String? = null
 )
 
 @Entity(

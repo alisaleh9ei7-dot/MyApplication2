@@ -10,9 +10,16 @@ import com.example.myapplication.data.v9.entity.RecordStatus
 import com.example.myapplication.data.v9.entity.SupplierEntryEntity
 import com.example.myapplication.data.v9.entity.SupplierEntryType
 import java.math.BigInteger
+import java.util.UUID
+import java.util.Locale
 
 sealed interface SupplierPaymentResultV9 {
     data class Recorded(val entryId: Long, val balanceAfter: SupplierBalanceV9) : SupplierPaymentResultV9
+    data class AlreadyProcessed(
+        val entryId: Long,
+        val status: RecordStatus,
+        val currentBalance: SupplierBalanceV9
+    ) : SupplierPaymentResultV9
     data class Cancelled(val entryId: Long, val balanceAfter: SupplierBalanceV9) : SupplierPaymentResultV9
     data class Balance(val value: SupplierBalanceV9) : SupplierPaymentResultV9
     data object SupplierNotFound : SupplierPaymentResultV9
@@ -21,15 +28,11 @@ sealed interface SupplierPaymentResultV9 {
     data object InvalidAmount : SupplierPaymentResultV9
     data object InvalidDate : SupplierPaymentResultV9
     data object InvalidReason : SupplierPaymentResultV9
+    data object InvalidRequestUuid : SupplierPaymentResultV9
+    data object RequestKeyConflict : SupplierPaymentResultV9
     data object ArithmeticOverflow : SupplierPaymentResultV9
 }
 
-/**
- * V1 supplier account posting:
- * balance = opening + confirmed purchases + confirmed correction deltas - active payments.
- * Payments are account-level and may be partial, full, zero, or exceed the current debt.
- * An inactive supplier may still receive a payment against an old balance.
- */
 class SupplierPaymentServiceV9(
     private val database: PharmacyDatabaseV9,
     private val clock: AppClock = SystemAppClock
@@ -44,8 +47,13 @@ class SupplierPaymentServiceV9(
             SupplierPaymentResultV9.Balance(balance)
         }
 
+    /**
+     * requestUuid must be generated once by the caller when starting a payment attempt
+     * and reused unchanged for every retry of that attempt.
+     */
     suspend fun recordPayment(
         supplierId: Long,
+        requestUuid: String,
         amount: Long,
         entryDate: Long,
         reference: String? = null,
@@ -58,12 +66,22 @@ class SupplierPaymentServiceV9(
         if (amount < 0L) return@withTransaction SupplierPaymentResultV9.InvalidAmount
         if (entryDate < 0L) return@withTransaction SupplierPaymentResultV9.InvalidDate
 
+        val cleanUuid = requestUuid.trim().lowercase(Locale.ROOT)
+        if (!isCanonicalUuid(cleanUuid)) return@withTransaction SupplierPaymentResultV9.InvalidRequestUuid
+        val cleanReference = reference?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+
+        val existing = dao.getEntryByRequestUuid(cleanUuid)
+        if (existing != null) {
+            return@withTransaction resolveExisting(
+                existing, supplierId, amount, entryDate, cleanReference, cleanNote
+            )
+        }
+
         val before = readBalance(supplierId)
             ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
-        val afterBalance = BigInteger.valueOf(before.balance)
-            .subtract(BigInteger.valueOf(amount))
-        val afterPayments = BigInteger.valueOf(before.activePayments)
-            .add(BigInteger.valueOf(amount))
+        val afterBalance = BigInteger.valueOf(before.balance).subtract(BigInteger.valueOf(amount))
+        val afterPayments = BigInteger.valueOf(before.activePayments).add(BigInteger.valueOf(amount))
         val after = try {
             before.copy(
                 activePayments = afterPayments.longValueExact(),
@@ -80,11 +98,39 @@ class SupplierPaymentServiceV9(
                 amount = amount,
                 entryDate = entryDate,
                 status = RecordStatus.ACTIVE,
-                reference = reference?.trim()?.takeIf { it.isNotEmpty() },
-                note = note?.trim()?.takeIf { it.isNotEmpty() }
+                reference = cleanReference,
+                note = cleanNote,
+                requestUuid = cleanUuid
             )
         )
+        if (entryId == -1L) {
+            val raced = dao.getEntryByRequestUuid(cleanUuid)
+                ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            return@withTransaction resolveExisting(
+                raced, supplierId, amount, entryDate, cleanReference, cleanNote
+            )
+        }
         SupplierPaymentResultV9.Recorded(entryId, after)
+    }
+
+    private suspend fun resolveExisting(
+        existing: SupplierEntryEntity,
+        supplierId: Long,
+        amount: Long,
+        entryDate: Long,
+        reference: String?,
+        note: String?
+    ): SupplierPaymentResultV9 {
+        val samePayload = existing.type == SupplierEntryType.PAYMENT &&
+            existing.supplierId == supplierId &&
+            existing.amount == amount &&
+            existing.entryDate == entryDate &&
+            existing.reference == reference &&
+            existing.note == note
+        if (!samePayload) return SupplierPaymentResultV9.RequestKeyConflict
+        val balance = readBalance(supplierId)
+            ?: return SupplierPaymentResultV9.ArithmeticOverflow
+        return SupplierPaymentResultV9.AlreadyProcessed(existing.entryId, existing.status, balance)
     }
 
     suspend fun cancelPayment(
@@ -105,10 +151,8 @@ class SupplierPaymentServiceV9(
 
         val before = readBalance(entry.supplierId)
             ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
-        val afterBalance = BigInteger.valueOf(before.balance)
-            .add(BigInteger.valueOf(entry.amount))
-        val afterPayments = BigInteger.valueOf(before.activePayments)
-            .subtract(BigInteger.valueOf(entry.amount))
+        val afterBalance = BigInteger.valueOf(before.balance).add(BigInteger.valueOf(entry.amount))
+        val afterPayments = BigInteger.valueOf(before.activePayments).subtract(BigInteger.valueOf(entry.amount))
         val after = try {
             before.copy(
                 activePayments = afterPayments.longValueExact(),
@@ -137,6 +181,15 @@ class SupplierPaymentServiceV9(
             null
         } catch (_: IllegalArgumentException) {
             null
+        }
+    }
+
+    private fun isCanonicalUuid(value: String): Boolean {
+        if (value.isBlank()) return false
+        return try {
+            UUID.fromString(value).toString().equals(value, ignoreCase = true)
+        } catch (_: IllegalArgumentException) {
+            false
         }
     }
 }

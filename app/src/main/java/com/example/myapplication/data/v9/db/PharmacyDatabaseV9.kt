@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.myapplication.data.v9.dao.BatchDaoV9
 import com.example.myapplication.data.v9.dao.ItemDaoV9
 import com.example.myapplication.data.v9.dao.PurchaseDaoV9
@@ -26,7 +28,7 @@ import com.example.myapplication.data.v9.entity.*
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -40,6 +42,16 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "pharmacy_v9.db"
 
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE supplier_entries ADD COLUMN requestUuid TEXT DEFAULT NULL")
+                database.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_supplier_entries_requestUuid " +
+                        "ON supplier_entries(requestUuid)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: PharmacyDatabaseV9? = null
 
@@ -49,7 +61,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     context.applicationContext,
                     PharmacyDatabaseV9::class.java,
                     DATABASE_NAME
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_9_10).build().also { INSTANCE = it }
             }
     }
 }

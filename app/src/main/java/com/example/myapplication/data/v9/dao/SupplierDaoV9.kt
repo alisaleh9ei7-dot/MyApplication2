@@ -2,6 +2,7 @@ package com.example.myapplication.data.v9.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.myapplication.data.v9.entity.PurchaseCorrectionEntity
 import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
@@ -13,11 +14,14 @@ interface SupplierDaoV9 {
     @Query("SELECT * FROM suppliers WHERE supplierId = :supplierId LIMIT 1")
     suspend fun getSupplier(supplierId: Long): SupplierEntity?
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEntry(entry: SupplierEntryEntity): Long
 
     @Query("SELECT * FROM supplier_entries WHERE entryId = :entryId LIMIT 1")
     suspend fun getEntry(entryId: Long): SupplierEntryEntity?
+
+    @Query("SELECT * FROM supplier_entries WHERE requestUuid = :requestUuid LIMIT 1")
+    suspend fun getEntryByRequestUuid(requestUuid: String): SupplierEntryEntity?
 
     /** Opening balance is represented as a signed amount: positive = debt to supplier,
      * negative = supplier credit owed to the pharmacy. */

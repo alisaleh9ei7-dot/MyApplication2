@@ -48,7 +48,7 @@ class SupplierPaymentServiceV9Test {
     @Test fun paymentAndCancellationUpdateBalanceAndRetainCancelledRow() = runBlocking {
         val d = newDb(); val sid = supplier(d); purchase(d, sid, "CONFIRMED", 10000)
         val service = SupplierPaymentServiceV9(d, FixedAppClock(1800000000000L, TimeZone.getTimeZone("UTC")))
-        val result = service.recordPayment(sid, 4000, 1800000000000L) as SupplierPaymentResultV9.Recorded
+        val result = service.recordPayment(sid, "11111111-1111-4111-8111-111111111111", 4000, 1800000000000L) as SupplierPaymentResultV9.Recorded
         assertEquals(6000L, result.balanceAfter.balance)
         val cancelled = service.cancelPayment(result.entryId, "Test cancellation") as SupplierPaymentResultV9.Cancelled
         assertEquals(10000L, cancelled.balanceAfter.balance)
@@ -62,18 +62,56 @@ class SupplierPaymentServiceV9Test {
     @Test fun zeroAndOverpaymentAreSupported_negativeAmountRejected() = runBlocking {
         val d = newDb(); val sid = supplier(d); purchase(d, sid, "CONFIRMED", 1000)
         val service = SupplierPaymentServiceV9(d)
-        assertEquals(SupplierPaymentResultV9.InvalidAmount, service.recordPayment(sid,-1,1800000000000L))
-        assertTrue(service.recordPayment(sid,0,1800000000000L) is SupplierPaymentResultV9.Recorded)
-        val over = service.recordPayment(sid,2500,1800000000000L) as SupplierPaymentResultV9.Recorded
+        assertEquals(SupplierPaymentResultV9.InvalidAmount, service.recordPayment(sid,"22222222-2222-4222-8222-222222222222",-1,1800000000000L))
+        assertTrue(service.recordPayment(sid,"33333333-3333-4333-8333-333333333333",0,1800000000000L) is SupplierPaymentResultV9.Recorded)
+        val over = service.recordPayment(sid,"44444444-4444-4444-8444-444444444444",2500,1800000000000L) as SupplierPaymentResultV9.Recorded
         assertEquals(-1500L, over.balanceAfter.balance)
     }
 
     @Test fun emptyCancellationReasonRejected() = runBlocking {
         val d = newDb(); val sid = supplier(d); val service = SupplierPaymentServiceV9(d)
-        val p = service.recordPayment(sid,100,1800000000000L) as SupplierPaymentResultV9.Recorded
+        val p = service.recordPayment(sid,"55555555-5555-4555-8555-555555555555",100,1800000000000L) as SupplierPaymentResultV9.Recorded
         assertEquals(SupplierPaymentResultV9.InvalidReason, service.cancelPayment(p.entryId,"  "))
     }
 
+
+    @Test fun requestUuidDuplicateDoesNotInsertSecondPayment() = runBlocking {
+        val d = newDb(); val sid = supplier(d); purchase(d, sid, "CONFIRMED", 10000)
+        val service = SupplierPaymentServiceV9(d)
+        val uuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        val first = service.recordPayment(sid, uuid, 4000, 1800000000000L) as SupplierPaymentResultV9.Recorded
+        val second = service.recordPayment(sid, uuid, 4000, 1800000000000L)
+        assertTrue(second is SupplierPaymentResultV9.AlreadyProcessed)
+        assertEquals(first.entryId, (second as SupplierPaymentResultV9.AlreadyProcessed).entryId)
+        d.openHelper.writableDatabase.query("SELECT COUNT(*) FROM supplier_entries WHERE type='PAYMENT' AND requestUuid='$uuid'").use {
+            assertTrue(it.moveToFirst()); assertEquals(1, it.getInt(0))
+        }
+        val balance = service.getBalance(sid) as SupplierPaymentResultV9.Balance
+        assertEquals(6000L, balance.value.balance)
+    }
+
+    @Test fun reusedRequestUuidWithDifferentPayloadIsRejected() = runBlocking {
+        val d = newDb(); val sid = supplier(d); val otherSid = supplierNamed(d, "Other Supplier")
+        val service = SupplierPaymentServiceV9(d)
+        val uuid = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        assertTrue(service.recordPayment(sid, uuid, 300, 1800000000000L) is SupplierPaymentResultV9.Recorded)
+        assertEquals(
+            SupplierPaymentResultV9.RequestKeyConflict,
+            service.recordPayment(sid, uuid, 301, 1800000000000L)
+        )
+        assertEquals(
+            SupplierPaymentResultV9.RequestKeyConflict,
+            service.recordPayment(otherSid, uuid, 300, 1800000000000L)
+        )
+    }
+
+    private fun supplierNamed(d: PharmacyDatabaseV9, name: String): Long {
+        val s=d.openHelper.writableDatabase
+        s.execSQL("INSERT INTO suppliers(name,isActive,createdAt) VALUES(?,1,1000)", arrayOf(name))
+        return s.query("SELECT supplierId FROM suppliers WHERE name=? ORDER BY supplierId DESC LIMIT 1", arrayOf(name)).use {
+            check(it.moveToFirst()); it.getLong(0)
+        }
+    }
     private fun newDb(): PharmacyDatabaseV9 {
         context.deleteDatabase(dbName)
         return Room.databaseBuilder(context,PharmacyDatabaseV9::class.java,dbName)
