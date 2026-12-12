@@ -58,7 +58,20 @@
 
 **د) خدمات P3 [محسوم] [لم يبدأ]:** خدمة الأصناف (قفل `stripsPerBox` بعد أي تاريخ + `item_changes` في المعاملة)؛ `OpeningStockService` (دفعة OPENING + حركة واحدة، `costRemaining` = المُدخل تماماً)؛ `StockOutService` (EXPIRED/DAMAGED/ENTRY_ERROR، الدالة المشتركة)؛ **إنشاء البيع:** دالة ذرية واحدة تنشئ رأس PENDING وبنوده ورقمه `INV-YYYYMM-NNNNNN-XXXX` (مولّد V9 مستقل، العداد جزء من المعاملة فلا يُستهلك رقم عند الفشل، وإعادة المحاولة بالـ`cartUuid` نفسه تعيد الفاتورة نفسها، وتفرد `displayNo` في القاعدة). **مسودة الشراء والمورد والرصيد الافتتاحي (CF-3) [محسوم بموافقة مشروطة] [لم يبدأ]:** الحد الأدنى: مسودة شراء بسيطة (لا مخزون ولا حركة مالية قبل التأكيد)؛ إنشاء مورد؛ رصيد افتتاحي للمورد منفصل عن فواتير الشراء دون احتساب مزدوج (9.1)؛ تحقق الذرية وأثر الرصيد على دفتر المورد. **لا جداول ولا حقول جديدة لمجرد التسهيل**؛ إن لم يدعم Schema 11 مساراً يُوثَّق النقص ويُعرض Migration قبل تنفيذه؛ ولا يُكتفى بـDAO إن ترك مسار كتابة غير محمي. الأرقام والقبول في ملف المهام 3.7.
 
-**هـ) Schema 11 [محسوم]:** خط الأساس؛ لا حذف ولا إضافة؛ الحقول الإضافية مصنفة: مشتقة (`unitCost`، `initialRoundingDelta`)، مؤجلة (`previousUnitCost`، `correctedUnitCost`، `roundingDelta`، `previewedAt`، `preview*`، `ledgerMark`، `purchaseCorrectionLineId`، `customerReturnId`)، تشغيلي (`reorderLevel` Long وتُصحَّح المواصفة). `remainingQtyDelta` غير موجود ولا يُضاف. نصوص 3.6/3.7/3.14 القديمة تبقى مرجعاً تاريخياً.
+**هـ) Schema 11 [محسوم]:** خط الأساس؛ لا حذف ولا إضافة. جدول الحقول الإضافية وتصنيفها واستخدامها في Pilot V1:
+
+| الحقل | التصنيف | الاستخدام في Pilot V1 |
+|---|---|---|
+| `purchase_lines.unitCost`، `batches.unitCost` | مشتق (عرض) | لا يدخل في حساب أو فحص أو Trigger |
+| `purchase_lines.initialRoundingDelta` | مشتق (عرض) | `lineTotal − totalQty×unitCost`؛ لا يدخل في حساب |
+| `purchase_correction_lines.previousUnitCost/correctedUnitCost/roundingDelta` | مؤجل (تصحيح) | غير مستخدم |
+| `purchase_corrections.previewedAt`، `purchase_correction_lines.preview*` | مؤجل (تصحيح) | غير مستخدم |
+| `purchase_corrections.ledgerMark` | مؤجل | غير مستخدم |
+| `stock_movements.purchaseCorrectionLineId`، `customerReturnId`، جدول `customer_returns` | مؤجل | يبقى؛ الأنواع مرفوضة في القاعدة |
+| `remainingQtyDelta` | غير موجود في الكود؛ مؤجل | لا يُضاف |
+| `reorderLevel` | تشغيلي (`Long`) | مستوى إعادة الطلب |
+
+لا حذف ولا إضافة إلى Schema 11. `reorderLevel` من النوع `Long`، ويجب أن يطابق تعريف الكيان أدناه. نصوص 3.6/3.7/3.14 القديمة تبقى مرجعاً تاريخياً.
 
 **و) المشغلات وverifyData [محسوم] [لم يبدأ]:** المشغلات المطلوبة: 1–13 (12: مصدران، 13: خمسة أنواع)، 18، 21، 22، **23 مبسَّط: لا UPDATE على `qtyReceived` أبداً بعد الإدراج، بلا استثناء لمسار التصحيح المؤجل (CF-2 محسوم)**، مشغل رفض إدراج `customer_returns`، وثوابت الدفعة في (أ-6). مؤجل: 14–17 و19 و20 و24 و25. `verifyData` يُكتب فوق SQLite مباشر (لا DAOs): `integrity_check`، `foreign_key_check`، الأنواع والمصادر، معاملات التحويل، حالات الفواتير وتوقيتها، مطابقة SALE/SALE_CANCEL/STOCK_OUT، مطابقة `qtyRemaining`/`costRemaining` مع الدفتر والحدود، حركة OPENING/PURCHASE واحدة لكل دفعة، رصيد المورد دون احتساب مزدوج. بلا فحوص `ledgerMark` أو التصحيح أو المرتجعات أو `unitCost`.
 
@@ -202,7 +215,7 @@ Schema 8 الرسمي يحتوي 15 كياناً. تُحافظ V9 على هذه 
 - `stripsPerBox`: Int?؛ NULL يعني أن الصنف لا يباع/يُحوّل بالصندوق وفق نموذج الصنف الحالي، والقيمة الرقمية الفعلية يجب أن تكون >= 2.
 - `boxSalePrice`: Long?، سعر بيع الصندوق الحالي المخزن بوحدة Money.
 - تخضع أسعار التجزئة لقاعدة التقريب المعتمدة في الخطة الرئيسية (القسم 3.2.1): أقرب مضاعف لـ25 وحدة عملة، والتعادل للأعلى؛ وتساوي الخطوة 25,000 بوحدة Money عند `Money.SCALE = 1000`. لا ينطبق على تكلفة الشراء أو قيمة المخزون المحاسبية، ولا يغيّر الجداول أو الكيانات.
-- `reorderLevel`: Int NOT NULL.
+- `reorderLevel`: Long NOT NULL.
 - `isActive`: Boolean NOT NULL.
 - `createdAt`: Long NOT NULL.
 
