@@ -1,4 +1,4 @@
-package com.example.myapplication.data.v9.service
+﻿package com.example.myapplication.data.v9.service
 import org.junit.Ignore
 
 import android.content.Context
@@ -34,7 +34,6 @@ import java.util.UUID
  *   roundingDelta = 1500-1335-168 = -3
  */
 @RunWith(AndroidJUnit4::class)
-@Ignore("Later")
 class PurchaseCorrectionServiceV9Test {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dbName = "purchase_correction_service_v9_test.db"
@@ -50,6 +49,7 @@ class PurchaseCorrectionServiceV9Test {
         context.deleteDatabase(dbName)
     }
 
+    @Ignore("Later")
     @Test
     fun previewThenConfirm_updatesOnlyRemainingBatch_andKeepsHistoryFrozen() {
         runBlocking {
@@ -130,6 +130,7 @@ class PurchaseCorrectionServiceV9Test {
         }
     }
 
+    @Ignore("Later")
     @Test
     fun confirmRejectsStalePreview_whenBatchChangedAfterPreview_andRecoversAfterNewPreview() {
         runBlocking {
@@ -179,6 +180,7 @@ class PurchaseCorrectionServiceV9Test {
         }
     }
 
+    @Ignore("Later")
     @Test
     fun confirmWithoutPreview_isRejected_andNothingChanges() {
         runBlocking {
