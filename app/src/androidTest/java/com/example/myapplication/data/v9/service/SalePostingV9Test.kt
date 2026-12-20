@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.UnitType
 import kotlinx.coroutines.runBlocking
@@ -49,6 +50,14 @@ class SalePostingV9Test {
             check(c.moveToFirst())
             c.getLong(0)
         }
+        sql.execSQL(
+            """INSERT INTO stock_movements (
+                movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES (?, 'OPENING', ?, ?, 3, 1000, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)""",
+            arrayOf(now, batchId, itemId)
+        )
 
         val firstSaleId = insertPendingSale(database, itemId, "INV-TEST-1", "cart-1", 1, 1_000L, UnitType.BOX)
         val clock = FixedAppClock(now, TimeZone.getTimeZone("UTC"))
@@ -94,7 +103,7 @@ class SalePostingV9Test {
 
     @Test
     fun rejectsStripSaleWithoutPostingStockOrLedger() = runBlocking {
-        val database = newDatabase()
+        val database = newDatabase(installTriggers = false)
         val itemId = database.itemDao().insert(
             ItemEntity(tradeName = "Box only medicine", createdAt = now)
         )
@@ -179,11 +188,14 @@ class SalePostingV9Test {
         }
     }
 
-    private fun newDatabase(): PharmacyDatabaseV9 {
+    private fun newDatabase(installTriggers: Boolean = true): PharmacyDatabaseV9 {
         context.deleteDatabase(dbName)
-        return Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
+        val database = Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
             .allowMainThreadQueries()
             .build()
-            .also { db = it }
+        if (installTriggers) {
+            DatabaseTriggersV9.ensureTriggers(database.openHelper.writableDatabase)
+        }
+        return database.also { db = it }
     }
 }
