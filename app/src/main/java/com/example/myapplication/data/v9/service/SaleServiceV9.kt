@@ -11,7 +11,7 @@ import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
 import com.example.myapplication.data.v9.entity.SalesLineEntity
 import com.example.myapplication.data.v9.entity.StockMovementEntity
-import com.example.myapplication.data.v9.entity.UnitType
+import com.example.myapplication.data.v9.domain.BatchCostAllocatorV9
 import java.math.BigInteger
 import java.time.Instant
 
