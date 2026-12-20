@@ -55,10 +55,10 @@ class DatabasePreflightV9Test {
         try {
             assertEquals(
                 DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.ROOM_IDENTITY_HASH_MISMATCH),
-                DatabasePreflightV9.verify(context)
+                DatabasePreflightV9.verify(context, testFile)
             )
         } finally {
-            context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+            context.deleteDatabase(testDb)
         }
     }
 
@@ -66,7 +66,7 @@ class DatabasePreflightV9Test {
     fun foreignKeyViolationIsRejectedBeforeRoomOpens() {
         createProductionDatabase()
         val database = SQLiteDatabase.openDatabase(
-            context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).absolutePath,
+            testFile.absolutePath,
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
@@ -78,10 +78,10 @@ class DatabasePreflightV9Test {
         try {
             assertEquals(
                 DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.FOREIGN_KEY_VIOLATION),
-                DatabasePreflightV9.verify(context)
+                DatabasePreflightV9.verify(context, testFile)
             )
         } finally {
-            context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+            context.deleteDatabase(testDb)
         }
     }
 
@@ -89,7 +89,7 @@ class DatabasePreflightV9Test {
     fun unsupportedSchemaVersionIsRejected() {
         createProductionDatabase()
         val database = SQLiteDatabase.openDatabase(
-            context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).absolutePath,
+            testFile.absolutePath,
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
@@ -99,15 +99,15 @@ class DatabasePreflightV9Test {
         try {
             assertEquals(
                 DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.UNSUPPORTED_SCHEMA_VERSION),
-                DatabasePreflightV9.verify(context)
+                DatabasePreflightV9.verify(context, testFile)
             )
         } finally {
-            context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+            context.deleteDatabase(testDb)
         }
     }
 
     private fun createProductionDatabase() {
-        context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        context.deleteDatabase(testDb)
         helper.createDatabase(testDb, 11).close()
     }
 }
