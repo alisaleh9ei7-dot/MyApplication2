@@ -38,6 +38,10 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_batches_qty_received_immutable
            BEFORE UPDATE OF qtyReceived ON batches
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_QTY_RECEIVED_IMMUTABLE'); END""",
+        """CREATE TRIGGER trg_v9_batches_sellable_immutable
+           BEFORE UPDATE OF isSellable ON batches
+           WHEN NEW.isSellable IS NOT OLD.isSellable
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_SELLABLE_IMMUTABLE'); END""",
         """CREATE TRIGGER trg_v9_batch_supplier_return_forbidden
            BEFORE UPDATE OF qtySupplierReturned ON batches
            WHEN NEW.qtySupplierReturned <> 0
@@ -115,6 +119,11 @@ object DatabaseTriggersV9 {
                   OR (OLD.status = 'CONFIRMED' AND NEW.status = 'CANCELLED')
                   OR NEW.status = OLD.status)
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_SALE_STATE_TRANSITION'); END""",
+        """CREATE TRIGGER trg_v9_sales_header_immutable
+           BEFORE UPDATE OF displayNo, customerName, prescriptionImageName, grossTotal,
+                            discountTotal, netTotal, cartUuid ON sales_invoices
+           WHEN OLD.status <> 'PENDING'
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_SALE_HEADER_IMMUTABLE'); END""",
         """CREATE TRIGGER trg_v9_sales_no_delete BEFORE DELETE ON sales_invoices
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_RECORD_DELETE_NOT_ALLOWED'); END""",
         """CREATE TRIGGER trg_v9_sales_lines_no_delete BEFORE DELETE ON sales_lines
