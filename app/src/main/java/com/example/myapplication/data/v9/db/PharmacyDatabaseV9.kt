@@ -169,11 +169,9 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 throw safeMode("could not open V9 SQLite file for trigger verification", failure)
             }
             try {
+                verifyDataOrFail(sqlite, "before ensureTriggers")
                 DatabaseTriggersV9.ensureTriggers(sqlite)
-                val result = DatabaseVerifierV9.verify(sqlite)
-                if (!result.isValid) {
-                    throw safeMode("V9 verifyData failed: ${result.errors.joinToString("; ")}")
-                }
+                verifyDataOrFail(sqlite, "after ensureTriggers")
             } catch (failure: Throwable) {
                 if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
                     throw failure
@@ -186,16 +184,28 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun ensureAndVerify(db: SupportSQLiteDatabase) {
             try {
+                verifyDataOrFail(db, "before ensureTriggers")
                 DatabaseTriggersV9.ensureTriggers(db)
-                val result = DatabaseVerifierV9.verify(db)
-                if (!result.isValid) {
-                    throw safeMode("V9 verifyData failed: ${result.errors.joinToString("; ")}")
-                }
+                verifyDataOrFail(db, "after ensureTriggers")
             } catch (failure: Throwable) {
                 if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
                     throw failure
                 }
                 throw safeMode("V9 startup protection failed", failure)
+            }
+        }
+
+        private fun verifyDataOrFail(db: SQLiteDatabase, phase: String) {
+            val result = DatabaseVerifierV9.verify(db)
+            if (!result.isValid) {
+                throw safeMode("V9 verifyData failed $phase: ${result.errors.joinToString("; ")}")
+            }
+        }
+
+        private fun verifyDataOrFail(db: SupportSQLiteDatabase, phase: String) {
+            val result = DatabaseVerifierV9.verify(db)
+            if (!result.isValid) {
+                throw safeMode("V9 verifyData failed $phase: ${result.errors.joinToString("; ")}")
             }
         }
 
