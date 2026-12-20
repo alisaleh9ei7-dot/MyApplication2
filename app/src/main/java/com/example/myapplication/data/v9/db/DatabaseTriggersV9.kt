@@ -309,6 +309,19 @@ object DatabaseTriggersV9 {
                              AND b.source IN ('PURCHASE','OPENING'))
            )
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_STOCK_OUT_INVALID'); END""",
+        /** Each movement must exactly explain the batch balance already written in the same transaction. */
+        """CREATE TRIGGER trg_v9_movement_matches_batch_delta BEFORE INSERT ON stock_movements
+           WHEN NOT EXISTS(
+             SELECT 1 FROM batches b
+             WHERE b.batchId = NEW.batchId
+               AND NEW.qtyDelta = b.qtyRemaining - COALESCE((
+                   SELECT SUM(m.qtyDelta) FROM stock_movements m WHERE m.batchId = b.batchId
+               ), 0)
+               AND NEW.costDelta = b.costRemaining - COALESCE((
+                   SELECT SUM(m.costDelta) FROM stock_movements m WHERE m.batchId = b.batchId
+               ), 0)
+           )
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_MOVEMENT_BATCH_DELTA_MISMATCH'); END""",
         """CREATE TRIGGER trg_v9_movement_link_shape BEFORE INSERT ON stock_movements
            WHEN NEW.batchId IS NULL OR NEW.qtyDelta = 0
              OR (NEW.type IN ('OPENING','PURCHASE','STOCK_OUT') AND (
