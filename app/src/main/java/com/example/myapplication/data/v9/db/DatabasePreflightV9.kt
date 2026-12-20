@@ -157,9 +157,11 @@ object DatabasePreflightV9 {
         }
     }
 
-    private fun SQLiteDatabase.quickCheckPassed(): Boolean =
-        rawQuery("PRAGMA quick_check(1)", null).use { cursor ->
-            cursor.moveToFirst() && cursor.getString(0) == "ok" && !cursor.moveToNext()
+    private fun SQLiteDatabase.integrityCheckPassed(): Boolean =
+        rawQuery("PRAGMA integrity_check", null).use { cursor ->
+            val rows = mutableListOf<String>()
+            while (cursor.moveToNext()) rows += cursor.getString(0)
+            rows == listOf("ok")
         }
 
     private fun SQLiteDatabase.hasForeignKeyViolations(): Boolean =
