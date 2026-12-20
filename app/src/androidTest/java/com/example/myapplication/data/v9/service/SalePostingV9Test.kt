@@ -47,7 +47,7 @@ class SalePostingV9Test {
             ) VALUES (?, 1, 'OPENING', NULL, NULL, 3, 3, 0, 1000, 333, 0, NULL, NULL, ?, 1)""",
             arrayOf(itemId, now)
         )
-        val batchId = sql.rawQuery("SELECT last_insert_rowid()", null).use { c ->
+        val batchId = sql.query("SELECT last_insert_rowid()", null).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
@@ -65,7 +65,7 @@ class SalePostingV9Test {
         val saleService = SaleServiceV9(database, clock)
         assertTrue(saleService.confirmPendingSale(firstSaleId) is SaleConfirmationResultV9.Confirmed)
         assertBatchBalance(database, batchId, expectedQty = 2L, expectedCost = 667L)
-        sql.rawQuery(
+        sql.query(
             "SELECT qtyBase, costFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId = ?)",
             arrayOf(firstSaleId.toString())
         ).use { c ->
@@ -78,7 +78,7 @@ class SalePostingV9Test {
         assertTrue(saleService.confirmPendingSale(secondSaleId) is SaleConfirmationResultV9.Confirmed)
         assertBatchBalance(database, batchId, expectedQty = 0L, expectedCost = 0L)
 
-        sql.rawQuery(
+        sql.query(
             "SELECT qtyBase, costFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId = ?)",
             arrayOf(secondSaleId.toString())
         ).use { c ->
@@ -95,7 +95,7 @@ class SalePostingV9Test {
         val verification = DatabaseVerifierV9.verify(sql)
         assertTrue(verification.errors.joinToString(), verification.isValid)
 
-        sql.rawQuery(
+        sql.query(
             "SELECT qtyDelta, costDelta FROM stock_movements WHERE saleId = ? AND type = 'SALE_CANCEL'",
             arrayOf(secondSaleId.toString())
         ).use { c ->
@@ -129,16 +129,16 @@ class SalePostingV9Test {
         ).confirmPendingSale(saleId)
 
         assertEquals(SaleConfirmationResultV9.InvalidSaleLine, result)
-        sql.rawQuery("SELECT qtyRemaining, costRemaining FROM batches", null).use { c ->
+        sql.query("SELECT qtyRemaining, costRemaining FROM batches", null).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(2L, c.getLong(0))
             assertEquals(500L, c.getLong(1))
         }
-        sql.rawQuery("SELECT COUNT(*) FROM stock_movements WHERE saleId = ?", arrayOf(saleId.toString())).use { c ->
+        sql.query("SELECT COUNT(*) FROM stock_movements WHERE saleId = ?", arrayOf(saleId.toString())).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(0, c.getInt(0))
         }
-        sql.rawQuery("SELECT COUNT(*) FROM sale_allocations", null).use { c ->
+        sql.query("SELECT COUNT(*) FROM sale_allocations", null).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(0, c.getInt(0))
         }
@@ -162,7 +162,7 @@ class SalePostingV9Test {
             ) VALUES (?, 'PENDING', NULL, NULL, NULL, NULL, NULL, ?, 0, ?, ?)""",
             arrayOf(displayNo, total, total, cartUuid)
         )
-        val saleId = sql.rawQuery("SELECT last_insert_rowid()", null).use { c ->
+        val saleId = sql.query("SELECT last_insert_rowid()", null).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
@@ -182,7 +182,7 @@ class SalePostingV9Test {
         expectedQty: Long,
         expectedCost: Long
     ) {
-        database.openHelper.writableDatabase.rawQuery(
+        database.openHelper.writableDatabase.query(
             "SELECT qtyRemaining, costRemaining FROM batches WHERE batchId = ?",
             arrayOf(batchId.toString())
         ).use { c ->
