@@ -47,7 +47,10 @@ class SalePostingV9Test {
             ) VALUES (?, 1, 'OPENING', NULL, NULL, 3, 3, 0, 1000, 333, 0, NULL, NULL, ?, 1)""",
             arrayOf(itemId, now)
         )
-        val batchId = sql.query("SELECT last_insert_rowid()", emptyArray<Any?>()).use { c ->
+        val batchId = sql.query(
+            "SELECT batchId FROM batches WHERE itemId = ? AND source = 'OPENING' AND receivedAt = ? ORDER BY batchId DESC LIMIT 1",
+            arrayOf(itemId.toString(), now.toString())
+        ).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
@@ -162,7 +165,10 @@ class SalePostingV9Test {
             ) VALUES (?, 'PENDING', NULL, NULL, NULL, NULL, NULL, ?, 0, ?, ?)""",
             arrayOf(displayNo, total, total, cartUuid)
         )
-        val saleId = sql.query("SELECT last_insert_rowid()", emptyArray<Any?>()).use { c ->
+        val saleId = sql.query(
+            "SELECT saleId FROM sales_invoices WHERE displayNo = ?",
+            arrayOf(displayNo)
+        ).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
