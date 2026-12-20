@@ -70,11 +70,21 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         fun getDatabase(context: Context): PharmacyDatabaseV9 =
             INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    PharmacyDatabaseV9::class.java,
-                    DATABASE_NAME
-                ).addMigrations(MIGRATION_9_10, MIGRATION_10_11).build().also { INSTANCE = it }
+                INSTANCE ?: run {
+                    when (val preflight = DatabasePreflightV9.verify(context.applicationContext)) {
+                        DatabasePreflightV9.Result.FreshDatabase,
+                        is DatabasePreflightV9.Result.VerifiedExisting -> Unit
+                        is DatabasePreflightV9.Result.Rejected -> throw IllegalStateException(
+                            "V9 database preflight rejected: ${preflight.reason}"
+                        )
+                    }
+                    Room.databaseBuilder(
+                        context.applicationContext,
+                        PharmacyDatabaseV9::class.java,
+                        DATABASE_NAME
+                    ).addMigrations(MIGRATION_9_10, MIGRATION_10_11).build()
+                        .also { INSTANCE = it }
+                }
             }
     }
 }
