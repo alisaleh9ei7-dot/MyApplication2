@@ -1,11 +1,11 @@
 package com.example.myapplication.data.v9.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -84,6 +84,32 @@ class PharmacyDatabaseV9StartupTest {
         } finally {
             reopened.close()
         }
+    }
+
+    @Test
+    fun databaseWithBusinessDataAndNoMarkerEntersSafeMode() {
+        val created = PharmacyDatabaseV9.getDatabase(context)
+        created.close()
+        resetSingleton()
+        marker.delete()
+
+        val sqlite = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            sqlite.execSQL(
+                "INSERT INTO settings (\"key\", value, description) VALUES ('startup-test', 'present', NULL)"
+            )
+        } finally {
+            sqlite.close()
+        }
+
+        val failure = runCatching { PharmacyDatabaseV9.getDatabase(context) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().startsWith("E_SAFE_MODE:"))
     }
 
     private fun resetSingleton() {
