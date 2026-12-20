@@ -71,7 +71,7 @@ object DatabasePreflightV9 {
         }
 
         return try {
-            if (!database.quickCheckPassed()) {
+            if (!database.integrityCheckPassed()) {
                 return Result.Rejected(Reason.SQLITE_INTEGRITY_CHECK_FAILED)
             }
             if (database.hasForeignKeyViolations()) {
