@@ -1,5 +1,6 @@
 package com.example.myapplication.data.v9.db
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
@@ -363,6 +364,57 @@ object DatabaseTriggersV9 {
             }
 
             val verified = readTriggers(db)
+            check(verified.keys == expected.keys) { "V9 trigger set verification failed" }
+            expected.forEach { (name, sql) ->
+                check(normalizeSql(verified.getValue(name)) == normalizeSql(sql)) {
+                    "V9 trigger definition verification failed: $name"
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Same registry and policy for the pre-Room SQLite startup path. */
+    fun ensureTriggers(db: SQLiteDatabase) {
+        val expected = TRIGGERS.associateBy(::triggerName)
+        check(expected.size == TRIGGERS.size) { "Duplicate V9 trigger name" }
+
+        db.beginTransaction()
+        try {
+            val existing = linkedMapOf<String, String>()
+            db.rawQuery(
+                """SELECT name, sql FROM sqlite_master
+                   WHERE type = 'trigger' AND name NOT LIKE 'sqlite_%'""",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    existing[cursor.getString(0)] = cursor.getString(1)
+                }
+            }
+
+            val unknown = existing.keys - expected.keys
+            check(unknown.isEmpty()) { "Unexpected persistent V9 triggers: ${unknown.sorted()}" }
+
+            expected.forEach { (name, sql) ->
+                val actual = existing[name]
+                if (actual == null || normalizeSql(actual) != normalizeSql(sql)) {
+                    db.execSQL("DROP TRIGGER IF EXISTS $name")
+                    db.execSQL(sql)
+                }
+            }
+
+            val verified = linkedMapOf<String, String>()
+            db.rawQuery(
+                """SELECT name, sql FROM sqlite_master
+                   WHERE type = 'trigger' AND name NOT LIKE 'sqlite_%'""",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    verified[cursor.getString(0)] = cursor.getString(1)
+                }
+            }
             check(verified.keys == expected.keys) { "V9 trigger set verification failed" }
             expected.forEach { (name, sql) ->
                 check(normalizeSql(verified.getValue(name)) == normalizeSql(sql)) {
