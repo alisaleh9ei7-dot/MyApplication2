@@ -81,6 +81,8 @@ object DatabaseVerifierV9 {
                       (confirmedAt IS NULL OR cancelledAt IS NOT NULL OR cancelReason IS NOT NULL))
                   OR (status = 'CANCELLED' AND
                       (confirmedAt IS NULL OR cancelledAt IS NULL))
+                  OR (status IN ('CONFIRMED','CANCELLED') AND
+                      NOT EXISTS(SELECT 1 FROM sales_lines l WHERE l.saleId = sales_invoices.saleId))
                   OR status NOT IN ('PENDING','CONFIRMED','CANCELLED')
                   OR (confirmedAt IS NOT NULL AND confirmedAt < 0)
                   OR (cancelledAt IS NOT NULL AND cancelledAt < confirmedAt)"""
@@ -194,7 +196,8 @@ object DatabaseVerifierV9 {
                WHERE p.baseUnitsPerBox <> 1 OR p.paidBoxes < 0 OR p.freeBoxes < 0
                   OR p.unitPurchasePrice < 0 OR p.lineTotal < 0 OR p.lineDiscount <> 0
                   OR (i.status = 'CONFIRMED' AND (
-                      p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
+                      p.paidBoxes + p.freeBoxes <= 0
+                      OR p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
                       OR p.lineTotal <> p.paidBoxes * p.unitPurchasePrice
                   ))"""
         )
@@ -202,7 +205,8 @@ object DatabaseVerifierV9 {
             "purchase_invoice_total",
             """SELECT COUNT(*) FROM purchase_invoices i
                WHERE i.status = 'CONFIRMED'
-                 AND (i.generalDiscount <> 0 OR
+                 AND (NOT EXISTS(SELECT 1 FROM purchase_lines p0 WHERE p0.purchaseId = i.purchaseId)
+                      OR i.generalDiscount <> 0 OR
                       i.netTotal <> COALESCE((SELECT SUM(p.lineTotal) FROM purchase_lines p
                                               WHERE p.purchaseId = i.purchaseId), 0))"""
         )
