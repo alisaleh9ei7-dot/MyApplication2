@@ -38,6 +38,10 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_batches_qty_received_immutable
            BEFORE UPDATE OF qtyReceived ON batches
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_QTY_RECEIVED_IMMUTABLE'); END""",
+        """CREATE TRIGGER trg_v9_batch_supplier_return_forbidden
+           BEFORE UPDATE OF qtySupplierReturned ON batches
+           WHEN NEW.qtySupplierReturned <> 0
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_RETURN_UNSUPPORTED'); END""",
         """CREATE TRIGGER trg_v9_batches_box_snapshot_immutable
            BEFORE UPDATE OF baseUnitsPerBox, itemId, source, purchaseLineId ON batches
            WHEN NEW.baseUnitsPerBox IS NOT OLD.baseUnitsPerBox
@@ -63,6 +67,7 @@ object DatabaseTriggersV9 {
            WHEN
              (OLD.status = 'PENDING' AND NEW.status = 'CONFIRMED' AND (
                 NEW.confirmedAt IS NULL OR NEW.cancelledAt IS NOT NULL OR NEW.cancelReason IS NOT NULL
+                OR NOT EXISTS(SELECT 1 FROM sales_lines l0 WHERE l0.saleId = OLD.saleId)
                 OR EXISTS(
                     SELECT 1 FROM sales_lines l WHERE l.saleId = OLD.saleId AND (
                       COALESCE((SELECT SUM(a.qtyBase) FROM sale_allocations a WHERE a.lineId = l.lineId), 0) <> l.qty
@@ -126,7 +131,8 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_purchase_state_transition
            BEFORE UPDATE OF status, confirmedAt ON purchase_invoices
            WHEN (OLD.status = 'DRAFT' AND NEW.status = 'CONFIRMED' AND (
-                    NEW.confirmedAt IS NULL
+                    NEW.confirmedAt IS NULL OR NEW.confirmedAt < 0
+                    OR NOT EXISTS(SELECT 1 FROM purchase_lines p0 WHERE p0.purchaseId = OLD.purchaseId)
                     OR NEW.netTotal <> COALESCE((SELECT SUM(lineTotal) FROM purchase_lines
                                                  WHERE purchaseId = OLD.purchaseId), 0)
                     OR EXISTS(
@@ -185,11 +191,7 @@ object DatabaseTriggersV9 {
              OR NOT EXISTS(SELECT 1 FROM sales_invoices i
                            WHERE i.saleId = NEW.saleId AND i.status = 'PENDING')
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BOX_ONLY'); END""",
-        """CREATE TRIGGER trg_v9_sales_line_snapshot_immutable
-           BEFORE UPDATE OF itemId, unitType, qty, stripsPerBoxFrozen, baseQty ON sales_lines
-           WHEN NEW.itemId IS NOT OLD.itemId OR NEW.unitType IS NOT OLD.unitType
-             OR NEW.qty IS NOT OLD.qty OR NEW.stripsPerBoxFrozen IS NOT OLD.stripsPerBoxFrozen
-             OR NEW.baseQty IS NOT OLD.baseQty
+        """CREATE TRIGGER trg_v9_sales_line_immutable BEFORE UPDATE ON sales_lines
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_SALE_LINE_IMMUTABLE'); END""",
 
         // Allocation must belong to a pending invoice and a sellable batch of the same item.
@@ -256,6 +258,7 @@ object DatabaseTriggersV9 {
         // Only PURCHASE and OPENING batches exist in the Pilot.
         """CREATE TRIGGER trg_v9_batch_source_validate BEFORE INSERT ON batches
            WHEN NEW.source NOT IN ('PURCHASE','OPENING') OR NEW.baseUnitsPerBox <> 1
+             OR NEW.qtySupplierReturned <> 0 OR NEW.isSellable <> 1
              OR (NEW.source = 'PURCHASE' AND (
                   NEW.purchaseLineId IS NULL OR NEW.parentBatchId IS NOT NULL
                   OR NOT EXISTS(SELECT 1 FROM purchase_lines p
