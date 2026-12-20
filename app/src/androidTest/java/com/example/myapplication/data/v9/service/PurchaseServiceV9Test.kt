@@ -34,7 +34,7 @@ class PurchaseServiceV9Test {
     fun confirmsPaidAndFreeBoxes_withRoundedCost_andIsIdempotent() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
-        val itemId = insertItem(database, stripsPerBox = 3, requiresExpiry = true)
+        val itemId = insertItem(database, stripsPerBox = 1, requiresExpiry = true)
         val purchaseId = insertDraft(database, supplierId, listOf(
             PurchaseLineEntity(
                 purchaseId = 0,
@@ -61,17 +61,17 @@ class PurchaseServiceV9Test {
         val sql = database.openHelper.writableDatabase
         sql.query("SELECT paidQty, freeQty, lineTotal, unitCost, initialRoundingDelta FROM purchase_lines WHERE purchaseId = $purchaseId").use { c ->
             assertTrue(c.moveToFirst())
-            assertEquals(6L, c.getLong(0))
-            assertEquals(3L, c.getLong(1))
+            assertEquals(2L, c.getLong(0))
+            assertEquals(1L, c.getLong(1))
             assertEquals(3_000L, c.getLong(2))
-            assertEquals(333L, c.getLong(3))
-            assertEquals(3L, c.getLong(4))
+            assertEquals(1_000L, c.getLong(3))
+            assertEquals(0L, c.getLong(4))
         }
         sql.query("SELECT qtyReceived, qtyRemaining, costRemaining, unitCost, source, isSellable FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
             assertTrue(c.moveToFirst())
-            assertEquals(9L, c.getLong(0))
-            assertEquals(9L, c.getLong(1))
-            assertEquals(2_997L, c.getLong(2))
+            assertEquals(3L, c.getLong(0))
+            assertEquals(3L, c.getLong(1))
+            assertEquals(3_000L, c.getLong(2))
             assertEquals(333L, c.getLong(3))
             assertEquals("PURCHASE", c.getString(4))
             assertEquals(1, c.getInt(5))

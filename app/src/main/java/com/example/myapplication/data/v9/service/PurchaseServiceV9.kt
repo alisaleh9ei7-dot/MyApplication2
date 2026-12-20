@@ -83,18 +83,17 @@ class PurchaseServiceV9(
                     if (!item.isActive) {
                         return@withTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
-                    val currentFactor = (item.stripsPerBox ?: 1).toLong()
-                    if (line.baseUnitsPerBox != currentFactor) {
-                        return@withTransaction PurchaseConfirmationResultV9.ItemFactorMismatch(line.itemId)
+                    // Pilot V1 stock is counted in boxes only. Legacy conversion columns
+                    // remain in the schema until the dedicated schema migration.
+                    if (line.baseUnitsPerBox != 1L) {
+                        return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
                     }
                     if (item.requiresExpiry && line.expiryDate == null) {
                         return@withTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
                     }
 
-                    val paidQty = multiply(line.paidBoxes, line.baseUnitsPerBox)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
-                    val freeQty = multiply(line.freeBoxes, line.baseUnitsPerBox)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                    val paidQty = line.paidBoxes
+                    val freeQty = line.freeBoxes
                     val totalQty = add(paidQty, freeQty)
                         ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     if (totalQty <= 0L) return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
@@ -103,8 +102,9 @@ class PurchaseServiceV9(
                         ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     val unitCost = roundHalfUp(lineTotal, totalQty)
                         ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
-                    val totalCost = multiply(totalQty, unitCost)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                    // costRemaining is the accounting source of truth. Do not replace
+                    // the actual paid purchase amount with rounded unitCost × quantity.
+                    val totalCost = lineTotal
                     val roundingDelta = try {
                         Math.subtractExact(lineTotal, totalCost)
                     } catch (_: ArithmeticException) {
