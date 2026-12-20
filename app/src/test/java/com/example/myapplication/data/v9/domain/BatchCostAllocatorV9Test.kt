@@ -7,14 +7,14 @@ import org.junit.Test
 class BatchCostAllocatorV9Test {
     @Test
     fun allocatesProportionallyUsingFloor() {
-        assertEquals(333L, BatchCostAllocatorV9.allocate(1_000L, 3L, 1L))
-        assertEquals(333L, BatchCostAllocatorV9.allocate(667L, 2L, 1L))
+        assertEquals(333L, BatchCostAllocatorV9.allocate(1_000L, 3L, 1L) ?: -1L)
+        assertEquals(333L, BatchCostAllocatorV9.allocate(667L, 2L, 1L) ?: -1L)
     }
 
     @Test
     fun finalQuantityReceivesAllRemainingCost() {
-        assertEquals(334L, BatchCostAllocatorV9.allocate(334L, 1L, 1L))
-        assertEquals(1_000L, BatchCostAllocatorV9.allocate(1_000L, 3L, 3L))
+        assertEquals(334L, BatchCostAllocatorV9.allocate(334L, 1L, 1L) ?: -1L)
+        assertEquals(1_000L, BatchCostAllocatorV9.allocate(1_000L, 3L, 3L) ?: -1L)
     }
 
     @Test
