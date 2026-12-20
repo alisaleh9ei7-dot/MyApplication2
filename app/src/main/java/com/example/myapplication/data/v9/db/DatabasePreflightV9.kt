@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * Read-only checks for an existing V9 file. Call this before Room.databaseBuilder(...).build().
@@ -46,7 +47,8 @@ object DatabasePreflightV9 {
         FOREIGN_KEY_VIOLATION,
         UNSUPPORTED_SCHEMA_VERSION,
         REQUIRED_TABLE_MISSING,
-        ROOM_IDENTITY_HASH_MISMATCH
+        ROOM_IDENTITY_HASH_MISMATCH,
+        SQLITE_HEADER_INVALID
     }
 
     fun verify(
@@ -57,6 +59,9 @@ object DatabasePreflightV9 {
         if (!file.exists()) return Result.FreshDatabase
         if (!file.isFile || file.length() == 0L) {
             return Result.Rejected(Reason.DATABASE_FILE_UNREADABLE)
+        }
+        if (!hasValidSqliteHeader(file)) {
+            return Result.Rejected(Reason.SQLITE_HEADER_INVALID)
         }
 
         val database = try {
@@ -88,6 +93,65 @@ object DatabasePreflightV9 {
             Result.VerifiedExisting(version)
         } catch (_: SQLiteException) {
             Result.Rejected(Reason.DATABASE_FILE_UNREADABLE)
+        } finally {
+            database.close()
+        }
+    }
+
+    fun hasValidSqliteHeader(file: File): Boolean {
+        if (!file.isFile || file.length() < 16L) return false
+        return try {
+            RandomAccessFile(file, "r").use { input ->
+                val header = ByteArray(16)
+                input.readFully(header)
+                header.contentEquals("SQLite format 3\u0000".toByteArray(Charsets.US_ASCII))
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** An interrupted first creation may leave an empty, version-11 Room schema without its marker. */
+    fun isEmptySchema11(file: File): Boolean {
+        if (!hasValidSqliteHeader(file)) return false
+        val database = try {
+            SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        } catch (_: SQLiteException) {
+            return false
+        }
+        return try {
+            if (database.userVersion() != EXPECTED_SCHEMA_VERSION ||
+                !database.hasRequiredTables() ||
+                database.roomIdentityHash() != EXPECTED_IDENTITY_HASH
+            ) return false
+            requiredTables.all { table ->
+                database.rawQuery("SELECT COUNT(*) FROM $table", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getLong(0) == 0L
+                }
+            }
+        } catch (_: SQLiteException) {
+            false
+        } finally {
+            database.close()
+        }
+    }
+
+    /** A zero-version SQLite file with no application tables can be completed by Room. */
+    fun isUninitializedEmptyFile(file: File): Boolean {
+        if (!hasValidSqliteHeader(file)) return false
+        val database = try {
+            SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        } catch (_: SQLiteException) {
+            return false
+        }
+        return try {
+            database.userVersion() == 0 &&
+                database.rawQuery(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+                    null
+                ).use { cursor -> cursor.moveToFirst() && cursor.getLong(0) == 0L }
+        } catch (_: SQLiteException) {
+            false
         } finally {
             database.close()
         }
