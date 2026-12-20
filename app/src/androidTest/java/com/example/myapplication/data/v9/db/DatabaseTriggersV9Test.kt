@@ -79,6 +79,101 @@ class DatabaseTriggersV9Test {
         }
     }
 
+    @Test
+    fun rejectsStripSalesAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            db.execSQL(
+                """INSERT INTO sales_invoices(
+                    displayNo, status, confirmedAt, cancelledAt, cancelReason, customerName,
+                    prescriptionImageName, grossTotal, discountTotal, netTotal, cartUuid
+                ) VALUES('INV-TRIGGER-STRIP','PENDING',NULL,NULL,NULL,NULL,NULL,100,0,100,'trigger-strip')"""
+            )
+            var rejected = false
+            try {
+                db.execSQL(
+                    """INSERT INTO sales_lines(
+                        saleId, itemId, unitType, qty, stripsPerBoxFrozen, baseQty,
+                        unitPrice, lineDiscount, lineTotal
+                    ) VALUES(1, ?, 'STRIP', 1, 10, 1, 100, 0, 100)""",
+                    arrayOf(itemId)
+                )
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue(rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun rejectsAnyUpdateStatementThatTargetsQtyReceived() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            db.execSQL(
+                """INSERT INTO batches(
+                    itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                    qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                    costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+                ) VALUES(?,1,'OPENING',NULL,NULL,1,1,0,100,100,0,NULL,NULL,1,1)""",
+                arrayOf(itemId)
+            )
+            var rejected = false
+            try {
+                db.execSQL("UPDATE batches SET qtyReceived = qtyReceived WHERE batchId = 1")
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue(rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun rejectsCustomerReturnRowsAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            var rejected = false
+            try {
+                db.execSQL(
+                    """INSERT INTO customer_returns(
+                        allocId, qtyBase, refundAmount, costAmount, quarantineBatchId,
+                        returnedAt, reason
+                    ) VALUES(1,1,0,0,1,1,'not supported')"""
+                )
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue(rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    private fun insertItem(db: androidx.sqlite.db.SupportSQLiteDatabase): Long {
+        db.execSQL(
+            """INSERT INTO items(
+                tradeName, activeIngredient, strength, dosageForm, company, category,
+                location, barcode, requiresPrescription, stripsPerBox, boxSalePrice,
+                reorderLevel, isActive, createdAt, requiresExpiry
+            ) VALUES('Trigger test item','','','','','',NULL,NULL,0,NULL,NULL,0,1,1,0)"""
+        )
+        return db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+    }
+
     private fun triggerCount(db: androidx.sqlite.db.SupportSQLiteDatabase): Int =
         db.query(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name NOT LIKE 'sqlite_%'"
