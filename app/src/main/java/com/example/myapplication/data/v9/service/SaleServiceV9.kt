@@ -200,7 +200,8 @@ class SaleServiceV9(
         var discount = BigInteger.ZERO
         var net = BigInteger.ZERO
         for (line in lines) {
-            if (!isValidLine(line)) return false
+            // Invoice totals are checked independently from line validity. A malformed
+            // unit (for example STRIP in the box-only pilot) must be reported as InvalidSaleLine.
             gross = gross.add(BigInteger.valueOf(line.unitPrice).multiply(BigInteger.valueOf(line.qty)))
             discount = discount.add(BigInteger.valueOf(line.lineDiscount))
             net = net.add(BigInteger.valueOf(line.lineTotal))
