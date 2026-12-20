@@ -65,6 +65,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_sales_initial_state BEFORE INSERT ON sales_invoices
            WHEN NEW.status <> 'PENDING' OR NEW.confirmedAt IS NOT NULL
              OR NEW.cancelledAt IS NOT NULL OR NEW.cancelReason IS NOT NULL
+             OR NEW.grossTotal < 0 OR NEW.discountTotal < 0 OR NEW.netTotal < 0
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_SALE_INITIAL_STATE'); END""",
         """CREATE TRIGGER trg_v9_sales_state_transition
            BEFORE UPDATE OF status, confirmedAt, cancelledAt, cancelReason ON sales_invoices
@@ -72,6 +73,12 @@ object DatabaseTriggersV9 {
              (OLD.status = 'PENDING' AND NEW.status = 'CONFIRMED' AND (
                 NEW.confirmedAt IS NULL OR NEW.cancelledAt IS NOT NULL OR NEW.cancelReason IS NOT NULL
                 OR NOT EXISTS(SELECT 1 FROM sales_lines l0 WHERE l0.saleId = OLD.saleId)
+                OR OLD.grossTotal <> COALESCE((SELECT SUM(l.unitPrice * l.qty)
+                                               FROM sales_lines l WHERE l.saleId = OLD.saleId), 0)
+                OR OLD.discountTotal <> COALESCE((SELECT SUM(l.lineDiscount)
+                                                  FROM sales_lines l WHERE l.saleId = OLD.saleId), 0)
+                OR OLD.netTotal <> COALESCE((SELECT SUM(l.lineTotal)
+                                             FROM sales_lines l WHERE l.saleId = OLD.saleId), 0)
                 OR EXISTS(
                     SELECT 1 FROM sales_lines l WHERE l.saleId = OLD.saleId AND (
                       COALESCE((SELECT SUM(a.qtyBase) FROM sale_allocations a WHERE a.lineId = l.lineId), 0) <> l.qty
@@ -144,6 +151,12 @@ object DatabaseTriggersV9 {
                     OR NOT EXISTS(SELECT 1 FROM purchase_lines p0 WHERE p0.purchaseId = OLD.purchaseId)
                     OR NEW.netTotal <> COALESCE((SELECT SUM(lineTotal) FROM purchase_lines
                                                  WHERE purchaseId = OLD.purchaseId), 0)
+                    OR EXISTS(SELECT 1 FROM purchase_lines p
+                              WHERE p.purchaseId = OLD.purchaseId AND (
+                                p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
+                                OR p.lineTotal <> p.paidBoxes * p.unitPurchasePrice
+                                OR p.lineDiscount <> 0
+                              ))
                     OR EXISTS(
                         SELECT 1 FROM purchase_lines p
                         WHERE p.purchaseId = OLD.purchaseId AND (
@@ -176,6 +189,16 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_purchase_line_insert_draft BEFORE INSERT ON purchase_lines
            WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = NEW.purchaseId), '') <> 'DRAFT'
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_NOT_DRAFT'); END""",
+        """CREATE TRIGGER trg_v9_purchase_line_values_insert BEFORE INSERT ON purchase_lines
+           WHEN NEW.baseUnitsPerBox <> 1 OR NEW.paidBoxes < 0 OR NEW.freeBoxes < 0
+             OR NEW.paidBoxes + NEW.freeBoxes <= 0 OR NEW.unitPurchasePrice < 0
+             OR NEW.lineDiscount <> 0 OR NEW.lineTotal < 0
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_INVALID'); END""",
+        """CREATE TRIGGER trg_v9_purchase_line_values_update BEFORE UPDATE ON purchase_lines
+           WHEN NEW.baseUnitsPerBox <> 1 OR NEW.paidBoxes < 0 OR NEW.freeBoxes < 0
+             OR NEW.paidBoxes + NEW.freeBoxes <= 0 OR NEW.unitPurchasePrice < 0
+             OR NEW.lineDiscount <> 0 OR NEW.lineTotal < 0
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_INVALID'); END""",
         """CREATE TRIGGER trg_v9_purchase_invoice_delete_draft BEFORE DELETE ON purchase_invoices
            WHEN OLD.status <> 'DRAFT'
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_DELETE_NOT_ALLOWED'); END""",
@@ -196,9 +219,11 @@ object DatabaseTriggersV9 {
         // Sale lines are immutable box snapshots.
         """CREATE TRIGGER trg_v9_sales_line_box_only_insert BEFORE INSERT ON sales_lines
            WHEN NEW.unitType <> 'BOX' OR NEW.qty <= 0 OR NEW.stripsPerBoxFrozen <> 1
-             OR NEW.baseQty <> NEW.qty
+             OR NEW.baseQty <> NEW.qty OR NEW.unitPrice < 0 OR NEW.lineDiscount < 0
+             OR NEW.lineTotal < 0 OR NEW.lineTotal <> NEW.unitPrice * NEW.qty - NEW.lineDiscount
              OR NOT EXISTS(SELECT 1 FROM sales_invoices i
                            WHERE i.saleId = NEW.saleId AND i.status = 'PENDING')
+             OR NOT EXISTS(SELECT 1 FROM items i WHERE i.itemId = NEW.itemId AND i.isActive = 1)
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BOX_ONLY'); END""",
         """CREATE TRIGGER trg_v9_sales_line_immutable BEFORE UPDATE ON sales_lines
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_SALE_LINE_IMMUTABLE'); END""",
