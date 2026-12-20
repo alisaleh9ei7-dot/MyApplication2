@@ -192,8 +192,7 @@ object DatabaseVerifierV9 {
             """SELECT COUNT(*) FROM purchase_lines p
                JOIN purchase_invoices i ON i.purchaseId = p.purchaseId
                WHERE p.baseUnitsPerBox <> 1 OR p.paidBoxes < 0 OR p.freeBoxes < 0
-                  OR p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
-                  OR p.unitPurchasePrice < 0 OR p.lineTotal < 0
+                  OR p.unitPurchasePrice < 0 OR p.lineTotal < 0 OR p.lineDiscount <> 0
                   OR (i.status = 'CONFIRMED' AND (
                       p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
                       OR p.lineTotal <> p.paidBoxes * p.unitPurchasePrice
@@ -203,8 +202,9 @@ object DatabaseVerifierV9 {
             "purchase_invoice_total",
             """SELECT COUNT(*) FROM purchase_invoices i
                WHERE i.status = 'CONFIRMED'
-                 AND i.netTotal <> COALESCE((SELECT SUM(p.lineTotal) FROM purchase_lines p
-                                             WHERE p.purchaseId = i.purchaseId), 0)"""
+                 AND (i.generalDiscount <> 0 OR
+                      i.netTotal <> COALESCE((SELECT SUM(p.lineTotal) FROM purchase_lines p
+                                              WHERE p.purchaseId = i.purchaseId), 0))"""
         )
         check(
             "purchase_posting_mismatch",
