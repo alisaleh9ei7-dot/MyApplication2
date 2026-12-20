@@ -36,7 +36,6 @@ object DatabaseTriggersV9 {
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_RECORD_DELETE_NOT_ALLOWED'); END""",
         """CREATE TRIGGER trg_v9_batches_qty_received_immutable
            BEFORE UPDATE OF qtyReceived ON batches
-           WHEN NEW.qtyReceived IS NOT OLD.qtyReceived
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_QTY_RECEIVED_IMMUTABLE'); END""",
         """CREATE TRIGGER trg_v9_batches_box_snapshot_immutable
            BEFORE UPDATE OF baseUnitsPerBox, itemId, source, purchaseLineId ON batches
@@ -61,8 +60,19 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_sales_state_transition
            BEFORE UPDATE OF status, confirmedAt, cancelledAt, cancelReason ON sales_invoices
            WHEN
-             (OLD.status = 'PENDING' AND NEW.status = 'CONFIRMED' AND
-                (NEW.confirmedAt IS NULL OR NEW.cancelledAt IS NOT NULL OR NEW.cancelReason IS NOT NULL))
+             (OLD.status = 'PENDING' AND NEW.status = 'CONFIRMED' AND (
+                NEW.confirmedAt IS NULL OR NEW.cancelledAt IS NOT NULL OR NEW.cancelReason IS NOT NULL
+                OR EXISTS(
+                    SELECT 1 FROM sales_lines l WHERE l.saleId = OLD.saleId AND (
+                      COALESCE((SELECT SUM(a.qtyBase) FROM sale_allocations a WHERE a.lineId = l.lineId), 0) <> l.qty
+                      OR COALESCE((SELECT SUM(a.revenueFrozen) FROM sale_allocations a WHERE a.lineId = l.lineId), 0) <> l.lineTotal
+                    )
+                )
+                OR (SELECT COUNT(*) FROM stock_movements m
+                    WHERE m.saleId = OLD.saleId AND m.type = 'SALE')
+                   <> (SELECT COUNT(*) FROM sale_allocations a
+                       JOIN sales_lines l ON l.lineId = a.lineId WHERE l.saleId = OLD.saleId)
+             ))
              OR
              (OLD.status = 'CONFIRMED' AND NEW.status = 'CANCELLED' AND (
                 OLD.confirmedAt IS NULL OR NEW.confirmedAt IS NOT OLD.confirmedAt
@@ -109,6 +119,47 @@ object DatabaseTriggersV9 {
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_ALLOCATION_IMMUTABLE'); END""",
 
         // Purchase drafts can be edited; posted purchases are historical.
+        """CREATE TRIGGER trg_v9_purchase_invoice_initial_state BEFORE INSERT ON purchase_invoices
+           WHEN NEW.status <> 'DRAFT' OR NEW.confirmedAt IS NOT NULL
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_INITIAL_STATE'); END""",
+        """CREATE TRIGGER trg_v9_purchase_state_transition
+           BEFORE UPDATE OF status, confirmedAt ON purchase_invoices
+           WHEN (OLD.status = 'DRAFT' AND NEW.status = 'CONFIRMED' AND (
+                    NEW.confirmedAt IS NULL
+                    OR NEW.netTotal <> COALESCE((SELECT SUM(lineTotal) FROM purchase_lines
+                                                 WHERE purchaseId = OLD.purchaseId), 0)
+                    OR EXISTS(
+                        SELECT 1 FROM purchase_lines p
+                        WHERE p.purchaseId = OLD.purchaseId AND (
+                          p.baseUnitsPerBox <> 1
+                          OR p.paidBoxes < 0 OR p.freeBoxes < 0
+                          OR p.paidBoxes + p.freeBoxes <= 0
+                          OR NOT EXISTS(SELECT 1 FROM batches b
+                                        WHERE b.purchaseLineId = p.lineId
+                                          AND b.source = 'PURCHASE'
+                                          AND b.qtyReceived = p.paidBoxes + p.freeBoxes
+                                          AND b.costRemaining = p.lineTotal)
+                          OR NOT EXISTS(SELECT 1 FROM batches b
+                                        JOIN stock_movements m ON m.batchId = b.batchId
+                                        WHERE b.purchaseLineId = p.lineId
+                                          AND m.type = 'PURCHASE'
+                                          AND m.qtyDelta = b.qtyReceived
+                                          AND m.costDelta = b.costRemaining
+                                          AND m.invoiceRef = 'PUR-' || OLD.purchaseId)
+                        )
+                    )
+                ))
+             OR (NEW.status = OLD.status AND NEW.confirmedAt IS NOT OLD.confirmedAt)
+             OR NOT (OLD.status = 'DRAFT' AND NEW.status = 'CONFIRMED')
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_STATE_TRANSITION'); END""",
+        """CREATE TRIGGER trg_v9_purchase_header_immutable
+           BEFORE UPDATE OF supplierId, supplierInvoiceNo, invoiceDate, generalDiscount,
+                            requestUuid, createdAt ON purchase_invoices
+           WHEN OLD.status <> 'DRAFT'
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_HEADER_IMMUTABLE'); END""",
+        """CREATE TRIGGER trg_v9_purchase_line_insert_draft BEFORE INSERT ON purchase_lines
+           WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = NEW.purchaseId), '') <> 'DRAFT'
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_NOT_DRAFT'); END""",
         """CREATE TRIGGER trg_v9_purchase_invoice_delete_draft BEFORE DELETE ON purchase_invoices
            WHEN OLD.status <> 'DRAFT'
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_DELETE_NOT_ALLOWED'); END""",
@@ -130,6 +181,8 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_sales_line_box_only_insert BEFORE INSERT ON sales_lines
            WHEN NEW.unitType <> 'BOX' OR NEW.qty <= 0 OR NEW.stripsPerBoxFrozen <> 1
              OR NEW.baseQty <> NEW.qty
+             OR NOT EXISTS(SELECT 1 FROM sales_invoices i
+                           WHERE i.saleId = NEW.saleId AND i.status = 'PENDING')
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BOX_ONLY'); END""",
         """CREATE TRIGGER trg_v9_sales_line_snapshot_immutable
            BEFORE UPDATE OF itemId, unitType, qty, stripsPerBoxFrozen, baseQty ON sales_lines
@@ -244,7 +297,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_stock_out_validate BEFORE INSERT ON stock_movements
            WHEN NEW.type = 'STOCK_OUT' AND (
              NEW.batchId IS NULL OR NEW.qtyDelta >= 0 OR NEW.costDelta > 0
-             OR NEW.reason NOT IN ('EXPIRED','DAMAGED','ENTRY_ERROR')
+             OR NEW.reason IS NULL OR NEW.reason NOT IN ('EXPIRED','DAMAGED','ENTRY_ERROR')
              OR NEW.saleId IS NOT NULL OR NEW.allocId IS NOT NULL
              OR NEW.invoiceRef IS NOT NULL OR NEW.reversesMovementId IS NOT NULL
              OR NOT EXISTS(SELECT 1 FROM batches b
