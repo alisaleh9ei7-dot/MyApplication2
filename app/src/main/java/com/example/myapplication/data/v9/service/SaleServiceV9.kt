@@ -64,6 +64,9 @@ class SaleServiceV9(
                 if (invoice.confirmedAt != null || invoice.cancelledAt != null ||
                     invoice.cancelReason != null
                 ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                if (lines.any { !isValidLine(it) }) {
+                    return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                }
                 if (!validateInvoiceTotals(invoice, lines)) {
                     return@withTransaction SaleConfirmationResultV9.InvalidInvoiceTotals
                 }
@@ -80,9 +83,6 @@ class SaleServiceV9(
                 val planned = mutableListOf<PlannedAllocation>()
 
                 for (line in lines) {
-                    if (!isValidLine(line)) {
-                        return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
-                    }
                     val item = itemDao.getById(line.itemId)
                         ?: return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
                     if (!item.isActive) {
