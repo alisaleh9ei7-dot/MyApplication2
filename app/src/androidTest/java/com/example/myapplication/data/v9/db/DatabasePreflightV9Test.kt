@@ -106,6 +106,65 @@ class DatabasePreflightV9Test {
         }
     }
 
+    @Test
+    fun emptySchema11WithoutMarkerIsEligibleForInterruptedFirstCreateRecovery() {
+        createProductionDatabase()
+        try {
+            assertEquals(true, DatabasePreflightV9.isEmptySchema11(testFile))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun nonEmptySchema11IsNotEligibleForMarkerlessRecovery() {
+        createProductionDatabase()
+        val database = SQLiteDatabase.openDatabase(
+            testFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE
+        )
+        database.execSQL(
+            """INSERT INTO items(
+                tradeName, activeIngredient, strength, dosageForm, company, category,
+                location, barcode, requiresPrescription, stripsPerBox, boxSalePrice,
+                reorderLevel, isActive, createdAt, requiresExpiry
+            ) VALUES('Existing data','','','','','',NULL,NULL,0,NULL,NULL,0,1,1,0)"""
+        )
+        database.close()
+
+        try {
+            assertEquals(false, DatabasePreflightV9.isEmptySchema11(testFile))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun zeroVersionEmptySqliteFileCanBeCompletedByRoom() {
+        context.deleteDatabase(testDb)
+        testFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(testFile, null).close()
+        try {
+            assertEquals(true, DatabasePreflightV9.isUninitializedEmptyFile(testFile))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun invalidSqliteHeaderIsRejected() {
+        context.deleteDatabase(testDb)
+        testFile.parentFile?.mkdirs()
+        testFile.writeText("not a SQLite database")
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.SQLITE_HEADER_INVALID),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
     private fun createProductionDatabase() {
         context.deleteDatabase(testDb)
         helper.createDatabase(testDb, 11).close()
