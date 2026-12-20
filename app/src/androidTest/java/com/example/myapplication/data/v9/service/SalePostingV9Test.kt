@@ -47,7 +47,7 @@ class SalePostingV9Test {
             ) VALUES (?, 1, 'OPENING', NULL, NULL, 3, 3, 0, 1000, 333, 0, NULL, NULL, ?, 1)""",
             arrayOf(itemId, now)
         )
-        val batchId = sql.query("SELECT last_insert_rowid()", null).use { c ->
+        val batchId = sql.query("SELECT last_insert_rowid()", emptyArray()).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
@@ -129,7 +129,7 @@ class SalePostingV9Test {
         ).confirmPendingSale(saleId)
 
         assertEquals(SaleConfirmationResultV9.InvalidSaleLine, result)
-        sql.query("SELECT qtyRemaining, costRemaining FROM batches", null).use { c ->
+        sql.query("SELECT qtyRemaining, costRemaining FROM batches", emptyArray()).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(2L, c.getLong(0))
             assertEquals(500L, c.getLong(1))
@@ -138,7 +138,7 @@ class SalePostingV9Test {
             assertTrue(c.moveToFirst())
             assertEquals(0, c.getInt(0))
         }
-        sql.query("SELECT COUNT(*) FROM sale_allocations", null).use { c ->
+        sql.query("SELECT COUNT(*) FROM sale_allocations", emptyArray()).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(0, c.getInt(0))
         }
@@ -162,7 +162,7 @@ class SalePostingV9Test {
             ) VALUES (?, 'PENDING', NULL, NULL, NULL, NULL, NULL, ?, 0, ?, ?)""",
             arrayOf(displayNo, total, total, cartUuid)
         )
-        val saleId = sql.query("SELECT last_insert_rowid()", null).use { c ->
+        val saleId = sql.query("SELECT last_insert_rowid()", emptyArray()).use { c ->
             check(c.moveToFirst())
             c.getLong(0)
         }
