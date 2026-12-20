@@ -295,21 +295,36 @@ object DatabaseVerifierV9 {
         check(
             "movement_link_shape_invalid",
             """SELECT COUNT(*) FROM stock_movements m
-               WHERE (m.type = 'OPENING' AND (
-                        m.saleId IS NOT NULL OR m.allocId IS NOT NULL
-                        OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL))
+               WHERE m.batchId IS NULL OR m.qtyDelta = 0
+                  OR (m.type = 'OPENING' AND (
+                        m.qtyDelta <= 0 OR m.costDelta < 0
+                        OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
+                        OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL
+                        OR NOT EXISTS(SELECT 1 FROM batches b WHERE b.batchId = m.batchId
+                                      AND b.source = 'OPENING' AND b.itemId = m.itemId)))
                   OR (m.type = 'PURCHASE' AND (
-                        m.saleId IS NOT NULL OR m.allocId IS NOT NULL
-                        OR m.reversesMovementId IS NOT NULL))
+                        m.qtyDelta <= 0 OR m.costDelta < 0 OR m.invoiceRef IS NULL
+                        OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
+                        OR m.reversesMovementId IS NOT NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL
+                        OR NOT EXISTS(SELECT 1 FROM batches b WHERE b.batchId = m.batchId
+                                      AND b.source = 'PURCHASE' AND b.itemId = m.itemId)))
                   OR (m.type = 'SALE' AND (
-                        m.saleId IS NULL OR m.allocId IS NULL OR m.invoiceRef IS NULL
-                        OR m.reversesMovementId IS NOT NULL))
+                        m.qtyDelta >= 0 OR m.costDelta > 0
+                        OR m.saleId IS NULL OR m.allocId IS NULL OR m.invoiceRef IS NULL
+                        OR m.reversesMovementId IS NOT NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))
                   OR (m.type = 'SALE_CANCEL' AND (
-                        m.saleId IS NULL OR m.allocId IS NOT NULL
-                        OR m.invoiceRef IS NULL OR m.reversesMovementId IS NULL))
+                        m.qtyDelta <= 0 OR m.costDelta < 0
+                        OR m.saleId IS NULL OR m.allocId IS NOT NULL
+                        OR m.invoiceRef IS NULL OR m.reversesMovementId IS NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))
                   OR (m.type = 'STOCK_OUT' AND (
-                        m.saleId IS NOT NULL OR m.allocId IS NOT NULL
-                        OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL))"""
+                        m.qtyDelta >= 0 OR m.costDelta > 0 OR m.reason IS NULL
+                        OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
+                        OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))"""
         )
 
         check(
