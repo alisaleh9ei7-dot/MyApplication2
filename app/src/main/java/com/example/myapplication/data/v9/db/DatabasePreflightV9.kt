@@ -147,7 +147,7 @@ object DatabasePreflightV9 {
         return try {
             database.userVersion() == 0 &&
                 database.rawQuery(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'android_metadata'",
                     null
                 ).use { cursor -> cursor.moveToFirst() && cursor.getLong(0) == 0L }
         } catch (_: SQLiteException) {
