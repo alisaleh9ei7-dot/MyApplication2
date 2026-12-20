@@ -113,12 +113,9 @@ class PharmacyDatabaseV9StartupTest {
     }
 
     private fun resetSingleton() {
-        val companionField = PharmacyDatabaseV9::class.java.getDeclaredField("Companion")
-        companionField.isAccessible = true
-        val companion = companionField.get(null)
-        val instanceField = companion.javaClass.getDeclaredField("INSTANCE")
+        val instanceField = PharmacyDatabaseV9::class.java.getDeclaredField("INSTANCE")
         instanceField.isAccessible = true
-        (instanceField.get(companion) as? PharmacyDatabaseV9)?.close()
-        instanceField.set(companion, null)
+        (instanceField.get(null) as? PharmacyDatabaseV9)?.close()
+        instanceField.set(null, null)
     }
 }
