@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
+import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
 import com.example.myapplication.data.v9.entity.PurchaseLineEntity
@@ -34,7 +35,7 @@ class PurchaseServiceV9Test {
     fun confirmsPaidAndFreeBoxes_withRoundedCost_andIsIdempotent() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
-        val itemId = insertItem(database, stripsPerBox = 1, requiresExpiry = true)
+        val itemId = insertItem(database, requiresExpiry = true)
         val purchaseId = insertDraft(database, supplierId, listOf(
             PurchaseLineEntity(
                 purchaseId = 0,
@@ -98,8 +99,8 @@ class PurchaseServiceV9Test {
     fun databaseFailureMidPosting_rollsBackBatchesMovementsAndInvoiceState() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
-        val firstItem = insertItem(database, stripsPerBox = 1, requiresExpiry = false, name = "First")
-        val secondItem = insertItem(database, stripsPerBox = 1, requiresExpiry = false, name = "Second")
+        val firstItem = insertItem(database, requiresExpiry = false, name = "First")
+        val secondItem = insertItem(database, requiresExpiry = false, name = "Second")
         val purchaseId = insertDraft(database, supplierId, listOf(
             purchaseLine(0, firstItem),
             purchaseLine(0, secondItem)
@@ -140,7 +141,10 @@ class PurchaseServiceV9Test {
         return Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
             .allowMainThreadQueries()
             .build()
-            .also { db = it }
+            .also {
+                db = it
+                DatabaseTriggersV9.ensureTriggers(it.openHelper.writableDatabase)
+            }
     }
 
     private fun insertSupplier(database: PharmacyDatabaseV9): Long {
@@ -160,7 +164,6 @@ class PurchaseServiceV9Test {
 
     private fun insertItem(
         database: PharmacyDatabaseV9,
-        stripsPerBox: Int,
         requiresExpiry: Boolean,
         name: String = "Test Item"
     ): Long {
@@ -169,7 +172,7 @@ class PurchaseServiceV9Test {
             """INSERT INTO items(tradeName, activeIngredient, strength, dosageForm, company, category,
                location, barcode, requiresPrescription, stripsPerBox, boxSalePrice, reorderLevel,
                isActive, createdAt, requiresExpiry)
-               VALUES ('$name', '', '', '', '', '', NULL, NULL, 0, $stripsPerBox, NULL, 0, 1, 1000, ${if (requiresExpiry) 1 else 0})"""
+               VALUES ('$name', '', '', '', '', '', NULL, NULL, 0, NULL, NULL, 0, 1, 1000, ${if (requiresExpiry) 1 else 0})"""
         )
         return sql.query(
             "SELECT itemId FROM items WHERE tradeName = '$name' ORDER BY itemId DESC LIMIT 1"
