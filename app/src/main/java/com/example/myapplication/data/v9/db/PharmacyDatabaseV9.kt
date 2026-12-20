@@ -65,26 +65,15 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
-        @Volatile
-        private var INSTANCE: PharmacyDatabaseV9? = null
-
-        fun getDatabase(context: Context): PharmacyDatabaseV9 =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: run {
-                    when (val preflight = DatabasePreflightV9.verify(context.applicationContext)) {
-                        DatabasePreflightV9.Result.FreshDatabase,
-                        is DatabasePreflightV9.Result.VerifiedExisting -> Unit
-                        is DatabasePreflightV9.Result.Rejected -> throw IllegalStateException(
-                            "V9 database preflight rejected: ${preflight.reason}"
-                        )
-                    }
-                    Room.databaseBuilder(
-                        context.applicationContext,
-                        PharmacyDatabaseV9::class.java,
-                        DATABASE_NAME
-                    ).addMigrations(MIGRATION_9_10, MIGRATION_10_11).build()
-                        .also { INSTANCE = it }
-                }
-            }
+        /**
+         * Deliberately fail closed until V9 has its complete trigger installation,
+         * direct-SQLite verifyData, and first-create marker flow.
+         */
+        @Suppress("UNUSED_PARAMETER")
+        fun getDatabase(context: Context): PharmacyDatabaseV9 {
+            throw IllegalStateException(
+                "V9 startup protection is incomplete; refusing to open the database"
+            )
+        }
     }
 }
