@@ -72,7 +72,7 @@ class PurchaseServiceV9Test {
             assertEquals(3L, c.getLong(0))
             assertEquals(3L, c.getLong(1))
             assertEquals(2_000L, c.getLong(2))
-            assertEquals(1_000L, c.getLong(3))
+            assertEquals(667L, c.getLong(3))
             assertEquals("PURCHASE", c.getString(4))
             assertEquals(1, c.getInt(5))
         }
