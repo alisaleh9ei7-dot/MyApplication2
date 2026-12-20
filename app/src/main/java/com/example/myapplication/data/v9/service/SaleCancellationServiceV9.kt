@@ -76,6 +76,9 @@ class SaleCancellationServiceV9(
             if (line.qty <= 0L || line.qty != line.baseQty ||
                 line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
             ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            if (line.qty <= 0L || line.qty != line.baseQty ||
+                line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
+            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             val lineAllocations = allocations.filter { it.lineId == line.lineId }
             if (lineAllocations.isEmpty()) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             val qty = sumNonNegative(lineAllocations.map { it.qtyBase })
@@ -111,25 +114,14 @@ class SaleCancellationServiceV9(
 
             val batch = batchDao.getById(batchId)
                 ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
-            if (batch.itemId != movement.itemId || batch.unitCost < 0L) {
-                return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
-            }
+            if (batch.itemId != movement.itemId || batch.qtyRemaining < 0L ||
+                batch.costRemaining < 0L || batch.qtyReceived < batch.qtyRemaining
+            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (movementDao.isSaleBlockedByPurchaseCorrection(batchId, movement.movementId)) {
                 return@withTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
             }
-            val expectedFrozenCost = BigInteger.valueOf(allocation.qtyBase)
-                .multiply(BigInteger.valueOf(batch.unitCost))
-            if (expectedFrozenCost != BigInteger.valueOf(allocation.costFrozen) ||
-                expectedFrozenCost > BigInteger.valueOf(Long.MAX_VALUE)
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
-
-
-            val expectedCurrentCost = BigInteger.valueOf(batch.qtyRemaining)
-                .multiply(BigInteger.valueOf(batch.unitCost))
-            if (batch.qtyRemaining < 0L || batch.costRemaining < 0L ||
-                expectedCurrentCost != BigInteger.valueOf(batch.costRemaining)
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
-
+            // Restore the exact cost frozen by the original allocation. Rounded unitCost
+            // is display-only and must not be used to reconstruct historical sale cost.
             restorePlan += RestoreEntry(movement, allocation.qtyBase, allocation.costFrozen)
         }
 

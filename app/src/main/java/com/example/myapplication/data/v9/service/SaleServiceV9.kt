@@ -88,20 +88,19 @@ class SaleServiceV9(
                     if (!item.isActive) {
                         return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
-                    val currentFactor = item.stripsPerBox ?: 1
-                    if (currentFactor != line.stripsPerBoxFrozen) {
-                        return@withTransaction SaleConfirmationResultV9.ItemFactorMismatch(line.itemId)
-                    }
+                    if (line.qty != line.baseQty || line.stripsPerBoxFrozen != 1 ||
+                        line.unitType.name != "BOX"
+                    ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
 
                     val eligible = batchDao.sellableFefo(line.itemId, todayEpochDay)
-                    val mismatched = eligible.firstOrNull { it.baseUnitsPerBox != line.stripsPerBoxFrozen.toLong() }
+                    val mismatched = eligible.firstOrNull { it.baseUnitsPerBox != 1L }
                     if (mismatched != null) {
                         return@withTransaction SaleConfirmationResultV9.BatchFactorMismatch(
                             line.itemId, mismatched.batchId
                         )
                     }
 
-                    val available = sumAvailable(eligible, virtualBalances)
+                                        val available = sumAvailable(eligible, virtualBalances)
                     if (available < line.baseQty) {
                         return@withTransaction SaleConfirmationResultV9.InsufficientStock(
                             line.itemId, line.baseQty, available
@@ -113,20 +112,18 @@ class SaleServiceV9(
                     for (batch in eligible) {
                         if (remaining == 0L) break
                         val balance = virtualBalances.getOrPut(batch.batchId) {
-                            val expectedCost = multiplyExactNonNegative(batch.qtyRemaining, batch.unitCost)
-                                ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
-                            if (batch.qtyRemaining < 0L || batch.costRemaining < 0L ||
-                                expectedCost != batch.costRemaining || batch.unitCost < 0L
+                            if (batch.qtyRemaining <= 0L || batch.costRemaining < 0L ||
+                                batch.unitCost < 0L
                             ) return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
-                            VirtualBatchBalance(batch.qtyRemaining, batch.costRemaining, batch.unitCost)
+                            VirtualBatchBalance(batch.qtyRemaining, batch.costRemaining)
                         }
                         if (balance.qtyRemaining <= 0L) continue
                         val takeQty = minOf(remaining, balance.qtyRemaining)
-                        val costOut = multiplyExactNonNegative(takeQty, balance.unitCost)
-                            ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
-                        if (costOut > balance.costRemaining) {
-                            return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
-                        }
+                        val costOut = BatchCostAllocatorV9.allocate(
+                            costRemaining = balance.costRemaining,
+                            qtyRemaining = balance.qtyRemaining,
+                            qtyOut = takeQty
+                        ) ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                         takes += LineTake(batch, takeQty, costOut)
                         balance.qtyRemaining -= takeQty
                         balance.costRemaining -= costOut
@@ -220,12 +217,7 @@ class SaleServiceV9(
         ) return false
         val gross = BigInteger.valueOf(line.unitPrice).multiply(BigInteger.valueOf(line.qty))
         val net = gross.subtract(BigInteger.valueOf(line.lineDiscount))
-        if (net.signum() < 0 || net != BigInteger.valueOf(line.lineTotal)) return false
-        return when (line.unitType) {
-            UnitType.BOX -> BigInteger.valueOf(line.qty)
-                .multiply(BigInteger.valueOf(line.stripsPerBoxFrozen.toLong())) == BigInteger.valueOf(line.baseQty)
-            UnitType.STRIP -> line.stripsPerBoxFrozen >= 2 && line.baseQty == line.qty
-        }
+        return net.signum() >= 0 && net == BigInteger.valueOf(line.lineTotal)
     }
 
     private fun sumAvailable(
@@ -263,7 +255,7 @@ class SaleServiceV9(
         return result
     }
 
-    private data class VirtualBatchBalance(var qtyRemaining: Long, var costRemaining: Long, val unitCost: Long)
+    private data class VirtualBatchBalance(var qtyRemaining: Long, var costRemaining: Long)
     private data class LineTake(val batch: BatchEntity, val qty: Long, val cost: Long)
     private data class PlannedAllocation(
         val lineId: Long,

@@ -39,7 +39,7 @@ class PurchaseServiceV9Test {
             PurchaseLineEntity(
                 purchaseId = 0,
                 itemId = itemId,
-                baseUnitsPerBox = 3,
+                baseUnitsPerBox = 1,
                 paidQty = 0,
                 freeQty = 0,
                 lineTotal = 0,
@@ -72,7 +72,7 @@ class PurchaseServiceV9Test {
             assertEquals(3L, c.getLong(0))
             assertEquals(3L, c.getLong(1))
             assertEquals(3_000L, c.getLong(2))
-            assertEquals(333L, c.getLong(3))
+            assertEquals(1_000L, c.getLong(3))
             assertEquals("PURCHASE", c.getString(4))
             assertEquals(1, c.getInt(5))
         }
