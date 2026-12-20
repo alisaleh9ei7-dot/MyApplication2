@@ -106,7 +106,11 @@ class ItemServiceV9Test {
         )
         assertEquals(
             ItemSaveResultV9.InvalidSalePrice,
-            service.create(ItemDraftV9("Valid", boxSalePrice = -1L))
+            service.create(ItemDraftV9("Negative Price", boxSalePrice = -1L))
+        )
+        assertEquals(
+            ItemSaveResultV9.InvalidSalePrice,
+            service.create(ItemDraftV9("Unrounded Price", boxSalePrice = 12_000L))
         )
         assertTrue(database.itemDao().search("", true, 20).isEmpty())
     }

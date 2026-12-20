@@ -1,0 +1,308 @@
+package com.example.myapplication.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.myapplication.core.Money
+import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.service.ItemActiveResultV9
+import com.example.myapplication.data.v9.service.ItemDraftV9
+import com.example.myapplication.data.v9.service.ItemSaveResultV9
+import com.example.myapplication.ui.ItemsViewModel
+
+private enum class ItemFilter { ALL, ACTIVE, INACTIVE }
+
+@Composable
+fun ItemsScreen(viewModel: ItemsViewModel) {
+    val allItems by viewModel.items.collectAsState()
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(ItemFilter.ACTIVE) }
+    var editingItem by remember { mutableStateOf<ItemEntity?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+
+    val visibleItems = allItems.filter { item ->
+        val matchesFilter = when (filter) {
+            ItemFilter.ALL -> true
+            ItemFilter.ACTIVE -> item.isActive
+            ItemFilter.INACTIVE -> !item.isActive
+        }
+        val q = query.trim()
+        val matchesQuery = q.isEmpty() || listOf(
+            item.tradeName, item.activeIngredient, item.strength,
+            item.dosageForm, item.company, item.barcode.orEmpty()
+        ).any { it.contains(q, ignoreCase = true) }
+        matchesFilter && matchesQuery
+    }
+
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(onClick = {
+                editingItem = null
+                feedback = null
+                showEditor = true
+            }) {
+                Icon(Icons.Default.Add, contentDescription = "إضافة صنف")
+            }
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("ابحث عن صنف") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = filter == ItemFilter.ACTIVE, onClick = { filter = ItemFilter.ACTIVE }, label = { Text("النشطة") })
+                FilterChip(selected = filter == ItemFilter.INACTIVE, onClick = { filter = ItemFilter.INACTIVE }, label = { Text("الموقوفة") })
+                FilterChip(selected = filter == ItemFilter.ALL, onClick = { filter = ItemFilter.ALL }, label = { Text("الكل") })
+            }
+            Text("عدد الأصناف: ${visibleItems.size}", style = MaterialTheme.typography.labelMedium)
+            if (visibleItems.isEmpty()) {
+                Text("لا توجد أصناف مطابقة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(visibleItems, key = { it.itemId }) { item ->
+                        ItemCard(
+                            item = item,
+                            onEdit = {
+                                editingItem = item
+                                feedback = null
+                                showEditor = true
+                            },
+                            onToggleActive = { active ->
+                                viewModel.setActive(item.itemId, active) { result ->
+                                    feedback = when (result) {
+                                        ItemActiveResultV9.Updated -> if (active) "تم تفعيل الصنف." else "تم إيقاف الصنف."
+                                        ItemActiveResultV9.Unchanged -> "حالة الصنف لم تتغير."
+                                        ItemActiveResultV9.ItemNotFound -> "الصنف غير موجود."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) {
+        ItemEditorDialog(
+            item = editingItem,
+            feedback = feedback,
+            onDismiss = { showEditor = false },
+            onSave = { draft ->
+                viewModel.save(editingItem?.itemId, draft) { result ->
+                    when (result) {
+                        is ItemSaveResultV9.Saved -> {
+                            feedback = "تم حفظ الصنف."
+                            showEditor = false
+                        }
+                        ItemSaveResultV9.ItemNotFound -> feedback = "الصنف غير موجود."
+                        ItemSaveResultV9.InvalidName -> feedback = "اسم الصنف مطلوب."
+                        ItemSaveResultV9.InvalidReorderLevel -> feedback = "حد الطلب يجب أن يكون صفراً أو أكبر."
+                        ItemSaveResultV9.InvalidSalePrice -> feedback = "سعر البيع يجب أن يكون صفراً أو أكبر ومضاعفاً لـ 25."
+                        ItemSaveResultV9.DuplicateNaturalKey -> feedback = "يوجد صنف مطابق بالاسم والمادة والتركيز والشكل والشركة."
+                        ItemSaveResultV9.DuplicateBarcode -> feedback = "هذا الباركود مستخدم لصنف آخر."
+                        ItemSaveResultV9.InvalidClock -> feedback = "تعذر قراءة وقت الجهاز."
+                    }
+                }
+            }
+        )
+    }
+
+    if (feedback != null && !showEditor) {
+        AlertDialog(
+            onDismissRequest = { feedback = null },
+            text = { Text(feedback.orEmpty()) },
+            confirmButton = { TextButton(onClick = { feedback = null }) { Text("حسناً") } }
+        )
+    }
+}
+
+@Composable
+private fun ItemCard(
+    item: ItemEntity,
+    onEdit: () -> Unit,
+    onToggleActive: (Boolean) -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.tradeName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    val details = listOf(item.activeIngredient, item.strength, item.dosageForm, item.company)
+                        .filter { it.isNotBlank() }.joinToString(" • ")
+                    if (details.isNotBlank()) {
+                        Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(if (item.isActive) "نشط" else "موقوف", color = if (item.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+            }
+            Text("الباركود: ${item.barcode ?: "—"}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "سعر العلبة: ${item.boxSalePrice?.let(Money::format) ?: "غير محدد"}  |  حد الطلب: ${item.reorderLevel} علبة",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onEdit) {
+                    Icon(Icons.Default.Edit, contentDescription = null)
+                    Text("تعديل")
+                }
+                TextButton(onClick = { onToggleActive(!item.isActive) }) {
+                    Text(if (item.isActive) "إيقاف" else "تفعيل")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ItemEditorDialog(
+    item: ItemEntity?,
+    feedback: String?,
+    onDismiss: () -> Unit,
+    onSave: (ItemDraftV9) -> Unit
+) {
+    var tradeName by remember(item?.itemId) { mutableStateOf(item?.tradeName.orEmpty()) }
+    var activeIngredient by remember(item?.itemId) { mutableStateOf(item?.activeIngredient.orEmpty()) }
+    var strength by remember(item?.itemId) { mutableStateOf(item?.strength.orEmpty()) }
+    var dosageForm by remember(item?.itemId) { mutableStateOf(item?.dosageForm.orEmpty()) }
+    var company by remember(item?.itemId) { mutableStateOf(item?.company.orEmpty()) }
+    var category by remember(item?.itemId) { mutableStateOf(item?.category.orEmpty()) }
+    var location by remember(item?.itemId) { mutableStateOf(item?.location.orEmpty()) }
+    var barcode by remember(item?.itemId) { mutableStateOf(item?.barcode.orEmpty()) }
+    var salePrice by remember(item?.itemId) { mutableStateOf(item?.boxSalePrice?.let(Money::format).orEmpty()) }
+    var reorderLevel by remember(item?.itemId) { mutableStateOf(item?.reorderLevel?.toString() ?: "0") }
+    var requiresPrescription by remember(item?.itemId) { mutableStateOf(item?.requiresPrescription ?: false) }
+    var requiresExpiry by remember(item?.itemId) { mutableStateOf(item?.requiresExpiry ?: false) }
+    var localError by remember(item?.itemId) { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (item == null) "إضافة صنف" else "تعديل الصنف") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                OutlinedTextField(value = tradeName, onValueChange = { tradeName = it }, label = { Text("الاسم التجاري *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = activeIngredient, onValueChange = { activeIngredient = it }, label = { Text("المادة الفعالة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text("الباركود") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = salePrice, onValueChange = { salePrice = it },
+                    label = { Text("سعر بيع العلبة") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = reorderLevel, onValueChange = { reorderLevel = it },
+                    label = { Text("حد إعادة الطلب (علب)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = requiresExpiry, onCheckedChange = { requiresExpiry = it })
+                    Text("يتطلب تاريخ صلاحية")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = requiresPrescription, onCheckedChange = { requiresPrescription = it })
+                    Text("يتطلب وصفة طبية")
+                }
+                if (localError != null || feedback != null) {
+                    Text(localError ?: feedback.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val parsedPrice = if (salePrice.isBlank()) null else Money.parse(salePrice)
+                val parsedReorder = reorderLevel.trim().toLongOrNull()
+                when {
+                    tradeName.isBlank() -> localError = "اسم الصنف مطلوب."
+                    salePrice.isNotBlank() && parsedPrice == null -> localError = "صيغة السعر غير صحيحة."
+                    reorderLevel.isBlank() || parsedReorder == null -> localError = "أدخل حد طلب صحيحاً بوحدة العلبة."
+                    else -> {
+                        localError = null
+                        onSave(
+                            ItemDraftV9(
+                                tradeName = tradeName,
+                                activeIngredient = activeIngredient,
+                                strength = strength,
+                                dosageForm = dosageForm,
+                                company = company,
+                                category = category,
+                                location = location,
+                                barcode = barcode,
+                                requiresPrescription = requiresPrescription,
+                                boxSalePrice = parsedPrice,
+                                reorderLevel = parsedReorder,
+                                requiresExpiry = requiresExpiry
+                            )
+                        )
+                    }
+                }
+            }) { Text("حفظ") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
