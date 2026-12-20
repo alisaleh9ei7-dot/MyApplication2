@@ -47,7 +47,7 @@ class PurchaseServiceV9Test {
                 expiryDate = 2_000_000L,
                 paidBoxes = 2,
                 freeBoxes = 1,
-                unitPurchasePrice = 1_500
+                unitPurchasePrice = 1_000
             )
         ))
 
@@ -56,22 +56,22 @@ class PurchaseServiceV9Test {
         assertTrue(result is PurchaseConfirmationResultV9.Confirmed)
         val confirmed = result as PurchaseConfirmationResultV9.Confirmed
         assertEquals(1, confirmed.batchCount)
-        assertEquals(3_000L, confirmed.netTotal)
+        assertEquals(2_000L, confirmed.netTotal)
 
         val sql = database.openHelper.writableDatabase
         sql.query("SELECT paidQty, freeQty, lineTotal, unitCost, initialRoundingDelta FROM purchase_lines WHERE purchaseId = $purchaseId").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(2L, c.getLong(0))
             assertEquals(1L, c.getLong(1))
-            assertEquals(3_000L, c.getLong(2))
-            assertEquals(1_000L, c.getLong(3))
-            assertEquals(0L, c.getLong(4))
+            assertEquals(2_000L, c.getLong(2))
+            assertEquals(667L, c.getLong(3))
+            assertEquals(-1L, c.getLong(4))
         }
         sql.query("SELECT qtyReceived, qtyRemaining, costRemaining, unitCost, source, isSellable FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(3L, c.getLong(0))
             assertEquals(3L, c.getLong(1))
-            assertEquals(3_000L, c.getLong(2))
+            assertEquals(2_000L, c.getLong(2))
             assertEquals(1_000L, c.getLong(3))
             assertEquals("PURCHASE", c.getString(4))
             assertEquals(1, c.getInt(5))
@@ -84,7 +84,7 @@ class PurchaseServiceV9Test {
             assertTrue(c.moveToFirst())
             assertEquals("CONFIRMED", c.getString(0))
             assertEquals(1_800_000_000_000L, c.getLong(1))
-            assertEquals(3_000L, c.getLong(2))
+            assertEquals(2_000L, c.getLong(2))
         }
 
         assertEquals(PurchaseConfirmationResultV9.AlreadyConfirmed, service.confirmDraftPurchase(purchaseId))

@@ -105,8 +105,10 @@ class PurchaseServiceV9(
                     // costRemaining is the accounting source of truth. Do not replace
                     // the actual paid purchase amount with rounded unitCost × quantity.
                     val totalCost = lineTotal
+                    val displayedExtendedCost = multiply(totalQty, unitCost)
+                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     val roundingDelta = try {
-                        Math.subtractExact(lineTotal, totalCost)
+                        Math.subtractExact(lineTotal, displayedExtendedCost)
                     } catch (_: ArithmeticException) {
                         return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     }
