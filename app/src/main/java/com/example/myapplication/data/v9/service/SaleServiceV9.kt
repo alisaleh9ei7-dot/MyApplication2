@@ -214,8 +214,9 @@ class SaleServiceV9(
     }
 
     private fun isValidLine(line: SalesLineEntity): Boolean {
-        if (line.qty <= 0L || line.baseQty <= 0L || line.unitPrice < 0L ||
-            line.lineDiscount < 0L || line.lineTotal < 0L || line.stripsPerBoxFrozen < 1
+        if (line.qty <= 0L || line.baseQty <= 0L || line.qty != line.baseQty ||
+            line.unitPrice < 0L || line.lineDiscount < 0L || line.lineTotal < 0L ||
+            line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
         ) return false
         val gross = BigInteger.valueOf(line.unitPrice).multiply(BigInteger.valueOf(line.qty))
         val net = gross.subtract(BigInteger.valueOf(line.lineDiscount))
