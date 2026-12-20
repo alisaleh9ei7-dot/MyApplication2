@@ -1,6 +1,11 @@
 package com.example.myapplication.data.v9.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -65,15 +70,167 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        private const val MARKER_NAME = "pharmacy_v9.ok"
+        private const val MARKER_CONTENT = "database=$DATABASE_NAME\nversion=11\n"
+
+        @Volatile
+        private var INSTANCE: PharmacyDatabaseV9? = null
+
         /**
-         * Deliberately fail closed until V9 has its complete trigger installation,
-         * direct-SQLite verifyData, and first-create marker flow.
+         * V9 is opened only after direct-SQLite preflight, trigger reconciliation and verifyData.
+         * A genuinely new file is created by Room; its callback installs protection and writes
+         * the marker only after the first verification succeeds.
          */
-        @Suppress("UNUSED_PARAMETER")
-        fun getDatabase(context: Context): PharmacyDatabaseV9 {
-            throw IllegalStateException(
-                "V9 startup protection is incomplete; refusing to open the database"
-            )
+        fun getDatabase(context: Context): PharmacyDatabaseV9 =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: openProtectedDatabase(context.applicationContext).also {
+                    INSTANCE = it
+                }
+            }
+
+        private fun openProtectedDatabase(context: Context): PharmacyDatabaseV9 {
+            val databaseFile = context.getDatabasePath(DATABASE_NAME)
+            val marker = File(context.noBackupFilesDir, MARKER_NAME)
+
+            if (!databaseFile.exists() && marker.exists()) {
+                throw safeMode("database file is missing but initialization marker remains")
+            }
+
+            if (databaseFile.exists()) {
+                if (!DatabasePreflightV9.hasValidSqliteHeader(databaseFile)) {
+                    throw safeMode("SQLite header is invalid")
+                }
+
+                if (marker.exists()) {
+                    if (!hasValidMarker(marker)) {
+                        throw safeMode("initialization marker does not match V9 database/version")
+                    }
+                    when (val preflight = DatabasePreflightV9.verify(context, databaseFile)) {
+                        is DatabasePreflightV9.Result.VerifiedExisting -> {
+                            prepareExistingDatabase(databaseFile)
+                        }
+                        else -> throw safeMode("existing database preflight failed: $preflight")
+                    }
+                } else if (DatabasePreflightV9.isEmptySchema11(databaseFile)) {
+                    // Interrupted first creation: verify the existing empty schema without deleting it.
+                    prepareExistingDatabase(databaseFile)
+                    writeMarker(marker)
+                } else if (!DatabasePreflightV9.isUninitializedEmptyFile(databaseFile)) {
+                    throw safeMode("database exists without a marker and is not an empty first-create file")
+                }
+            }
+
+            val createdByRoom = AtomicBoolean(false)
+            val callback = object : RoomDatabase.Callback() {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    createdByRoom.set(true)
+                    ensureAndVerify(db)
+                }
+
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    ensureAndVerify(db)
+                    if (createdByRoom.get()) writeMarker(marker)
+                }
+            }
+
+            val database = Room.databaseBuilder(
+                context,
+                PharmacyDatabaseV9::class.java,
+                DATABASE_NAME
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+                .addCallback(callback)
+                .build()
+
+            try {
+                // Force the physical open now; do not return a lazy Room instance before callbacks finish.
+                database.openHelper.writableDatabase
+                if (!marker.exists()) {
+                    database.close()
+                    throw safeMode("database opened without completing its initialization marker")
+                }
+                if (!hasValidMarker(marker)) {
+                    database.close()
+                    throw safeMode("initialization marker verification failed")
+                }
+                return database
+            } catch (failure: Throwable) {
+                runCatching { database.close() }
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("Room could not open the pre-verified V9 database", failure)
+            }
         }
+
+        private fun prepareExistingDatabase(file: File) {
+            val sqlite = try {
+                SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+            } catch (failure: Exception) {
+                throw safeMode("could not open V9 SQLite file for trigger verification", failure)
+            }
+            try {
+                DatabaseTriggersV9.ensureTriggers(sqlite)
+                val result = DatabaseVerifierV9.verify(sqlite)
+                if (!result.isValid) {
+                    throw safeMode("V9 verifyData failed: ${result.errors.joinToString("; ")}")
+                }
+            } catch (failure: Throwable) {
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("V9 trigger or data verification failed", failure)
+            } finally {
+                sqlite.close()
+            }
+        }
+
+        private fun ensureAndVerify(db: SupportSQLiteDatabase) {
+            try {
+                DatabaseTriggersV9.ensureTriggers(db)
+                val result = DatabaseVerifierV9.verify(db)
+                if (!result.isValid) {
+                    throw safeMode("V9 verifyData failed: ${result.errors.joinToString("; ")}")
+                }
+            } catch (failure: Throwable) {
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("V9 startup protection failed", failure)
+            }
+        }
+
+        private fun hasValidMarker(marker: File): Boolean = try {
+            marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() ==
+                MARKER_CONTENT.trim()
+        } catch (_: Exception) {
+            false
+        }
+
+        private fun writeMarker(marker: File) {
+            val parent = marker.parentFile
+                ?: throw safeMode("initialization marker directory is unavailable")
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw safeMode("could not create initialization marker directory")
+            }
+            val temporary = File(parent, "$MARKER_NAME.tmp")
+            try {
+                FileOutputStream(temporary).use { output ->
+                    output.write(MARKER_CONTENT.toByteArray(StandardCharsets.UTF_8))
+                    output.fd.sync()
+                }
+                if (!temporary.renameTo(marker)) {
+                    throw safeMode("could not atomically write initialization marker")
+                }
+            } catch (failure: Throwable) {
+                temporary.delete()
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("could not write initialization marker", failure)
+            }
+        }
+
+        private fun safeMode(reason: String, cause: Throwable? = null): IllegalStateException =
+            IllegalStateException("E_SAFE_MODE: $reason", cause)
     }
 }
