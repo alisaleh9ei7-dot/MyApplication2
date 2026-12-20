@@ -160,6 +160,51 @@ class DatabaseTriggersV9Test {
         }
     }
 
+    @Test
+    fun openingMovementMustExactlyMatchBatchBalanceDelta() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            db.execSQL(
+                """INSERT INTO batches(
+                    itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                    qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                    costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+                ) VALUES(?,1,'OPENING',NULL,NULL,1,1,0,100,100,0,NULL,NULL,1,1)""",
+                arrayOf(itemId)
+            )
+            var mismatchedRejected = false
+            try {
+                db.execSQL(
+                    """INSERT INTO stock_movements(
+                        movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                        saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                        purchaseCorrectionLineId
+                    ) VALUES(1,'OPENING',1,?,1,99,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+                    arrayOf(itemId)
+                )
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                mismatchedRejected = true
+            }
+            assertTrue(mismatchedRejected)
+
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                    saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                    purchaseCorrectionLineId
+                ) VALUES(1,'OPENING',1,?,1,100,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+                arrayOf(itemId)
+            )
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(result.errors.joinToString(), result.isValid)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     private fun insertItem(db: androidx.sqlite.db.SupportSQLiteDatabase): Long {
         db.execSQL(
             """INSERT INTO items(
