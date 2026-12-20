@@ -76,9 +76,6 @@ class SaleCancellationServiceV9(
             if (line.qty <= 0L || line.qty != line.baseQty ||
                 line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
             ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
-            if (line.qty <= 0L || line.qty != line.baseQty ||
-                line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             val lineAllocations = allocations.filter { it.lineId == line.lineId }
             if (lineAllocations.isEmpty()) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
             val qty = sumNonNegative(lineAllocations.map { it.qtyBase })
