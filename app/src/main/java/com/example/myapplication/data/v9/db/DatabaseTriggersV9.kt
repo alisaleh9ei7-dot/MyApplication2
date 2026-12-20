@@ -140,7 +140,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_purchase_state_transition
            BEFORE UPDATE OF status, confirmedAt ON purchase_invoices
            WHEN (OLD.status = 'DRAFT' AND NEW.status = 'CONFIRMED' AND (
-                    NEW.confirmedAt IS NULL OR NEW.confirmedAt < 0
+                    NEW.confirmedAt IS NULL OR NEW.confirmedAt < 0 OR NEW.generalDiscount <> 0
                     OR NOT EXISTS(SELECT 1 FROM purchase_lines p0 WHERE p0.purchaseId = OLD.purchaseId)
                     OR NEW.netTotal <> COALESCE((SELECT SUM(lineTotal) FROM purchase_lines
                                                  WHERE purchaseId = OLD.purchaseId), 0)
