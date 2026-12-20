@@ -55,6 +55,14 @@ class SalePostingV9Test {
         val saleService = SaleServiceV9(database, clock)
         assertTrue(saleService.confirmPendingSale(firstSaleId) is SaleConfirmationResultV9.Confirmed)
         assertBatchBalance(database, batchId, expectedQty = 2L, expectedCost = 667L)
+        sql.rawQuery(
+            "SELECT qtyBase, costFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId = ?)",
+            arrayOf(firstSaleId.toString())
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1L, c.getLong(0))
+            assertEquals(333L, c.getLong(1))
+        }
 
         val secondSaleId = insertPendingSale(database, itemId, "INV-TEST-2", "cart-2", 2, 1_000L, UnitType.BOX)
         assertTrue(saleService.confirmPendingSale(secondSaleId) is SaleConfirmationResultV9.Confirmed)
