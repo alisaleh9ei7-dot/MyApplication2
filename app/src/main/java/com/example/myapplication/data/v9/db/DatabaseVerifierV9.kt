@@ -63,7 +63,7 @@ object DatabaseVerifierV9 {
         )
         check(
             "non_box_batch",
-            "SELECT COUNT(*) FROM batches WHERE baseUnitsPerBox <> 1"
+            "SELECT COUNT(*) FROM batches WHERE baseUnitsPerBox <> 1 OR qtySupplierReturned <> 0 OR isSellable <> 1 OR parentBatchId IS NOT NULL"
         )
         check(
             "non_box_sale_line",
