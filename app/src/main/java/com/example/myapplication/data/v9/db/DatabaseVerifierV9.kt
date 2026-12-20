@@ -194,8 +194,10 @@ object DatabaseVerifierV9 {
                WHERE p.baseUnitsPerBox <> 1 OR p.paidBoxes < 0 OR p.freeBoxes < 0
                   OR p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
                   OR p.unitPurchasePrice < 0 OR p.lineTotal < 0
-                  OR (i.status = 'CONFIRMED' AND
-                      p.lineTotal <> p.paidBoxes * p.unitPurchasePrice)"""
+                  OR (i.status = 'CONFIRMED' AND (
+                      p.paidQty <> p.paidBoxes OR p.freeQty <> p.freeBoxes
+                      OR p.lineTotal <> p.paidBoxes * p.unitPurchasePrice
+                  ))"""
         )
         check(
             "purchase_invoice_total",
@@ -264,6 +266,8 @@ object DatabaseVerifierV9 {
                  b.purchaseLineId IS NOT NULL OR b.parentBatchId IS NOT NULL
                  OR (SELECT COUNT(*) FROM stock_movements m
                      WHERE m.batchId = b.batchId AND m.type = 'OPENING') <> 1
+                 OR b.qtyReceived <> COALESCE((SELECT SUM(m.qtyDelta) FROM stock_movements m
+                                               WHERE m.batchId = b.batchId AND m.type = 'OPENING'), 0)
                )"""
         )
         check(
@@ -320,6 +324,10 @@ object DatabaseVerifierV9 {
                       (cancelReason IS NOT NULL OR cancelledAt IS NOT NULL))"""
         )
         check(
+            "unsupported_active_supplier_receipt",
+            "SELECT COUNT(*) FROM supplier_entries WHERE type = 'RECEIPT' AND status = 'ACTIVE'"
+        )
+        check(
             "duplicate_active_supplier_opening",
             """SELECT COUNT(*) FROM (
                  SELECT supplierId FROM supplier_entries
@@ -329,10 +337,10 @@ object DatabaseVerifierV9 {
         )
         check(
             "negative_confirmed_purchase_or_supplier_payment",
-            """SELECT COUNT(*) FROM purchase_invoices WHERE status = 'CONFIRMED' AND netTotal < 0
-               UNION ALL
-               SELECT COUNT(*) FROM supplier_entries
-               WHERE type = 'PAYMENT' AND status = 'ACTIVE' AND amount < 0"""
+            """SELECT
+                 (SELECT COUNT(*) FROM purchase_invoices WHERE status = 'CONFIRMED' AND netTotal < 0)
+                 + (SELECT COUNT(*) FROM supplier_entries
+                    WHERE type = 'PAYMENT' AND status = 'ACTIVE' AND amount < 0)"""
         )
 
         check(
