@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 class DatabasePreflightV9Test {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val testDb = "v9_database_preflight_test.db"
+    private val testFile get() = context.getDatabasePath(testDb)
 
     @get:Rule
     val helper = MigrationTestHelper(
@@ -24,14 +25,7 @@ class DatabasePreflightV9Test {
     @Test
     fun missingDatabaseIsAllowedForFreshRoomCreation() {
         context.deleteDatabase(testDb)
-        // The preflight uses the production V9 filename, so remove that file for this isolated check.
-        val productionFile = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
-        context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
-        try {
-            assertEquals(DatabasePreflightV9.Result.FreshDatabase, DatabasePreflightV9.verify(context))
-        } finally {
-            productionFile.delete()
-        }
+        assertEquals(DatabasePreflightV9.Result.FreshDatabase, DatabasePreflightV9.verify(context, testFile))
     }
 
     @Test
@@ -40,10 +34,10 @@ class DatabasePreflightV9Test {
         try {
             assertEquals(
                 DatabasePreflightV9.Result.VerifiedExisting(11),
-                DatabasePreflightV9.verify(context)
+                DatabasePreflightV9.verify(context, testFile)
             )
         } finally {
-            context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+            context.deleteDatabase(testDb)
         }
     }
 
@@ -51,7 +45,7 @@ class DatabasePreflightV9Test {
     fun schemaIdentityMismatchIsRejectedBeforeRoomOpens() {
         createProductionDatabase()
         val database = SQLiteDatabase.openDatabase(
-            context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).absolutePath,
+            testFile.absolutePath,
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
@@ -114,6 +108,6 @@ class DatabasePreflightV9Test {
 
     private fun createProductionDatabase() {
         context.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
-        helper.createDatabase(PharmacyDatabaseV9.DATABASE_NAME, 11).close()
+        helper.createDatabase(testDb, 11).close()
     }
 }

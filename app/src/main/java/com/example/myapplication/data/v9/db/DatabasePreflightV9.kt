@@ -3,6 +3,7 @@ package com.example.myapplication.data.v9.db
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import java.io.File
 
 /**
  * Read-only checks for an existing V9 file. Call this before Room.databaseBuilder(...).build().
@@ -48,8 +49,11 @@ object DatabasePreflightV9 {
         ROOM_IDENTITY_HASH_MISMATCH
     }
 
-    fun verify(context: Context): Result {
-        val file = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+    fun verify(
+        context: Context,
+        databaseFile: File = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+    ): Result {
+        val file = databaseFile
         if (!file.exists()) return Result.FreshDatabase
         if (!file.isFile || file.length() == 0L) {
             return Result.Rejected(Reason.DATABASE_FILE_UNREADABLE)
