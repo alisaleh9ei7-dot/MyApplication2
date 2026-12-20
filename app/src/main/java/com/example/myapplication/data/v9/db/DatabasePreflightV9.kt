@@ -74,7 +74,7 @@ object DatabasePreflightV9 {
             }
 
             val version = database.userVersion()
-            if (version !in 9..EXPECTED_SCHEMA_VERSION) {
+            if (version != EXPECTED_SCHEMA_VERSION) {
                 return Result.Rejected(Reason.UNSUPPORTED_SCHEMA_VERSION)
             }
             if (!database.hasRequiredTables()) {
