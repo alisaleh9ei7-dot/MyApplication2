@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
+import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.UnitType
 import kotlinx.coroutines.runBlocking
@@ -90,6 +91,9 @@ class SalePostingV9Test {
             .cancelConfirmedSale(secondSaleId, "test reversal")
         assertTrue(cancellation is SaleCancellationResultV9.Cancelled)
         assertBatchBalance(database, batchId, expectedQty = 2L, expectedCost = 667L)
+
+        val verification = DatabaseVerifierV9.verify(sql)
+        assertTrue(verification.errors.joinToString(), verification.isValid)
 
         sql.rawQuery(
             "SELECT qtyDelta, costDelta FROM stock_movements WHERE saleId = ? AND type = 'SALE_CANCEL'",
