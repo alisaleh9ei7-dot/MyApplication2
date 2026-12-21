@@ -117,6 +117,37 @@ class V9PageServicesTest {
         assertTrue(DatabaseVerifierV9.verify(sql).errors.joinToString(), DatabaseVerifierV9.verify(sql).isValid)
     }
 
+    @Test
+    fun expensesSettingsAndReportQueriesUseV9Data() = runBlocking {
+        val database = newDatabase()
+        val itemId = database.itemDao().insert(ItemEntity(tradeName = "Low stock item", createdAt = now))
+        assertTrue(itemId > 0L)
+
+        SettingsServiceV9(database).saveAll(
+            mapOf("low_stock_threshold" to "4", "expiry_alert_days" to "60", "currency_symbol" to "ل.س")
+        )
+        assertEquals("4", database.settingDao().getValue("low_stock_threshold"))
+
+        val expenseResult = ExpenseServiceV9(
+            database, FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        ).add(amount = 12_500L, category = "Utilities", description = "Electricity")
+        assertTrue(expenseResult is ExpenseResultV9.Saved)
+
+        val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+        val from = day.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        val to = day.plusDays(1).atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        assertEquals(12_500L, database.reportDao().expenseTotal(from, to))
+        assertEquals(1, database.reportDao().lowStockCount(4L))
+        assertEquals(0L, database.reportDao().salesTotal(from, to))
+        assertEquals(0L, database.reportDao().purchaseTotal(from, to))
+        assertEquals(0L, database.reportDao().inventoryCostValue())
+
+        val expenseId = (expenseResult as ExpenseResultV9.Saved).expenseId
+        assertEquals(ExpenseResultV9.Cancelled, ExpenseServiceV9(database).cancel(expenseId))
+        assertEquals(0L, database.reportDao().expenseTotal(from, to))
+        assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
+    }
+
     private fun newDatabase(): PharmacyDatabaseV9 {
         context.deleteDatabase(dbName)
         return Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
