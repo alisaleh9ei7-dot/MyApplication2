@@ -221,7 +221,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         }
                         if (saleId != null) {
                             when (val result = SaleServiceV9(database).confirmPendingSale(saleId)) {
-                                is SaleConfirmationResultV9.Confirmed -> {
+                                is SaleConfirmationResultV9.Confirmed, SaleConfirmationResultV9.AlreadyConfirmed -> {
                                     message = "تم تأكيد الفاتورة ${pendingInvoiceNo ?: ""} بنجاح."
                                     cart = emptyList()
                                     customerName = ""
