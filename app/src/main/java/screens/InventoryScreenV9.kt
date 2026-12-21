@@ -284,6 +284,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.itemId }) { item ->
+                    val itemThreshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -303,7 +304,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 Text(
                                     "${item.qtyRemaining} علبة",
                                     fontWeight = FontWeight.Bold,
-                                    color = if (item.reorderLevel > 0L && item.qtyRemaining <= item.reorderLevel)
+                                    color = if (item.qtyRemaining <= itemThreshold)
                                         MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -319,7 +320,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                             if (item.location != null) Text("الموقع: ${item.location}", style = MaterialTheme.typography.bodySmall)
-                            if (item.reorderLevel > 0L && item.qtyRemaining <= item.reorderLevel) {
+                            if (item.qtyRemaining <= itemThreshold) {
                                 Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
                         }
