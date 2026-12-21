@@ -32,6 +32,7 @@ import com.example.myapplication.ui.ItemsViewModelFactory
 import com.example.myapplication.ui.PharmacyViewModel
 import com.example.myapplication.ui.PharmacyViewModelFactory
 import com.example.myapplication.ui.screens.*
+import com.example.myapplication.ui.screens.PurchasesScreenV9
 import com.example.myapplication.ui.theme.MyApplication2Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,6 +91,7 @@ data class NavItem(val title: String, val icon: ImageVector, val route: String)
 fun AppMainShell(viewModel: PharmacyViewModel) {
     var currentScreen by remember { mutableStateOf("dashboard") }
     var itemsViewModel by remember { mutableStateOf<ItemsViewModel?>(null) }
+    var v9Database by remember { mutableStateOf<PharmacyDatabaseV9?>(null) }
     var itemsLoadError by remember { mutableStateOf<String?>(null) }
     var itemsLoadAttempt by remember { mutableStateOf(0) }
     val context = LocalContext.current
@@ -99,6 +101,7 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
             val database = withContext(Dispatchers.IO) {
                 PharmacyDatabaseV9.getDatabase(context.applicationContext)
             }
+            v9Database = database
             val activity = context as? ComponentActivity
                 ?: error("تعذر تحديد Activity لإنشاء ItemsViewModel.")
             itemsViewModel = ViewModelProvider(
@@ -227,7 +230,25 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                             ) { CircularProgressIndicator() }
                         }
                     }
-                    "purchases" -> PurchasesScreen(viewModel = viewModel)
+                    "purchases" -> {
+                        when {
+                            v9Database != null -> PurchasesScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات المشتريات V9.")
+                                Text(itemsLoadError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { itemsLoadError = null; itemsLoadAttempt += 1 }) {
+                                    Text("إعادة المحاولة")
+                                }
+                            }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
                     "expenses" -> ExpensesScreen(viewModel = viewModel)
                     "inventory" -> InventoryScreen(viewModel = viewModel)
                     "shortages" -> ShortagesScreen(viewModel = viewModel, onBack = { currentScreen = "dashboard" })
