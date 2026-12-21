@@ -15,7 +15,6 @@ sealed interface StockOutResultV9 {
     data class Recorded(val movementId: Long, val costOut: Long) : StockOutResultV9
     data object BatchNotFound : StockOutResultV9
     data object InvalidQuantity : StockOutResultV9
-    data object InvalidReason : StockOutResultV9
     data object ExpiryNotConfirmed : StockOutResultV9
     data object InsufficientStock : StockOutResultV9
     data object InvalidBatchBalance : StockOutResultV9
