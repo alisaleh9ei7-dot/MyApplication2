@@ -223,10 +223,13 @@ object BackupManager {
                 verifyDb = {
                     try {
                         PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
-                        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { restored ->
-                            restored.rawQuery("PRAGMA quick_check", null).use { c ->
-                                c.moveToFirst() && c.getString(0) == "ok" && DatabaseVerifierV9.verify(restored).isValid
-                            }
+                        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { restored ->
+                            val checkpoint = restored.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
+                            isCheckpointComplete(checkpoint) &&
+                                restored.rawQuery("PRAGMA quick_check", null).use { c ->
+                                    c.moveToFirst() && c.getString(0) == "ok"
+                                } &&
+                                DatabaseVerifierV9.verify(restored).isValid
                         }
                     } catch (failure: Exception) {
                         failure.printStackTrace()
