@@ -145,6 +145,7 @@ data class PurchaseLineEntity(
     @PrimaryKey(autoGenerate = true) val lineId: Long = 0,
     val purchaseId: Long,
     val itemId: Long,
+    // Legacy compatibility column: fixed to 1; purchase quantities are already boxes.
     val baseUnitsPerBox: Long,
     val paidQty: Long,
     val freeQty: Long = 0,
@@ -175,6 +176,7 @@ data class PurchaseLineEntity(
 data class BatchEntity(
     @PrimaryKey(autoGenerate = true) val batchId: Long = 0,
     val itemId: Long,
+    // Legacy compatibility column: fixed to 1; all batch quantities are boxes.
     val baseUnitsPerBox: Long,
     val source: BatchSource,
     val purchaseLineId: Long? = null,
@@ -225,6 +227,7 @@ data class SalesLineEntity(
     @PrimaryKey(autoGenerate = true) val lineId: Long = 0,
     val saleId: Long,
     val itemId: Long,
+    // Legacy compatibility columns: only BOX / 1 / qty are valid; qty is the sole box quantity.
     val unitType: UnitType,
     val qty: Long,
     val stripsPerBoxFrozen: Int,
@@ -339,6 +342,7 @@ data class PurchaseCorrectionLineEntity(
     val correctionId: Long,
     val purchaseLineId: Long,
     val batchId: Long,
+    // Deferred purchase-correction snapshot; retained unchanged outside Pilot V1.
     val baseUnitsPerBox: Long,
     val previousPaidBoxes: Long,
     val correctedPaidBoxes: Long,
