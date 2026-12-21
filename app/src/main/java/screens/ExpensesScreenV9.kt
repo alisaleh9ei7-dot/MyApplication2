@@ -1,0 +1,184 @@
+package com.example.myapplication.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.core.Money
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.ExpenseEntity
+import com.example.myapplication.data.v9.entity.RecordStatus
+import com.example.myapplication.data.v9.service.ExpenseResultV9
+import com.example.myapplication.data.v9.service.ExpenseServiceV9
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+
+@Composable
+fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
+    val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by rememberSaveable { mutableStateOf(false) }
+
+    val zone = ZoneId.systemDefault()
+    val currentMonth = YearMonth.now(zone)
+    val monthTotal = expenses.filter {
+        it.status == RecordStatus.ACTIVE &&
+            YearMonth.from(Instant.ofEpochMilli(it.expenseDate).atZone(zone)) == currentMonth
+    }.fold(java.math.BigInteger.ZERO) { acc, expense ->
+        acc.add(java.math.BigInteger.valueOf(expense.amount))
+    }
+
+    if (selectedForCancel != null) {
+        AlertDialog(
+            onDismissRequest = { selectedForCancel = null },
+            title = { Text("إلغاء المصروف") },
+            text = { Text("سيُحتفظ بسجل المصروف ويُعلَّم كملغى، دون حذفه من قاعدة البيانات.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    val expense = selectedForCancel ?: return@TextButton
+                    busy = true
+                    scope.launch {
+                        try {
+                            when (ExpenseServiceV9(database).cancel(expense.expenseId)) {
+                                ExpenseResultV9.Cancelled -> {
+                                    message = "تم إلغاء المصروف."
+                                    selectedForCancel = null
+                                }
+                                else -> message = "المصروف ملغى مسبقاً أو غير موجود."
+                            }
+                        } catch (failure: Exception) {
+                            message = failure.message ?: "تعذر إلغاء المصروف."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text("تأكيد الإلغاء") }
+            },
+            dismissButton = { TextButton(onClick = { selectedForCancel = null }) { Text("رجوع") } }
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("المصاريف", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("إجمالي مصاريف الشهر", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) "${Money.format(monthTotal.toLong())} ل.س" else "تجاوز الحد",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        OutlinedTextField(
+            value = category,
+            onValueChange = { category = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("التصنيف") }
+        )
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("الوصف (اختياري)") }
+        )
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("المبلغ") }
+        )
+        Button(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy,
+            onClick = {
+                val amount = Money.parse(amountText)
+                if (amount == null || amount <= 0L || category.isBlank()) {
+                    message = "أدخل تصنيفاً ومبلغاً صحيحاً أكبر من صفر."
+                } else {
+                    busy = true
+                    scope.launch {
+                        try {
+                            when (ExpenseServiceV9(database).add(amount, category, description)) {
+                                is ExpenseResultV9.Saved -> {
+                                    amountText = ""
+                                    category = ""
+                                    description = ""
+                                    message = "تم حفظ المصروف."
+                                }
+                                else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
+                            }
+                        } catch (failure: Exception) {
+                            message = failure.message ?: "حدث خطأ أثناء حفظ المصروف."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            }
+        ) { Text("حفظ المصروف") }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        Text("سجل المصاريف (${expenses.size})", fontWeight = FontWeight.Bold)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(expenses, key = { it.expenseId }) { expense ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(expense.category, fontWeight = FontWeight.Bold)
+                            expense.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            Text(
+                                DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                    .withZone(zone).format(Instant.ofEpochMilli(expense.expenseDate)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (expense.status == RecordStatus.CANCELLED) {
+                                Text("ملغى", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Column {
+                            Text("${Money.format(expense.amount)} ل.س", fontWeight = FontWeight.Bold)
+                            if (expense.status == RecordStatus.ACTIVE) {
+                                TextButton(onClick = { selectedForCancel = expense }) { Text("إلغاء") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
