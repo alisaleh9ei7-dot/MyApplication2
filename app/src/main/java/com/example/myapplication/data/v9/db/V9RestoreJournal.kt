@@ -95,11 +95,18 @@ internal object V9RestoreJournal {
             if (backupFile.exists() || recoveryTemp(dbFile).exists()) {
                 throw safeMode("V9 recovery files exist without a journal; preserve them")
             }
-            if (journalTemp(dbFile).exists()) {
+            val incompleteTemps = listOf(
+                journalTemp(dbFile),
+                File(dbFile.path + ".restore_committed.tmp"),
+                File(dbFile.path + ".restore_rolled_back.tmp")
+            ).filter { it.exists() }
+            if (incompleteTemps.isNotEmpty()) {
                 if (!dbFile.isFile || !verify(dbFile)) {
-                    throw safeMode("incomplete V9 journal exists and the live database is not verified")
+                    throw safeMode("incomplete V9 journal artifacts exist and the live database is not verified")
                 }
-                if (!journalTemp(dbFile).delete()) throw safeMode("could not clear incomplete V9 journal")
+                for (temp in incompleteTemps) {
+                    if (!temp.delete()) throw safeMode("could not clear incomplete V9 journal artifact: ${temp.name}")
+                }
             }
             return
         }
