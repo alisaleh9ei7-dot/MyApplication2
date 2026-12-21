@@ -3,6 +3,7 @@ package com.example.myapplication.data.v9.db
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 
 /**
  * Durable, file-based recovery journal for V9 restore only.
@@ -47,6 +48,7 @@ internal object V9RestoreJournal {
             throw IOException("V9 restore journal is missing or invalid")
         }
         if (rolledBack(dbFile).exists()) throw IOException("V9 restore is already marked rolled back")
+        syncFile(dbFile)
         writeNewAtomically(committed(dbFile), File(dbFile.path + ".restore_committed.tmp"), COMMITTED_CONTENT)
     }
 
@@ -220,6 +222,7 @@ internal object V9RestoreJournal {
         if (!verify(dbFile)) {
             throw safeMode("restored previous V9 database failed post-copy verification")
         }
+        syncFile(dbFile)
 
         if (committed(dbFile).exists() && !committed(dbFile).delete()) {
             throw safeMode("could not clear stale V9 commit marker after rollback")
@@ -257,6 +260,14 @@ internal object V9RestoreJournal {
         }
         if (rolledBack(dbFile).exists() && !rolledBack(dbFile).delete()) {
             throw safeMode("could not clear V9 rollback marker")
+        }
+    }
+
+    private fun syncFile(file: File) {
+        try {
+            RandomAccessFile(file, "rw").use { it.fd.sync() }
+        } catch (failure: Exception) {
+            throw safeMode("could not sync V9 database file: ${file.name}", failure)
         }
     }
 
