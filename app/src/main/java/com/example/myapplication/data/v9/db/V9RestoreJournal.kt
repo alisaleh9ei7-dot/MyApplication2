@@ -1,0 +1,233 @@
+package com.example.myapplication.data.v9.db
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+
+/**
+ * Durable, file-based recovery journal for V9 restore only.
+ *
+ * The original database remains in .bak until either the new database is committed
+ * or the old database has been restored and verified. A prepared journal without
+ * a terminal marker always rolls back to .bak.
+ */
+internal object V9RestoreJournal {
+    private const val JOURNAL_CONTENT = "PHARMACY_V9_RESTORE_1\n"
+    private const val COMMITTED_CONTENT = "PHARMACY_V9_COMMITTED_1\n"
+    private const val ROLLED_BACK_CONTENT = "PHARMACY_V9_ROLLED_BACK_1\n"
+
+    private fun journal(db: File) = File(db.path + ".restore_journal")
+    private fun committed(db: File) = File(db.path + ".restore_committed")
+    private fun rolledBack(db: File) = File(db.path + ".restore_rolled_back")
+    private fun backup(db: File) = File(db.path + ".bak")
+    private fun failed(db: File) = File(db.path + ".restore_failed")
+    private fun wal(db: File) = File(db.path + "-wal")
+    private fun shm(db: File) = File(db.path + "-shm")
+    private fun journalTemp(db: File) = File(db.path + ".restore_journal.tmp")
+    private fun recoveryTemp(db: File) = File(db.path + ".restore_recovery.tmp")
+
+    fun begin(dbFile: File) {
+        if (!dbFile.isFile) throw IOException("V9 database must exist before restore begins")
+        val artifacts = listOf(
+            journal(dbFile), committed(dbFile), rolledBack(dbFile), backup(dbFile),
+            failed(dbFile), journalTemp(dbFile), recoveryTemp(dbFile)
+        )
+        if (artifacts.any { it.exists() }) {
+            throw IOException("Unresolved V9 restore artifacts; preserve all recovery files")
+        }
+        writeNewAtomically(journal(dbFile), journalTemp(dbFile), JOURNAL_CONTENT)
+    }
+
+    fun markCommitted(dbFile: File) {
+        if (journal(dbFile).readTextOrNull() != JOURNAL_CONTENT) {
+            throw IOException("V9 restore journal is missing or invalid")
+        }
+        if (rolledBack(dbFile).exists()) throw IOException("V9 restore is already marked rolled back")
+        writeNewAtomically(committed(dbFile), File(dbFile.path + ".restore_committed.tmp"), COMMITTED_CONTENT)
+    }
+
+    /** Called only after the new database passed all restore verification. Cleanup failure is recoverable. */
+    fun finishCommitted(dbFile: File) {
+        if (committed(dbFile).readTextOrNull() != COMMITTED_CONTENT) {
+            throw IOException("V9 restore is not durably committed")
+        }
+        cleanup(dbFile)
+    }
+
+    /**
+     * Run before Room opens V9. The verifier must perform direct-SQLite preflight and
+     * DatabaseVerifierV9 checks; it must not open Room.
+     */
+    fun recover(dbFile: File, verify: (File) -> Boolean) {
+        val journalFile = journal(dbFile)
+        val commitFile = committed(dbFile)
+        val rollbackFile = rolledBack(dbFile)
+        val backupFile = backup(dbFile)
+
+        if (commitFile.exists() && rollbackFile.exists()) {
+            throw safeMode("both committed and rolled-back V9 restore markers exist")
+        }
+        if (failed(dbFile).exists()) {
+            throw safeMode("legacy failed-restore file exists; preserve it")
+        }
+
+        if (!journalFile.exists()) {
+            if (commitFile.exists() || rollbackFile.exists()) {
+                if (!dbFile.isFile || !verify(dbFile)) {
+                    if (backupFile.isFile && verify(backupFile)) {
+                        rollbackToBackup(dbFile, verify)
+                        return
+                    }
+                    throw safeMode("terminal V9 restore marker exists but no verified database is available")
+                }
+                cleanup(dbFile)
+                return
+            }
+
+            if (backupFile.exists() || recoveryTemp(dbFile).exists()) {
+                throw safeMode("V9 recovery files exist without a journal; preserve them")
+            }
+            if (journalTemp(dbFile).exists()) {
+                if (!dbFile.isFile || !verify(dbFile)) {
+                    throw safeMode("incomplete V9 journal exists and the live database is not verified")
+                }
+                if (!journalTemp(dbFile).delete()) throw safeMode("could not clear incomplete V9 journal")
+            }
+            return
+        }
+
+        if (journalFile.readTextOrNull() != JOURNAL_CONTENT) {
+            throw safeMode("V9 restore journal is malformed")
+        }
+
+        when {
+            commitFile.exists() -> {
+                if (dbFile.isFile && verify(dbFile)) {
+                    cleanup(dbFile)
+                } else if (backupFile.isFile && verify(backupFile)) {
+                    if (!commitFile.delete()) throw safeMode("could not reset invalid commit marker")
+                    rollbackToBackup(dbFile, verify)
+                } else {
+                    throw safeMode("committed V9 restore and previous database are both unverified")
+                }
+            }
+
+            rollbackFile.exists() -> {
+                if (dbFile.isFile && verify(dbFile)) {
+                    cleanup(dbFile)
+                } else if (backupFile.isFile && verify(backupFile)) {
+                    if (!rollbackFile.delete()) throw safeMode("could not reset rollback marker")
+                    rollbackToBackup(dbFile, verify)
+                } else {
+                    throw safeMode("rolled-back V9 database is not verified and backup is unavailable")
+                }
+            }
+
+            backupFile.exists() -> rollbackToBackup(dbFile, verify)
+
+            dbFile.isFile && verify(dbFile) -> cleanup(dbFile) // crash before the old file was moved
+
+            else -> throw safeMode("interrupted V9 restore has no verified live database or backup")
+        }
+    }
+
+    private fun rollbackToBackup(dbFile: File, verify: (File) -> Boolean) {
+        val backupFile = backup(dbFile)
+        if (!backupFile.isFile || !verify(backupFile)) {
+            throw safeMode("V9 restore backup is missing or failed verification")
+        }
+
+        val temp = recoveryTemp(dbFile)
+        if (temp.exists() && !verify(temp)) {
+            if (!temp.delete()) throw safeMode("could not remove incomplete V9 recovery copy")
+        }
+        if (!temp.exists()) {
+            try {
+                backupFile.copyTo(temp, overwrite = false)
+            } catch (failure: Exception) {
+                throw safeMode("could not prepare V9 recovery copy", failure)
+            }
+        }
+        if (!verify(temp)) throw safeMode("prepared V9 recovery copy failed verification")
+
+        if (wal(dbFile).exists() && !wal(dbFile).delete()) {
+            throw safeMode("could not remove stale V9 WAL during recovery")
+        }
+        if (shm(dbFile).exists() && !shm(dbFile).delete()) {
+            throw safeMode("could not remove stale V9 SHM during recovery")
+        }
+
+        // Android's filesystem rename is atomic. If replacement is refused, delete the
+        // uncommitted live file; .bak and the verified recovery temp remain available.
+        if (!temp.renameTo(dbFile)) {
+            if (dbFile.exists() && !dbFile.delete()) {
+                throw safeMode("could not replace interrupted V9 database")
+            }
+            if (!temp.renameTo(dbFile)) throw safeMode("could not install verified V9 recovery copy")
+        }
+        if (!verify(dbFile)) {
+            throw safeMode("restored previous V9 database failed post-copy verification")
+        }
+
+        if (committed(dbFile).exists() && !committed(dbFile).delete()) {
+            throw safeMode("could not clear stale V9 commit marker after rollback")
+        }
+        if (rolledBack(dbFile).exists() && !rolledBack(dbFile).delete()) {
+            throw safeMode("could not reset V9 rollback marker")
+        }
+        writeNewAtomically(
+            rolledBack(dbFile),
+            File(dbFile.path + ".restore_rolled_back.tmp"),
+            ROLLED_BACK_CONTENT
+        )
+        cleanup(dbFile)
+    }
+
+    /** Terminal marker is durable before any recovery source is deleted. */
+    private fun cleanup(dbFile: File) {
+        val files = listOf(
+            backup(dbFile),
+            recoveryTemp(dbFile),
+            journalTemp(dbFile),
+            File(dbFile.path + ".restore_committed.tmp"),
+            File(dbFile.path + ".restore_rolled_back.tmp")
+        )
+        for (file in files) {
+            if (file.exists() && !file.delete()) throw safeMode("could not clean V9 restore artifact: ${file.name}")
+        }
+
+        if (journal(dbFile).exists() && !journal(dbFile).delete()) {
+            throw safeMode("could not clear V9 restore journal")
+        }
+        // If the process stops here, the orphan terminal marker is verified on next startup.
+        if (committed(dbFile).exists() && !committed(dbFile).delete()) {
+            throw safeMode("could not clear V9 commit marker")
+        }
+        if (rolledBack(dbFile).exists() && !rolledBack(dbFile).delete()) {
+            throw safeMode("could not clear V9 rollback marker")
+        }
+    }
+
+    private fun writeNewAtomically(target: File, temp: File, content: String) {
+        if (target.exists() || temp.exists()) throw IOException("V9 restore journal path already exists")
+        try {
+            FileOutputStream(temp).use { output ->
+                output.write(content.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (!temp.renameTo(target)) throw IOException("Could not atomically publish V9 restore journal")
+        } catch (failure: Exception) {
+            // Keep any surviving temporary file as evidence; startup verifies the live DB before clearing it.
+            throw failure
+        }
+    }
+
+    private fun File.readTextOrNull(): String? = try {
+        if (isFile) readText(Charsets.UTF_8) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun safeMode(message: String, cause: Throwable? = null): IllegalStateException =
+        IllegalStateException("E_SAFE_MODE: $message", cause)
+}
