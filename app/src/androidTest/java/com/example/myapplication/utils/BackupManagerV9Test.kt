@@ -2,7 +2,6 @@ package com.example.myapplication.utils
 
 import android.content.Context
 import android.net.Uri
-import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
