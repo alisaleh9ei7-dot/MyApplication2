@@ -32,6 +32,7 @@ sealed interface SaleDraftResultV9 {
     data object InvalidPrice : SaleDraftResultV9
     data object InvalidDiscount : SaleDraftResultV9
     data object ItemUnavailable : SaleDraftResultV9
+    data class InsufficientStock(val itemId: Long, val requested: Long, val available: Long) : SaleDraftResultV9
     data object ArithmeticOverflow : SaleDraftResultV9
     data object InvoiceNumberExhausted : SaleDraftResultV9
     data object RequestKeyConflict : SaleDraftResultV9
@@ -121,6 +122,19 @@ class SaleDraftServiceV9(
         val now = clock.nowMillis()
         if (now < 0L) return@withTransaction SaleDraftResultV9.InvalidClock
         val localDate = Instant.ofEpochMilli(now).atZone(clock.timeZone().toZoneId()).toLocalDate()
+        val todayEpochDay = localDate.toEpochDay()
+        for (line in normalized) {
+            val available = database.batchDao().sellableFefo(line.draft.itemId, todayEpochDay)
+                .fold(BigInteger.ZERO) { acc, batch -> acc.add(BigInteger.valueOf(batch.qtyRemaining)) }
+            val availableLong = if (available > BigInteger.valueOf(Long.MAX_VALUE)) Long.MAX_VALUE else available.longValueExact()
+            if (available < BigInteger.valueOf(line.draft.qty)) {
+                return@withTransaction SaleDraftResultV9.InsufficientStock(
+                    itemId = line.draft.itemId,
+                    requested = line.draft.qty,
+                    available = availableLong
+                )
+            }
+        }
         val yearMonth = localDate.year * 100 + localDate.monthValue
         val counter = dao.getInvoiceCounter(yearMonth)
         val nextNumber = if (counter == null) {
