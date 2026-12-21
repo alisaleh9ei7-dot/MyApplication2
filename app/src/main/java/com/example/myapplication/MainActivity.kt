@@ -86,6 +86,8 @@ fun AppMainShell() {
             )[ItemsViewModel::class.java]
             itemsLoadError = null
         } catch (failure: Exception) {
+            v9Database = null
+            itemsViewModel = null
             itemsLoadError = failure.message ?: "تعذر فتح قاعدة بيانات V9."
         }
     }
