@@ -34,15 +34,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.SettingEntity
+import kotlinx.coroutines.flow.flowOf
 import com.example.myapplication.data.v9.service.SettingsServiceV9
 import com.example.myapplication.utils.BackupManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreenV9(database: PharmacyDatabaseV9) {
+fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = null) {
     val context = LocalContext.current
-    val settings by database.settingDao().observeAll().collectAsState(initial = emptyList())
+    val settingsFlow = remember(database) {
+        if (database == null) flowOf(emptyList<SettingEntity>()) else database.settingDao().observeAll()
+    }
+    val settings by settingsFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
 
@@ -89,6 +94,10 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("الإعدادات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        safeModeMessage?.let {
+            Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("بيانات الصيدلية", fontWeight = FontWeight.Bold)
@@ -119,7 +128,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
                     saving = true
                     scope.launch {
                         try {
-                            SettingsServiceV9(database).saveAll(
+                            SettingsServiceV9(activeDatabase).saveAll(
                                 mapOf(
                                     "pharmacy_name" to pharmacyName,
                                     "pharmacy_phone" to pharmacyPhone,
@@ -146,7 +155,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
                 Button(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !backingUp && !restoring,
+                    enabled = !backingUp && !restoring && database != null,
                     onClick = {
                         backingUp = true
                         scope.launch {
