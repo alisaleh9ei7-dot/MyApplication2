@@ -9,6 +9,10 @@ import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.ExpenseEntity
+import com.example.myapplication.data.v9.entity.CashEntryEntity
+import com.example.myapplication.data.v9.entity.CashEntryType
+import com.example.myapplication.data.v9.entity.RecordStatus
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.UnitType
 import kotlinx.coroutines.runBlocking
@@ -97,6 +101,28 @@ class V9PageServicesTest {
         assertEquals(created.displayNo, todaySales.single().displayNo)
     }
 
+
+
+    @Test
+    fun cancellingHistoricalExpenseDoesNotChangeUnlinkedCashEntries() = runBlocking {
+        val database = newDatabase()
+        val oldExpenseId = database.expenseDao().insert(
+            ExpenseEntity(
+                expenseDate = now,
+                category = "Rent",
+                description = "Historical",
+                amount = 8_000L,
+                status = RecordStatus.ACTIVE
+            )
+        )
+        database.openHelper.writableDatabase.execSQL(
+            "INSERT INTO cash_entries(entryDate,type,amount,note,status) VALUES($now,'CASH_OUT',8000,'Historical cash out','ACTIVE')"
+        )
+
+        assertEquals(ExpenseResultV9.Cancelled, ExpenseServiceV9(database).cancel(oldExpenseId))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM expenses WHERE expenseId = $oldExpenseId AND status = 'CANCELLED'"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM cash_entries WHERE expenseId IS NULL AND status = 'ACTIVE'"))
+    }
 
     @Test
     fun expenseAndCashOutflowRollbackTogetherWhenCashInsertFails() = runBlocking {
