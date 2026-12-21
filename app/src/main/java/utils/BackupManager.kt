@@ -628,8 +628,8 @@ object BackupManager {
         }
 
         try {
-            beforeSwap()
             prepareSwap()
+            beforeSwap() // Durable journal is in place immediately before the first file swap.
 
             if (dbFile.exists()) {
                 if (!dbFile.renameTo(bakFile)) throw IOException("Cannot preserve old database")
