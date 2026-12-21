@@ -2,10 +2,36 @@ package com.example.myapplication.data.v9.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 import com.example.myapplication.data.v9.entity.BatchEntity
+
+data class InventoryStockRowV9(
+    val itemId: Long,
+    val tradeName: String,
+    val strength: String,
+    val company: String,
+    val location: String?,
+    val reorderLevel: Long,
+    val qtyRemaining: Long,
+    val earliestExpiryDate: Long?,
+    val batchCount: Int
+)
 
 @Dao
 interface BatchDaoV9 {
+    @Query("""
+        SELECT i.itemId AS itemId, i.tradeName AS tradeName, i.strength AS strength,
+            i.company AS company, i.location AS location, i.reorderLevel AS reorderLevel,
+            COALESCE(SUM(CASE WHEN b.qtyRemaining > 0 THEN b.qtyRemaining ELSE 0 END), 0) AS qtyRemaining,
+            MIN(CASE WHEN b.qtyRemaining > 0 THEN b.expiryDate ELSE NULL END) AS earliestExpiryDate,
+            COUNT(CASE WHEN b.qtyRemaining > 0 THEN 1 ELSE NULL END) AS batchCount
+        FROM items i
+        LEFT JOIN batches b ON b.itemId = i.itemId
+        WHERE i.isActive = 1
+        GROUP BY i.itemId, i.tradeName, i.strength, i.company, i.location, i.reorderLevel
+        ORDER BY i.tradeName COLLATE NOCASE, i.itemId
+    """)
+    fun observeInventory(): Flow<List<InventoryStockRowV9>>
     @Query("SELECT * FROM batches WHERE batchId = :batchId LIMIT 1")
     suspend fun getById(batchId: Long): BatchEntity?
 
