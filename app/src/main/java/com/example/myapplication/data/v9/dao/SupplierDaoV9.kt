@@ -11,8 +11,17 @@ import com.example.myapplication.data.v9.entity.SupplierEntryEntity
 
 @Dao
 interface SupplierDaoV9 {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSupplier(supplier: SupplierEntity): Long
+
     @Query("SELECT * FROM suppliers WHERE supplierId = :supplierId LIMIT 1")
     suspend fun getSupplier(supplierId: Long): SupplierEntity?
+
+    @Query("SELECT * FROM suppliers WHERE name = :name LIMIT 1")
+    suspend fun getSupplierByName(name: String): SupplierEntity?
+
+    @Query("SELECT * FROM suppliers WHERE isActive = 1 ORDER BY name COLLATE NOCASE, supplierId")
+    fun observeActiveSuppliers(): kotlinx.coroutines.flow.Flow<List<SupplierEntity>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEntry(entry: SupplierEntryEntity): Long
