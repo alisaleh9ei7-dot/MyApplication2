@@ -10,31 +10,65 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.BatchEntity
+import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.service.OpeningStockResultV9
+import com.example.myapplication.data.v9.service.OpeningStockServiceV9
+import com.example.myapplication.data.v9.service.StockOutReasonV9
+import com.example.myapplication.data.v9.service.StockOutResultV9
+import com.example.myapplication.data.v9.service.StockOutServiceV9
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
 fun InventoryScreenV9(database: PharmacyDatabaseV9) {
-    val inventoryFlow = remember(database) { database.batchDao().observeInventory() }
-    val inventory by inventoryFlow.collectAsState(initial = emptyList())
+    val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
+    val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
+    val catalog by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
+    val activeItems = remember(catalog) { catalog.filter { it.isActive } }
+    val scope = rememberCoroutineScope()
+
     var search by rememberSaveable { mutableStateOf("") }
+    var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
+    var showOpeningForm by rememberSaveable { mutableStateOf(false) }
+    var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
+    var openingQty by rememberSaveable { mutableStateOf("1") }
+    var openingCost by rememberSaveable { mutableStateOf("") }
+    var openingExpiry by rememberSaveable { mutableStateOf("") }
+    var openingNote by rememberSaveable { mutableStateOf("") }
+
+    var showStockOutPicker by rememberSaveable { mutableStateOf(false) }
+    var showStockOutForm by rememberSaveable { mutableStateOf(false) }
+    var selectedBatch by remember { mutableStateOf<BatchEntity?>(null) }
+    var stockOutQty by rememberSaveable { mutableStateOf("1") }
+    var stockOutReason by rememberSaveable { mutableStateOf(StockOutReasonV9.DAMAGED.name) }
+    var stockOutNote by rememberSaveable { mutableStateOf("") }
+
+    var busy by rememberSaveable { mutableStateOf(false) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
 
     val filtered = remember(inventory, search) {
         val query = search.trim()
@@ -48,16 +82,185 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val totalBoxes = inventory.sumOf { it.qtyRemaining }
     val lowStockCount = inventory.count { it.reorderLevel > 0L && it.qtyRemaining <= it.reorderLevel }
 
+    if (showOpeningPicker) {
+        AlertDialog(
+            onDismissRequest = { showOpeningPicker = false },
+            title = { Text("اختر صنفاً للرصيد الافتتاحي") },
+            text = {
+                LazyColumn {
+                    items(activeItems, key = { it.itemId }) { item ->
+                        TextButton(onClick = {
+                            openingItem = item
+                            showOpeningPicker = false
+                            showOpeningForm = true
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(item.tradeName, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showOpeningPicker = false }) { Text("إغلاق") } }
+        )
+    }
+
+    if (showOpeningForm && openingItem != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showOpeningForm = false },
+            title = { Text("رصيد افتتاحي: ${openingItem!!.tradeName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(openingQty, { openingQty = it.filter(Char::isDigit).take(9) }, label = { Text("الكمية بالعلب") }, singleLine = true)
+                    OutlinedTextField(openingCost, { openingCost = it }, label = { Text("التكلفة المتبقية") }, singleLine = true)
+                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية YYYY-MM-DD (إن وجدت)") }, singleLine = true)
+                    OutlinedTextField(openingNote, { openingNote = it }, label = { Text("ملاحظة (اختيارية)") })
+                    if (openingItem!!.requiresExpiry) {
+                        Text("هذا الصنف يتطلب إدخال تاريخ صلاحية.", color = MaterialTheme.colorScheme.error)
+                    }
+                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    val qty = openingQty.toLongOrNull()
+                    val cost = Money.parse(openingCost)
+                    val expiry = if (openingExpiry.isBlank()) null else runCatching { LocalDate.parse(openingExpiry.trim()).toEpochDay() }.getOrNull()
+                    if (qty == null || qty <= 0L || cost == null || cost < 0L ||
+                        (openingExpiry.isNotBlank() && expiry == null)
+                    ) {
+                        message = "تحقق من الكمية والتكلفة وتاريخ الصلاحية."
+                        return@TextButton
+                    }
+                    busy = true
+                    scope.launch {
+                        try {
+                            when (OpeningStockServiceV9(database).addOpeningStock(
+                                itemId = openingItem!!.itemId,
+                                qtyBoxes = qty,
+                                remainingCost = cost,
+                                expiryDate = expiry,
+                                note = openingNote
+                            )) {
+                                is OpeningStockResultV9.Added -> {
+                                    message = "تم تسجيل الرصيد الافتتاحي."
+                                    showOpeningForm = false
+                                    openingItem = null
+                                    openingQty = "1"
+                                    openingCost = ""
+                                    openingExpiry = ""
+                                    openingNote = ""
+                                }
+                                else -> message = "تعذر تسجيل الرصيد الافتتاحي: تحقق من الصنف والكمية والتكلفة والصلاحية."
+                            }
+                        } catch (failure: Exception) {
+                            message = failure.message ?: "حدث خطأ أثناء تسجيل الرصيد الافتتاحي."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text(if (busy) "جارٍ الحفظ..." else "حفظ الرصيد") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { showOpeningForm = false }) { Text("إلغاء") } }
+        )
+    }
+
+    if (showStockOutPicker) {
+        AlertDialog(
+            onDismissRequest = { showStockOutPicker = false },
+            title = { Text("اختر دفعة للشطب") },
+            text = {
+                LazyColumn {
+                    items(batches, key = { it.batchId }) { batch ->
+                        val itemName = catalog.firstOrNull { it.itemId == batch.itemId }?.tradeName ?: "صنف #${batch.itemId}"
+                        TextButton(onClick = {
+                            selectedBatch = batch
+                            showStockOutPicker = false
+                            showStockOutForm = true
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(itemName, fontWeight = FontWeight.Bold)
+                                Text("المتبقي: ${batch.qtyRemaining} علبة • الدفعة #${batch.batchId}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showStockOutPicker = false }) { Text("إغلاق") } }
+        )
+    }
+
+    if (showStockOutForm && selectedBatch != null) {
+        val batch = selectedBatch!!
+        val itemName = catalog.firstOrNull { it.itemId == batch.itemId }?.tradeName ?: "صنف #${batch.itemId}"
+        AlertDialog(
+            onDismissRequest = { if (!busy) showStockOutForm = false },
+            title = { Text("شطب من: $itemName") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("المتاح في الدفعة: ${batch.qtyRemaining} علبة")
+                    OutlinedTextField(stockOutQty, { stockOutQty = it.filter(Char::isDigit).take(9) }, label = { Text("الكمية بالعلب") }, singleLine = true)
+                    Text("سبب الشطب")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { stockOutReason = StockOutReasonV9.EXPIRED.name }) { Text(if (stockOutReason == "EXPIRED") "✓ منتهي" else "منتهي") }
+                        TextButton(onClick = { stockOutReason = StockOutReasonV9.DAMAGED.name }) { Text(if (stockOutReason == "DAMAGED") "✓ تالف" else "تالف") }
+                        TextButton(onClick = { stockOutReason = StockOutReasonV9.ENTRY_ERROR.name }) { Text(if (stockOutReason == "ENTRY_ERROR") "✓ خطأ إدخال" else "خطأ إدخال") }
+                    }
+                    OutlinedTextField(stockOutNote, { stockOutNote = it }, label = { Text("ملاحظة (اختيارية)") })
+                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    val qty = stockOutQty.toLongOrNull()
+                    if (qty == null || qty <= 0L) {
+                        message = "أدخل كمية علب صحيحة."
+                        return@TextButton
+                    }
+                    busy = true
+                    scope.launch {
+                        try {
+                            when (StockOutServiceV9(database).record(
+                                batchId = batch.batchId,
+                                qtyBoxes = qty,
+                                reason = StockOutReasonV9.valueOf(stockOutReason),
+                                note = stockOutNote
+                            )) {
+                                is StockOutResultV9.Recorded -> {
+                                    message = "تم تسجيل حركة الشطب."
+                                    showStockOutForm = false
+                                    selectedBatch = null
+                                    stockOutQty = "1"
+                                    stockOutNote = ""
+                                }
+                                StockOutResultV9.ExpiryNotConfirmed -> message = "لا يمكن اختيار منتهي الصلاحية لهذه الدفعة؛ تحقق من تاريخها."
+                                else -> message = "تعذر تسجيل الشطب؛ تحقق من الكمية والدفعة."
+                            }
+                        } catch (failure: Exception) {
+                            message = failure.message ?: "حدث خطأ أثناء تسجيل الشطب."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }) { Text(if (busy) "جارٍ التسجيل..." else "تأكيد الشطب") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { showStockOutForm = false }) { Text("إلغاء") } }
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("المخزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
+            Button(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             SummaryCardV9("إجمالي العلب", totalBoxes.toString(), Modifier.weight(1f))
             SummaryCardV9("نواقص", lowStockCount.toString(), Modifier.weight(1f))
         }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
@@ -103,11 +306,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "الدفعات: ${item.batchCount}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text("الدفعات: ${item.batchCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 item.earliestExpiryDate?.let { expiry ->
                                     Spacer(Modifier.width(12.dp))
                                     Text(
@@ -117,9 +316,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     )
                                 }
                             }
-                            if (item.location != null) {
-                                Text("الموقع: ${item.location}", style = MaterialTheme.typography.bodySmall)
-                            }
+                            if (item.location != null) Text("الموقع: ${item.location}", style = MaterialTheme.typography.bodySmall)
                             if (item.reorderLevel > 0L && item.qtyRemaining <= item.reorderLevel) {
                                 Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
