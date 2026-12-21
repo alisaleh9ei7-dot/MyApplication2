@@ -83,6 +83,45 @@ class V9RestoreJournalTest {
         assertFalse(File(db.path + ".restore_journal").exists())
     }
 
+    @Test fun restoreStartedWithoutPreviousDatabase_canRetryIfInterruptedBeforeInstall() {
+        assertTrue(db.delete())
+
+        V9RestoreJournal.begin(db)
+        V9RestoreJournal.recover(db, verifier)
+
+        assertFalse(db.exists())
+        assertFalse(backup.exists())
+        assertFalse(File(db.path + ".restore_journal").exists())
+    }
+
+    @Test fun restoreStartedWithoutPreviousDatabase_acceptsVerifiedInstalledDatabase() {
+        assertTrue(db.delete())
+
+        V9RestoreJournal.begin(db)
+        db.writeText("valid:restored-database")
+        V9RestoreJournal.recover(db, verifier)
+
+        assertEquals("valid:restored-database", db.readText())
+        assertFalse(File(db.path + ".restore_journal").exists())
+    }
+
+    @Test fun restoreStartedWithoutPreviousDatabase_preservesUnverifiedInstallInSafeMode() {
+        assertTrue(db.delete())
+
+        V9RestoreJournal.begin(db)
+        db.writeText("invalid:partial-database")
+
+        try {
+            V9RestoreJournal.recover(db, verifier)
+            fail("Expected safe mode")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().startsWith("E_SAFE_MODE:"))
+        }
+
+        assertTrue(db.exists())
+        assertTrue(File(db.path + ".restore_journal").exists())
+    }
+
     @Test fun backupWithoutJournal_entersSafeModeAndPreservesFiles() {
         assertTrue(db.renameTo(backup))
         db.writeText("valid:new-database")
