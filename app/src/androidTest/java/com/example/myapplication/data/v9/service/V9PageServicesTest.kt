@@ -94,7 +94,8 @@ class V9PageServicesTest {
 
         val stockOut = StockOutServiceV9(database, clock)
         val firstOut = stockOut.record(batchId, 1L, StockOutReasonV9.DAMAGED)
-        assertEquals(StockOutResultV9.Recorded((firstOut as StockOutResultV9.Recorded).movementId, 333L), firstOut)
+        assertTrue(firstOut is StockOutResultV9.Recorded)
+        assertEquals(333L, (firstOut as StockOutResultV9.Recorded).costOut)
         assertBatch(database, batchId, 2L, 668L)
 
         val finalOut = stockOut.record(batchId, 2L, StockOutReasonV9.DAMAGED)
