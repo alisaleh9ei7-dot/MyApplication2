@@ -92,6 +92,44 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             INSTANCE = null
         }
 
+        fun markRestoredDatabaseVerified(context: Context) {
+            val appContext = context.applicationContext
+            val file = appContext.getDatabasePath(DATABASE_NAME)
+            if (DatabasePreflightV9.verify(appContext, file) !is DatabasePreflightV9.Result.VerifiedExisting) {
+                throw safeMode("restored database failed read-only preflight")
+            }
+            val sqlite = try {
+                SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+            } catch (failure: Exception) {
+                throw safeMode("could not open restored database for verification", failure)
+            }
+            try {
+                DatabaseTriggersV9.ensureTriggers(sqlite)
+                verifyDataOrFail(sqlite, "after backup restore")
+            } finally {
+                sqlite.close()
+            }
+
+            val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
+            if (hasValidMarker(marker)) return
+            val parent = marker.parentFile ?: throw safeMode("initialization marker directory is unavailable")
+            if (!parent.exists() && !parent.mkdirs()) throw safeMode("could not create initialization marker directory")
+            val temporary = File(parent, "$MARKER_NAME.restore.tmp")
+            try {
+                if (temporary.exists()) temporary.delete()
+                FileOutputStream(temporary).use { output ->
+                    output.write(MARKER_CONTENT.toByteArray(StandardCharsets.UTF_8))
+                    output.fd.sync()
+                }
+                if (marker.exists() && !marker.delete()) throw safeMode("could not replace invalid initialization marker")
+                if (!temporary.renameTo(marker)) throw safeMode("could not atomically write restored database marker")
+            } catch (failure: Throwable) {
+                temporary.delete()
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) throw failure
+                throw safeMode("could not write restored database marker", failure)
+            }
+        }
+
         fun getDatabase(context: Context): PharmacyDatabaseV9 =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: openProtectedDatabase(context.applicationContext).also {
