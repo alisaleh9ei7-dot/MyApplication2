@@ -40,6 +40,12 @@ class V9PageServicesTest {
         val itemId = database.itemDao().insert(
             ItemEntity(tradeName = "Sale draft item", boxSalePrice = 100_000L, createdAt = now)
         )
+        val opening = OpeningStockServiceV9(
+            database,
+            FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        ).addOpeningStock(itemId, qtyBoxes = 2L, remainingCost = 2_000L)
+        assertTrue(opening is OpeningStockResultV9.Added)
+
         val cartUuid = UUID.randomUUID().toString()
         val service = SaleDraftServiceV9(
             database,
@@ -72,8 +78,10 @@ class V9PageServicesTest {
         )
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM sales_invoices"))
         assertEquals(1L, scalar(database, "SELECT lastNumber FROM invoice_counters"))
-        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'OPENING'"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'SALE'"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM sale_allocations"))
+        assertEquals(2L, scalar(database, "SELECT qtyRemaining FROM batches"))
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
     }
 
