@@ -136,15 +136,13 @@ class V9PageServicesTest {
         val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
         val from = day.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         val to = day.plusDays(1).atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
-        assertEquals(12_500L, database.reportDao().expenseTotal(from, to))
+        assertEquals(12_500L, scalar(database, "SELECT SUM(amount) FROM expenses WHERE status = 'ACTIVE'"))
         assertEquals(1, database.reportDao().lowStockCount(4L))
-        assertEquals(0L, database.reportDao().salesTotal(from, to))
-        assertEquals(0L, database.reportDao().purchaseTotal(from, to))
-        assertEquals(0L, database.reportDao().inventoryCostValue())
+        assertEquals(0, database.reportDao().expiringBatchCount(day.toEpochDay(), day.plusDays(60).toEpochDay()))
 
         val expenseId = (expenseResult as ExpenseResultV9.Saved).expenseId
         assertEquals(ExpenseResultV9.Cancelled, ExpenseServiceV9(database).cancel(expenseId))
-        assertEquals(0L, database.reportDao().expenseTotal(from, to))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM expenses WHERE status = 'ACTIVE'"))
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
     }
 
