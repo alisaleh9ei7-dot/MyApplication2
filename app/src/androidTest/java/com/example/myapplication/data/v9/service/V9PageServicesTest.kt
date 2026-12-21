@@ -97,6 +97,26 @@ class V9PageServicesTest {
         assertEquals(created.displayNo, todaySales.single().displayNo)
     }
 
+
+    @Test
+    fun expenseAndCashOutflowRollbackTogetherWhenCashInsertFails() = runBlocking {
+        val database = newDatabase()
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER test_fail_cash_insert BEFORE INSERT ON cash_entries
+               BEGIN SELECT RAISE(ABORT, 'forced cash insert failure'); END"""
+        )
+        var failed = false
+        try {
+            ExpenseServiceV9(database, FixedAppClock(now, TimeZone.getTimeZone("UTC")))
+                .add(amount = 3_000L, category = "Utilities")
+        } catch (_: Exception) {
+            failed = true
+        }
+        assertTrue(failed)
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM expenses"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM cash_entries"))
+    }
+
     @Test
     fun openingStockAndStockOut_keepBatchAndMovementLedgerBalanced() = runBlocking {
         val database = newDatabase()
@@ -159,8 +179,11 @@ class V9PageServicesTest {
         assertEquals(0, database.reportDao().expiringBatchCount(day.toEpochDay(), day.plusDays(60).toEpochDay()))
 
         val expenseId = (expenseResult as ExpenseResultV9.Saved).expenseId
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM cash_entries WHERE expenseId = $expenseId AND type = 'CASH_OUT' AND amount = 12500 AND status = 'ACTIVE'"))
         assertEquals(ExpenseResultV9.Cancelled, ExpenseServiceV9(database).cancel(expenseId))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM expenses WHERE status = 'ACTIVE'"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM cash_entries WHERE expenseId = $expenseId AND status = 'ACTIVE'"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM cash_entries WHERE expenseId = $expenseId AND status = 'CANCELLED'"))
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
     }
 
