@@ -1,6 +1,7 @@
 package com.example.myapplication.utils
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -36,7 +37,11 @@ class BackupManagerV9Test {
 
     @Test
     fun restoreBackupV9_recoversWhenLiveDatabaseIsMissing() = runBlocking {
-        val isolatedContext = InstrumentationRegistry.getInstrumentation().targetContext
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_restore_isolated")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
         val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
         val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
         val archive = File(isolatedContext.cacheDir, "v9_restore_missing_db_test.zip")
@@ -70,8 +75,10 @@ class BackupManagerV9Test {
             assertTrue(isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME))
             assertTrue(marker.isFile) // Simulate safe mode: marker remains but database is missing.
 
-            assertTrue("V9 restore from a missing live database failed",
-                BackupManager.restoreBackupV9(isolatedContext, requireNotNull(backupUri)))
+            assertTrue(
+                "V9 restore from a missing live database failed",
+                BackupManager.restoreBackupV9(isolatedContext, requireNotNull(backupUri))
+            )
 
             val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
             database = restored
@@ -84,16 +91,7 @@ class BackupManagerV9Test {
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null
-            isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
-            marker.delete()
-            archive.delete()
-            listOf(
-                ".bak", ".restore_journal", ".restore_committed", ".restore_rolled_back",
-                ".restore_failed", ".restore_journal.tmp", ".restore_recovery.tmp",
-                ".restore_committed.tmp", ".restore_rolled_back.tmp"
-            ).forEach { suffix -> File(dbFile.path + suffix).delete() }
-            File(dbFile.path + "-wal").delete()
-            File(dbFile.path + "-shm").delete()
+            isolatedRoot.deleteRecursively()
         }
     }
 
@@ -129,6 +127,42 @@ class BackupManagerV9Test {
             assertEquals(1, entries.size)
             assertEquals(PharmacyDatabaseV9.DATABASE_NAME, entries.single().name)
             assertTrue(entries.single().size > 0L)
+        }
+    }
+
+    private fun isolatedDatabaseContext(root: File): Context {
+        val databaseDir = File(root, "databases")
+        val noBackupDir = File(root, "no_backup")
+        val cacheDir = File(root, "cache")
+        listOf(databaseDir, noBackupDir, cacheDir).forEach {
+            check(it.mkdirs() || it.isDirectory)
+        }
+
+        return object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun getApplicationContext(): Context = this
+
+            override fun getDatabasePath(name: String): File =
+                File(databaseDir, name).also { file ->
+                    file.parentFile?.let { parent -> check(parent.mkdirs() || parent.isDirectory) }
+                }
+
+            override fun getNoBackupFilesDir(): File = noBackupDir
+
+            override fun getCacheDir(): File = cacheDir
+
+            override fun deleteDatabase(name: String): Boolean {
+                val file = getDatabasePath(name)
+                var deleted = true
+                listOf(
+                    file,
+                    File(file.path + "-journal"),
+                    File(file.path + "-wal"),
+                    File(file.path + "-shm")
+                ).forEach { candidate ->
+                    if (candidate.exists() && !candidate.delete()) deleted = false
+                }
+                return deleted
+            }
         }
     }
 }
