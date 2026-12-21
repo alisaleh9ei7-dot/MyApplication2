@@ -141,6 +141,18 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             val databaseFile = context.getDatabasePath(DATABASE_NAME)
             val marker = File(context.noBackupFilesDir, MARKER_NAME)
 
+            // Resolve an interrupted V9 restore before any Room instance can open the file.
+            try {
+                V9RestoreJournal.recover(databaseFile) { candidate ->
+                    isVerifiedRestoreCandidate(context, candidate)
+                }
+            } catch (failure: Throwable) {
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("interrupted V9 restore recovery failed", failure)
+            }
+
             if (!databaseFile.exists() && marker.exists()) {
                 throw safeMode("database file is missing but initialization marker remains")
             }
@@ -208,6 +220,19 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     throw failure
                 }
                 throw safeMode("Room could not open the pre-verified V9 database", failure)
+            }
+        }
+
+        private fun isVerifiedRestoreCandidate(context: Context, file: File): Boolean {
+            if (DatabasePreflightV9.verify(context, file) !is DatabasePreflightV9.Result.VerifiedExisting) {
+                return false
+            }
+            return try {
+                SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { sqlite ->
+                    DatabaseVerifierV9.verify(sqlite).isValid
+                }
+            } catch (_: Exception) {
+                false
             }
         }
 
