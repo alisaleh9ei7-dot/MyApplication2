@@ -134,8 +134,6 @@ class V9PageServicesTest {
         assertTrue(expenseResult is ExpenseResultV9.Saved)
 
         val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
-        val from = day.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
-        val to = day.plusDays(1).atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         assertEquals(12_500L, scalar(database, "SELECT SUM(amount) FROM expenses WHERE status = 'ACTIVE'"))
         assertEquals(1, database.reportDao().lowStockCount(4L))
         assertEquals(0, database.reportDao().expiringBatchCount(day.toEpochDay(), day.plusDays(60).toEpochDay()))
