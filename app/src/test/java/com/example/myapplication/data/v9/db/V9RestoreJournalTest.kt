@@ -47,6 +47,17 @@ class V9RestoreJournalTest {
         assertFalse(File(db.path + ".restore_journal").exists())
     }
 
+    @Test fun validButUncommittedNewDatabase_stillRollsBackToOriginal() {
+        V9RestoreJournal.begin(db)
+        assertTrue(db.renameTo(backup))
+        db.writeText("valid:new-database")
+
+        V9RestoreJournal.recover(db, verifier)
+
+        assertEquals("valid:old-database", db.readText())
+        assertFalse(backup.exists())
+    }
+
     @Test fun interruptedDuringRecoveryCopy_retriesFromPreservedBackup() {
         V9RestoreJournal.begin(db)
         assertTrue(db.renameTo(backup))
