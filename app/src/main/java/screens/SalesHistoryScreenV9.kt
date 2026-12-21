@@ -31,6 +31,8 @@ import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.service.SaleCancellationServiceV9
+import com.example.myapplication.data.v9.service.SaleServiceV9
+import com.example.myapplication.data.v9.service.SaleConfirmationResultV9
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -99,6 +101,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("سجل المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         if (invoices.isEmpty()) {
             Text("لا توجد فواتير مبيعات في قاعدة V9.")
         } else {
@@ -139,6 +142,23 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     cancelReason = ""
                                     message = null
                                 }) { Text("إلغاء الفاتورة كاملة") }
+                            } else if (invoice.status == SaleStatus.PENDING) {
+                                Button(enabled = !busy, onClick = {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            when (val result = SaleServiceV9(database).confirmPendingSale(invoice.saleId)) {
+                                                is SaleConfirmationResultV9.Confirmed -> message = "تم تأكيد الفاتورة " + invoice.displayNo + "."
+                                                is SaleConfirmationResultV9.InsufficientStock -> message = "المخزون غير كافٍ؛ المتاح " + result.availableBaseQty + " علبة."
+                                                else -> message = "تعذر تأكيد الفاتورة المعلقة: " + result::class.simpleName
+                                            }
+                                        } catch (failure: Exception) {
+                                            message = failure.message ?: "حدث خطأ أثناء تأكيد الفاتورة."
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }) { Text("إعادة محاولة تأكيد البيع") }
                             }
                         }
                     }
