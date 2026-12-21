@@ -153,7 +153,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
                                 Text(
-                                    "${line.qty} علبة × ${Money.format(line.unitPrice)} = ${Money.format(line.qty * line.unitPrice)}",
+                                    "${line.qty} علبة × ${Money.format(line.unitPrice)} = ${runCatching { Money.format(Math.multiplyExact(line.qty, line.unitPrice)) }.getOrDefault("—")}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
