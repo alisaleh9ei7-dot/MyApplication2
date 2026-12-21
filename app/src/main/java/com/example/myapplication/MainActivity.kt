@@ -286,8 +286,8 @@ fun AppMainShell() {
                     }
                     "shortages" -> {
                         when {
-                            v9Database != null -> InventoryScreenV9(database = v9Database!!)
-                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات المخزون V9: ${itemsLoadError}")
+                            v9Database != null -> ShortagesScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات النواقص V9: ${itemsLoadError}")
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
                     }
