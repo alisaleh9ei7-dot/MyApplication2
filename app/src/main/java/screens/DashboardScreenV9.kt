@@ -41,16 +41,18 @@ fun DashboardScreenV9(database: PharmacyDatabaseV9, onNavigate: (String) -> Unit
         Text("لوحة التحكم", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("ملخص الصيدلية من قاعدة البيانات V9", color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        summary?.let { value ->
-            DashboardMetricV9("مبيعات اليوم", Money.format(value.sales))
-            DashboardMetricV9("ربح اليوم", Money.format(value.profit))
-            DashboardMetricV9("تكلفة المخزون", Money.format(value.inventoryCost))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricV9("نواقص المخزون", value.lowStockCount.toString(), Modifier.weight(1f))
-                DashboardMetricV9("قرب انتهاء الصلاحية", value.expiringBatchCount.toString(), Modifier.weight(1f))
-            }
-        } ?: if (error == null) {
+        if (summary == null && error == null) {
             androidx.compose.material3.CircularProgressIndicator()
+        } else {
+            summary?.let { value ->
+                DashboardMetricV9("مبيعات اليوم", Money.format(value.sales))
+                DashboardMetricV9("ربح اليوم", Money.format(value.profit))
+                DashboardMetricV9("تكلفة المخزون", Money.format(value.inventoryCost))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DashboardMetricV9("نواقص المخزون", value.lowStockCount.toString(), Modifier.weight(1f))
+                    DashboardMetricV9("قرب انتهاء الصلاحية", value.expiringBatchCount.toString(), Modifier.weight(1f))
+                }
+            }
         }
         Text("الوصول السريع", fontWeight = FontWeight.Bold)
         Button(onClick = { onNavigate("sales") }, modifier = Modifier.fillMaxWidth()) { Text("بيع جديد") }
