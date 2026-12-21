@@ -27,7 +27,7 @@ interface BatchDaoV9 {
             COUNT(CASE WHEN b.qtyRemaining > 0 THEN 1 ELSE NULL END) AS batchCount
         FROM items i
         LEFT JOIN batches b ON b.itemId = i.itemId
-        WHERE i.isActive = 1
+        WHERE i.isActive = 1 OR EXISTS (SELECT 1 FROM batches bx WHERE bx.itemId = i.itemId AND bx.qtyRemaining > 0)
         GROUP BY i.itemId, i.tradeName, i.strength, i.company, i.location, i.reorderLevel
         ORDER BY i.tradeName COLLATE NOCASE, i.itemId
     """)
