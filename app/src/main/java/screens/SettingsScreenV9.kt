@@ -116,8 +116,9 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
         }
         Button(
             modifier = Modifier.fillMaxWidth(),
-            enabled = !saving,
+            enabled = !saving && database != null,
             onClick = {
+                val activeDatabase = database ?: return@Button
                 val lowStockValue = lowStockThreshold.toLongOrNull()
                 val expiryDaysValue = expiryAlertDays.toLongOrNull()
                 if (lowStockValue == null || lowStockValue !in 1L..100000L ||
