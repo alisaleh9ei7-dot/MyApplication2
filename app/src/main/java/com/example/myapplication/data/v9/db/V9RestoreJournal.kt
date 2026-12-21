@@ -13,6 +13,7 @@ import java.io.IOException
  */
 internal object V9RestoreJournal {
     private const val JOURNAL_CONTENT = "PHARMACY_V9_RESTORE_1\n"
+    private const val JOURNAL_MISSING_DATABASE_CONTENT = "PHARMACY_V9_RESTORE_1\nold=missing\n"
     private const val COMMITTED_CONTENT = "PHARMACY_V9_COMMITTED_1\n"
     private const val ROLLED_BACK_CONTENT = "PHARMACY_V9_ROLLED_BACK_1\n"
 
@@ -27,7 +28,7 @@ internal object V9RestoreJournal {
     private fun recoveryTemp(db: File) = File(db.path + ".restore_recovery.tmp")
 
     fun begin(dbFile: File) {
-        if (!dbFile.isFile) throw IOException("V9 database must exist before restore begins")
+        if (dbFile.exists() && !dbFile.isFile) throw IOException("V9 database path is not a regular file")
         val artifacts = listOf(
             journal(dbFile), committed(dbFile), rolledBack(dbFile), backup(dbFile),
             failed(dbFile), journalTemp(dbFile), recoveryTemp(dbFile),
@@ -37,11 +38,12 @@ internal object V9RestoreJournal {
         if (artifacts.any { it.exists() }) {
             throw IOException("Unresolved V9 restore artifacts; preserve all recovery files")
         }
-        writeNewAtomically(journal(dbFile), journalTemp(dbFile), JOURNAL_CONTENT)
+        val content = if (dbFile.isFile) JOURNAL_CONTENT else JOURNAL_MISSING_DATABASE_CONTENT
+        writeNewAtomically(journal(dbFile), journalTemp(dbFile), content)
     }
 
     fun markCommitted(dbFile: File) {
-        if (journal(dbFile).readTextOrNull() != JOURNAL_CONTENT) {
+        if (journal(dbFile).readTextOrNull() !in setOf(JOURNAL_CONTENT, JOURNAL_MISSING_DATABASE_CONTENT)) {
             throw IOException("V9 restore journal is missing or invalid")
         }
         if (rolledBack(dbFile).exists()) throw IOException("V9 restore is already marked rolled back")
@@ -101,8 +103,12 @@ internal object V9RestoreJournal {
                 File(dbFile.path + ".restore_rolled_back.tmp")
             ).filter { it.exists() }
             if (incompleteTemps.isNotEmpty()) {
-                if (!dbFile.isFile || !verify(dbFile)) {
-                    throw safeMode("incomplete V9 journal artifacts exist and the live database is not verified")
+                val onlyMissingDatabaseJournal = incompleteTemps.size == 1 &&
+                    incompleteTemps.single() == journalTemp(dbFile) &&
+                    journalTemp(dbFile).readTextOrNull() == JOURNAL_MISSING_DATABASE_CONTENT &&
+                    !dbFile.exists()
+                if (!onlyMissingDatabaseJournal && (!dbFile.isFile || !verify(dbFile))) {
+                    throw safeMode("incomplete V9 journal artifacts exist and the previous database state is not verified")
                 }
                 for (temp in incompleteTemps) {
                     if (!temp.delete()) throw safeMode("could not clear incomplete V9 journal artifact: ${temp.name}")
@@ -111,8 +117,13 @@ internal object V9RestoreJournal {
             return
         }
 
-        if (journalFile.readTextOrNull() != JOURNAL_CONTENT) {
+        val journalContent = journalFile.readTextOrNull()
+        if (journalContent !in setOf(JOURNAL_CONTENT, JOURNAL_MISSING_DATABASE_CONTENT)) {
             throw safeMode("V9 restore journal is malformed")
+        }
+        val previousDatabaseWasMissing = journalContent == JOURNAL_MISSING_DATABASE_CONTENT
+        if (previousDatabaseWasMissing && backupFile.exists()) {
+            throw safeMode("V9 restore journal says the previous database was missing but a backup file exists")
         }
 
         when {
@@ -140,7 +151,9 @@ internal object V9RestoreJournal {
 
             backupFile.exists() -> rollbackToBackup(dbFile, verify)
 
-            dbFile.isFile && verify(dbFile) -> cleanup(dbFile) // crash before the old file was moved
+            dbFile.isFile && verify(dbFile) -> cleanup(dbFile) // verified live database: old file was not moved, or initial restore completed
+
+            previousDatabaseWasMissing && !dbFile.exists() -> cleanup(dbFile) // no previous database existed and installation had not started
 
             else -> throw safeMode("interrupted V9 restore has no verified live database or backup")
         }
