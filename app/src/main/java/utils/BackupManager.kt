@@ -236,7 +236,9 @@ object BackupManager {
         return try {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
                 DatabaseTriggersV9.ensureTriggers(db)
-                db.version == 11 && DatabaseVerifierV9.verify(db).isValid
+                val checkpoint = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
+                isCheckpointComplete(checkpoint) &&
+                    db.version == 11 && DatabaseVerifierV9.verify(db).isValid
             }
         } catch (failure: Exception) {
             failure.printStackTrace()
