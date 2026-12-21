@@ -269,7 +269,7 @@ private fun SupplierCreateDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                val amount = Money.parse(opening) ?: 0L
+                val amount = Money.parse(opening, allowNegative = true) ?: 0L
                 if (name.isNotBlank()) onSave(name, phone.ifBlank { null }, amount)
             }) { Text("حفظ") }
         },
@@ -306,7 +306,7 @@ private fun PurchaseLineDialog(
                     OutlinedTextField(
                         value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
                         label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         items.forEach { item ->
