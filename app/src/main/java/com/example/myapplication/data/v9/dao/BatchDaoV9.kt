@@ -1,6 +1,7 @@
 package com.example.myapplication.data.v9.dao
 
 import androidx.room.Dao
+import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import com.example.myapplication.data.v9.entity.BatchEntity
@@ -19,6 +20,12 @@ data class InventoryStockRowV9(
 
 @Dao
 interface BatchDaoV9 {
+    @Insert
+    suspend fun insert(batch: BatchEntity): Long
+
+    @Query("SELECT * FROM batches WHERE qtyRemaining > 0 ORDER BY receivedAt DESC, batchId DESC")
+    fun observeRemainingBatches(): Flow<List<BatchEntity>>
+
     @Query("""
         SELECT i.itemId AS itemId, i.tradeName AS tradeName, i.strength AS strength,
             i.company AS company, i.location AS location, i.reorderLevel AS reorderLevel,
