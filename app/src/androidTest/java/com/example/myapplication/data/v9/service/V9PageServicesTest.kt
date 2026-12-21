@@ -10,8 +10,6 @@ import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.ExpenseEntity
-import com.example.myapplication.data.v9.entity.CashEntryEntity
-import com.example.myapplication.data.v9.entity.CashEntryType
 import com.example.myapplication.data.v9.entity.RecordStatus
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.UnitType
