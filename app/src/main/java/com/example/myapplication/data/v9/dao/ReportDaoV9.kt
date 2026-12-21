@@ -37,10 +37,10 @@ interface ReportDaoV9 {
 
     @Query("""
         SELECT COUNT(*) FROM items i
-        WHERE i.isActive = 1 AND i.reorderLevel > 0
-          AND COALESCE((SELECT SUM(b.qtyRemaining) FROM batches b WHERE b.itemId = i.itemId), 0) <= i.reorderLevel
+        WHERE i.isActive = 1 AND COALESCE(NULLIF(i.reorderLevel, 0), :defaultThreshold) > 0
+          AND COALESCE((SELECT SUM(b.qtyRemaining) FROM batches b WHERE b.itemId = i.itemId), 0) <= COALESCE(NULLIF(i.reorderLevel, 0), :defaultThreshold)
     """)
-    suspend fun lowStockCount(): Int
+    suspend fun lowStockCount(defaultThreshold: Long): Int
 
     @Query("""
         SELECT COUNT(*) FROM batches
