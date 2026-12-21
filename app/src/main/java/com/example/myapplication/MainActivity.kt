@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,11 +26,16 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.myapplication.data.local.AppDatabase
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.ui.ItemsViewModel
+import com.example.myapplication.ui.ItemsViewModelFactory
 import com.example.myapplication.ui.PharmacyViewModel
 import com.example.myapplication.ui.PharmacyViewModelFactory
 import com.example.myapplication.ui.screens.*
 import com.example.myapplication.ui.theme.MyApplication2Theme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 // 👇 استيرادات جديدة لإجبار الاتجاه العربي
@@ -82,6 +89,27 @@ data class NavItem(val title: String, val icon: ImageVector, val route: String)
 @Composable
 fun AppMainShell(viewModel: PharmacyViewModel) {
     var currentScreen by remember { mutableStateOf("dashboard") }
+    var itemsViewModel by remember { mutableStateOf<ItemsViewModel?>(null) }
+    var itemsLoadError by remember { mutableStateOf<String?>(null) }
+    var itemsLoadAttempt by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+
+    LaunchedEffect(itemsLoadAttempt) {
+        try {
+            val database = withContext(Dispatchers.IO) {
+                PharmacyDatabaseV9.getDatabase(context.applicationContext)
+            }
+            val activity = context as? ComponentActivity
+                ?: error("تعذر تحديد Activity لإنشاء ItemsViewModel.")
+            itemsViewModel = ViewModelProvider(
+                activity,
+                ItemsViewModelFactory(database)
+            )[ItemsViewModel::class.java]
+            itemsLoadError = null
+        } catch (failure: Exception) {
+            itemsLoadError = failure.message ?: "تعذر فتح قاعدة بيانات V9."
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -129,6 +157,7 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                 DrawerItem("سجل المبيعات", Icons.Default.List, currentScreen == "sales_log") { currentScreen = "sales_log"; scope.launch { drawerState.close() } }
 
                 Text("الإدارة", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                DrawerItem("الأصناف", Icons.Default.List, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
                 DrawerItem("البحث عن صنف", Icons.Default.Search, currentScreen == "search") { currentScreen = "search"; scope.launch { drawerState.close() } }
                 DrawerItem("المخزون", Icons.Default.List, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
                 DrawerItem("المشتريات", Icons.Default.ShoppingCart, currentScreen == "purchases") { currentScreen = "purchases"; scope.launch { drawerState.close() } }
@@ -173,6 +202,31 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                 when (currentScreen) {
                     "dashboard" -> DashboardScreen(viewModel = viewModel, onNavigate = { route -> currentScreen = route })
                     "sales" -> SalesScreen(viewModel = viewModel)
+                    "items" -> {
+                        when {
+                            itemsViewModel != null -> ItemsScreen(viewModel = itemsViewModel!!)
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات الأصناف V9.")
+                                Text(
+                                    itemsLoadError.orEmpty(),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                TextButton(onClick = {
+                                    itemsLoadError = null
+                                    itemsLoadAttempt += 1
+                                }) { Text("إعادة المحاولة") }
+                            }
+                            else -> Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) { CircularProgressIndicator() }
+                        }
+                    }
                     "purchases" -> PurchasesScreen(viewModel = viewModel)
                     "expenses" -> ExpensesScreen(viewModel = viewModel)
                     "inventory" -> InventoryScreen(viewModel = viewModel)
