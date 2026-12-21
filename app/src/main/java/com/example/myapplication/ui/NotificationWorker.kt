@@ -1,4 +1,4 @@
-package com.example.myapplication // تأكد أن هذا هو نفس الباكيدج الرئيسي لديك
+package com.example.myapplication
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,37 +7,38 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.example.myapplication.data.local.AppDatabase // غير الاسم إذا كانت قاعدة البيانات باسم آخر
-import java.util.Calendar
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import java.time.LocalDate
+import java.time.ZoneId
 
 class NotificationWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
-
     override suspend fun doWork(): Result {
-        val context = applicationContext
-        // 1. جلب البيانات من قاعدة البيانات
-        val db = AppDatabase.getDatabase(context) // تأكد من طريقة استدعاء قاعدة البيانات لديك
-        val dashboardDao = db.dashboardDao()
+        return try {
+            val database = PharmacyDatabaseV9.getDatabase(applicationContext)
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val defaultThreshold = database.settingDao().getValue("low_stock_threshold")
+                ?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+            val expiryDays = database.settingDao().getValue("expiry_alert_days")
+                ?.toLongOrNull()?.coerceIn(1L, 365L) ?: 90L
 
-        val now = Calendar.getInstance()
-        val startOfToday = now.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0) }.timeInMillis
-        val futureDate = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 90) }.timeInMillis
-
-        val lowStockCount = dashboardDao.getLowStockCount()
-        val expiringSoonCount = dashboardDao.getExpiringSoonCount(startOfToday, futureDate)
-
-        // 2. إذا كان هناك شيء يحتاج للتنبيه، أرسل الإشعار
-        if (lowStockCount > 0 || expiringSoonCount > 0) {
-            showNotification(context, lowStockCount, expiringSoonCount)
+            val lowStockCount = database.reportDao().lowStockCount(defaultThreshold)
+            val expiringSoonCount = database.reportDao().expiringBatchCount(
+                today.toEpochDay(),
+                today.plusDays(expiryDays).toEpochDay()
+            )
+            if (lowStockCount > 0 || expiringSoonCount > 0) {
+                showNotification(applicationContext, lowStockCount, expiringSoonCount)
+            }
+            Result.success()
+        } catch (_: Exception) {
+            Result.retry()
         }
-
-        return Result.success()
     }
 
     private fun showNotification(context: Context, lowStock: Int, expiring: Int) {
         val channelId = "pharmacy_daily_alerts"
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        // إنشاء قناة الإشعارات (مطلوب لأندرويد 8+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -47,21 +48,19 @@ class NotificationWorker(appContext: Context, params: WorkerParameters) : Corout
             notificationManager.createNotificationChannel(channel)
         }
 
-        // بناء رسالة الإشعار
         val message = StringBuilder("تذكير يومي:\n")
-        if (lowStock > 0) message.append("- لديك $lowStock صنف كميته منخفضة.\n")
-        if (expiring > 0) message.append("- لديك $expiring دفعة قاربت على الانتهاء.")
+        if (lowStock > 0) message.append("- لديك $lowStock صنف عند حد إعادة الطلب.\n")
+        if (expiring > 0) message.append("- لديك $expiring دفعة ضمن فترة تنبيه الصلاحية.")
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert) // يمكنك تغييره بأيقونة تطبيقك
-            .setContentTitle("تنبيهات الصيدلية 💊")
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("تنبيهات الصيدلية")
             .setContentText(message.toString())
             .setStyle(NotificationCompat.BigTextStyle().bigText(message.toString()))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
 
-        // إظهار الإشعار
         notificationManager.notify(1, notification)
     }
 }
