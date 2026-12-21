@@ -146,7 +146,7 @@ data class PurchaseLineEntity(
     val purchaseId: Long,
     val itemId: Long,
     // Legacy compatibility column: fixed to 1; purchase quantities are already boxes.
-    val baseUnitsPerBox: Long,
+    val baseUnitsPerBox: Long = 1L,
     val paidQty: Long,
     val freeQty: Long = 0,
     val lineTotal: Long,
@@ -177,7 +177,7 @@ data class BatchEntity(
     @PrimaryKey(autoGenerate = true) val batchId: Long = 0,
     val itemId: Long,
     // Legacy compatibility column: fixed to 1; all batch quantities are boxes.
-    val baseUnitsPerBox: Long,
+    val baseUnitsPerBox: Long = 1L,
     val source: BatchSource,
     val purchaseLineId: Long? = null,
     val parentBatchId: Long? = null,
