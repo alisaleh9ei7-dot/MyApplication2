@@ -21,8 +21,31 @@ interface PurchaseDaoV9 {
     @Query("SELECT * FROM purchase_invoices WHERE purchaseId = :purchaseId LIMIT 1")
     suspend fun getInvoice(purchaseId: Long): PurchaseInvoiceEntity?
 
+    @Query("SELECT * FROM purchase_invoices WHERE status = 'DRAFT' ORDER BY invoiceDate DESC, purchaseId DESC")
+    fun observeDrafts(): kotlinx.coroutines.flow.Flow<List<PurchaseInvoiceEntity>>
+
     @Query("SELECT * FROM purchase_lines WHERE purchaseId = :purchaseId ORDER BY lineId")
     suspend fun linesFor(purchaseId: Long): List<PurchaseLineEntity>
+
+    @Query("""UPDATE purchase_lines SET paidQty = :paidBoxes, freeQty = :freeBoxes,
+        paidBoxes = :paidBoxes, freeBoxes = :freeBoxes,
+        unitPurchasePrice = :unitPurchasePrice, lineTotal = :lineTotal,
+        expiryDate = :expiryDate
+        WHERE lineId = :lineId AND purchaseId = :purchaseId
+          AND EXISTS(SELECT 1 FROM purchase_invoices i
+                     WHERE i.purchaseId = :purchaseId AND i.status = 'DRAFT')""")
+    suspend fun updateDraftLine(
+        lineId: Long, purchaseId: Long, paidBoxes: Long, freeBoxes: Long,
+        unitPurchasePrice: Long, lineTotal: Long, expiryDate: Long?
+    ): Int
+
+    @Query("""DELETE FROM purchase_lines WHERE lineId = :lineId AND purchaseId = :purchaseId
+        AND EXISTS(SELECT 1 FROM purchase_invoices i
+                   WHERE i.purchaseId = :purchaseId AND i.status = 'DRAFT')""")
+    suspend fun deleteDraftLine(lineId: Long, purchaseId: Long): Int
+
+    @Query("DELETE FROM purchase_invoices WHERE purchaseId = :purchaseId AND status = 'DRAFT'")
+    suspend fun deleteDraftInvoice(purchaseId: Long): Int
 
     @Query("SELECT EXISTS(SELECT 1 FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = :purchaseId))")
     suspend fun hasPurchaseBatches(purchaseId: Long): Boolean
