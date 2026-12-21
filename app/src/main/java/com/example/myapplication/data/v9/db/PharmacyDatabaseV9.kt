@@ -5,7 +5,6 @@ import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.AtomicBoolean
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -141,6 +140,43 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        /**
+         * Restore verification must run Room migrations before the restore journal is committed.
+         * This deliberately bypasses openProtectedDatabase so the active restore journal is not
+         * interpreted as an interrupted restore while verification is in progress.
+         */
+        fun migrateRestoredDatabaseAndVerify(context: Context): Int {
+            val appContext = context.applicationContext
+            val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
+            val callback = object : RoomDatabase.Callback() {
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    ensureAndVerify(db)
+                    writeMarker(marker, db.version)
+                }
+            }
+            val restored = Room.databaseBuilder(
+                appContext,
+                PharmacyDatabaseV9::class.java,
+                DATABASE_NAME
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addCallback(callback)
+                .build()
+            try {
+                val opened = restored.openHelper.writableDatabase
+                if (opened.version != 12 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 12")
+                }
+                return opened.version
+            } catch (failure: Throwable) {
+                if (failure is IllegalStateException && failure.message?.startsWith("E_SAFE_MODE:") == true) {
+                    throw failure
+                }
+                throw safeMode("restored Room database migration failed", failure)
+            } finally {
+                restored.close()
+            }
+        }
+
         fun getDatabase(context: Context): PharmacyDatabaseV9 =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: openProtectedDatabase(context.applicationContext).also {
@@ -162,6 +198,18 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     throw failure
                 }
                 throw safeMode("interrupted V9 restore recovery failed", failure)
+            }
+
+            if (databaseFile.isFile && marker.exists()) {
+                val recovered = DatabasePreflightV9.verify(context, databaseFile)
+                if (recovered is DatabasePreflightV9.Result.VerifiedExisting &&
+                    !hasValidMarker(marker, recovered.schemaVersion)
+                ) {
+                    if (!hasKnownMarker(marker)) {
+                        throw safeMode("initialization marker is malformed")
+                    }
+                    markRestoredDatabaseVerified(context)
+                }
             }
 
             if (!databaseFile.exists() && marker.exists()) {
@@ -198,10 +246,8 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 }
             }
 
-            val createdByRoom = AtomicBoolean(false)
             val callback = object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
-                    createdByRoom.set(true)
                     ensureAndVerify(db)
                 }
 
@@ -303,6 +349,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun markerContent(version: Int): String =
             "database=$DATABASE_NAME\\nversion=$version\\n"
+
+        private fun hasKnownMarker(marker: File): Boolean = try {
+            marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
+                setOf(markerContent(11).trim(), markerContent(12).trim())
+        } catch (_: Exception) {
+            false
+        }
 
         private fun hasValidMarker(marker: File, version: Int): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() ==
