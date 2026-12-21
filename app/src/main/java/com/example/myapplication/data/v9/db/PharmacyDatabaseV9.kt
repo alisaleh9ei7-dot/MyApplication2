@@ -90,7 +90,6 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
         }
 
         private const val MARKER_NAME = "pharmacy_v9.ok"
-        private const val MARKER_CONTENT = "database=$DATABASE_NAME\nversion=11\n"
 
         @Volatile
         private var INSTANCE: PharmacyDatabaseV9? = null
@@ -108,9 +107,8 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
         fun markRestoredDatabaseVerified(context: Context) {
             val appContext = context.applicationContext
             val file = appContext.getDatabasePath(DATABASE_NAME)
-            if (DatabasePreflightV9.verify(appContext, file) !is DatabasePreflightV9.Result.VerifiedExisting) {
-                throw safeMode("restored database failed read-only preflight")
-            }
+            val restoredVersion = (DatabasePreflightV9.verify(appContext, file) as? DatabasePreflightV9.Result.VerifiedExisting)
+                ?.schemaVersion ?: throw safeMode("restored database failed read-only preflight")
             val sqlite = try {
                 SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
             } catch (failure: Exception) {
@@ -124,14 +122,14 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
 
             val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
-            if (hasValidMarker(marker)) return
+            if (hasValidMarker(marker, restoredVersion)) return
             val parent = marker.parentFile ?: throw safeMode("initialization marker directory is unavailable")
             if (!parent.exists() && !parent.mkdirs()) throw safeMode("could not create initialization marker directory")
             val temporary = File(parent, "$MARKER_NAME.restore.tmp")
             try {
                 if (temporary.exists()) temporary.delete()
                 FileOutputStream(temporary).use { output ->
-                    output.write(MARKER_CONTENT.toByteArray(StandardCharsets.UTF_8))
+                    output.write(markerContent(restoredVersion).toByteArray(StandardCharsets.UTF_8))
                     output.fd.sync()
                 }
                 if (marker.exists() && !marker.delete()) throw safeMode("could not replace invalid initialization marker")
@@ -176,21 +174,27 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 }
 
                 if (marker.exists()) {
-                    if (!hasValidMarker(marker)) {
-                        throw safeMode("initialization marker does not match V9 database/version")
-                    }
                     when (val preflight = DatabasePreflightV9.verify(context, databaseFile)) {
                         is DatabasePreflightV9.Result.VerifiedExisting -> {
+                            if (!hasValidMarker(marker, preflight.schemaVersion)) {
+                                throw safeMode("initialization marker does not match V9 database/version")
+                            }
                             prepareExistingDatabase(databaseFile)
                         }
                         else -> throw safeMode("existing database preflight failed: $preflight")
                     }
-                } else if (DatabasePreflightV9.isEmptySchema11(databaseFile)) {
-                    // Interrupted first creation: verify the existing empty schema without deleting it.
-                    prepareExistingDatabase(databaseFile)
-                    writeMarker(marker)
-                } else if (!DatabasePreflightV9.isUninitializedEmptyFile(databaseFile)) {
-                    throw safeMode("database exists without a marker and is not an empty first-create file")
+                } else {
+                    val emptySchemaVersion = when {
+                        DatabasePreflightV9.isEmptySchema11(databaseFile) -> 11
+                        DatabasePreflightV9.isEmptySchema12(databaseFile) -> 12
+                        else -> null
+                    }
+                    if (emptySchemaVersion != null) {
+                        prepareExistingDatabase(databaseFile)
+                        writeMarker(marker, emptySchemaVersion)
+                    } else if (!DatabasePreflightV9.isUninitializedEmptyFile(databaseFile)) {
+                        throw safeMode("database exists without a marker and is not an empty first-create file")
+                    }
                 }
             }
 
@@ -203,7 +207,8 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     ensureAndVerify(db)
-                    if (createdByRoom.get()) writeMarker(marker)
+                    // Room may just have migrated an existing database; update the marker only after verification.
+                    writeMarker(marker, db.version)
                 }
             }
 
@@ -222,7 +227,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     database.close()
                     throw safeMode("database opened without completing its initialization marker")
                 }
-                if (!hasValidMarker(marker)) {
+                if (!hasValidMarker(marker, database.openHelper.writableDatabase.version)) {
                     database.close()
                     throw safeMode("initialization marker verification failed")
                 }
@@ -296,14 +301,17 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
-        private fun hasValidMarker(marker: File): Boolean = try {
+        private fun markerContent(version: Int): String =
+            "database=$DATABASE_NAME\\nversion=$version\\n"
+
+        private fun hasValidMarker(marker: File, version: Int): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() ==
-                MARKER_CONTENT.trim()
+                markerContent(version).trim()
         } catch (_: Exception) {
             false
         }
 
-        private fun writeMarker(marker: File) {
+        private fun writeMarker(marker: File, version: Int) {
             val parent = marker.parentFile
                 ?: throw safeMode("initialization marker directory is unavailable")
             if (!parent.exists() && !parent.mkdirs()) {
@@ -312,7 +320,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             val temporary = File(parent, "$MARKER_NAME.tmp")
             try {
                 FileOutputStream(temporary).use { output ->
-                    output.write(MARKER_CONTENT.toByteArray(StandardCharsets.UTF_8))
+                    output.write(markerContent(version).toByteArray(StandardCharsets.UTF_8))
                     output.fd.sync()
                 }
                 if (!temporary.renameTo(marker)) {
