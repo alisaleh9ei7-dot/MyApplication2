@@ -154,7 +154,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             ListItem(
                                 headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}") },
                                 supportingContent = {
-                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nسعر الشراء: ${Money.format(line.unitPurchasePrice)} | الإجمالي: ${Money.format(line.lineTotal)}")
+                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${Money.format(line.unitPurchasePrice)} | بيع: ${item?.boxSalePrice?.let { Money.format(it) } ?: "-"} | الإجمالي: ${Money.format(line.lineTotal)}")
                                 },
                                 trailingContent = {
                                     IconButton(onClick = {
