@@ -7,7 +7,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
@@ -25,12 +24,9 @@ import androidx.compose.ui.unit.sp
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import com.example.myapplication.data.local.AppDatabase
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.ui.ItemsViewModel
 import com.example.myapplication.ui.ItemsViewModelFactory
-import com.example.myapplication.ui.PharmacyViewModel
-import com.example.myapplication.ui.PharmacyViewModelFactory
 import com.example.myapplication.ui.screens.*
 import com.example.myapplication.ui.screens.PurchasesScreenV9
 import com.example.myapplication.ui.theme.MyApplication2Theme
@@ -55,29 +51,10 @@ class MainActivity : ComponentActivity() {
             dailyWorkRequest
         )
 
-        val database = AppDatabase.getDatabase(applicationContext)
-
-        val viewModel: PharmacyViewModel by viewModels {
-            PharmacyViewModelFactory(
-                database.itemDao(),
-                database.batchDao(),
-                database.saleDao(),
-                database.stockMovementDao(),
-                database.expenseDao(),
-                database.supplierLedgerDao(),
-                database.settingDao(),
-                database.dashboardDao(),
-                database.companyDao(), // 👈 يجب أن يكون هنا (قبل reportDao)
-                database.reportDao(),
-                database
-            )
-        }
-
         setContent {
-            // 👇 هذا هو السطر السحري الذي يعيد الواجهة للعربية (من اليمين لليسار)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MyApplication2Theme {
-                    AppMainShell(viewModel)
+                    AppMainShell()
                 }
             }
         }
@@ -88,7 +65,7 @@ data class NavItem(val title: String, val icon: ImageVector, val route: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppMainShell(viewModel: PharmacyViewModel) {
+fun AppMainShell() {
     var currentScreen by remember { mutableStateOf("dashboard") }
     var itemsViewModel by remember { mutableStateOf<ItemsViewModel?>(null) }
     var v9Database by remember { mutableStateOf<PharmacyDatabaseV9?>(null) }
