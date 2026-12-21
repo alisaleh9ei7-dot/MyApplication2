@@ -182,7 +182,7 @@ fun AppMainShell() {
                 when (currentScreen) {
                     "dashboard" -> {
                         when {
-                            v9Database != null -> DashboardScreenV9(database = v9Database!!) { route -> currentScreen = route }
+                            v9Database != null -> DashboardScreenV9 { route -> currentScreen = route }
                             itemsLoadError != null -> Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 verticalArrangement = Arrangement.Center,
