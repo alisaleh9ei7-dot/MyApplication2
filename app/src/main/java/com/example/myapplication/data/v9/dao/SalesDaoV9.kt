@@ -2,6 +2,7 @@ package com.example.myapplication.data.v9.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
+import com.example.myapplication.data.v9.entity.InvoiceCounterEntity
 import androidx.room.Query
 import com.example.myapplication.data.v9.entity.SaleAllocationEntity
 import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
@@ -9,6 +10,24 @@ import com.example.myapplication.data.v9.entity.SalesLineEntity
 
 @Dao
 interface SalesDaoV9 {
+    @Query("SELECT * FROM sales_invoices WHERE cartUuid = :cartUuid LIMIT 1")
+    suspend fun getInvoiceByCartUuid(cartUuid: String): SalesInvoiceEntity?
+
+    @Insert
+    suspend fun insertInvoice(invoice: SalesInvoiceEntity): Long
+
+    @Insert
+    suspend fun insertLine(line: SalesLineEntity): Long
+
+    @Query("SELECT * FROM invoice_counters WHERE yearMonth = :yearMonth LIMIT 1")
+    suspend fun getInvoiceCounter(yearMonth: Int): InvoiceCounterEntity?
+
+    @Insert
+    suspend fun insertInvoiceCounter(counter: InvoiceCounterEntity): Long
+
+    @Query("UPDATE invoice_counters SET lastNumber = :nextNumber WHERE yearMonth = :yearMonth AND lastNumber = :expectedNumber")
+    suspend fun advanceInvoiceCounter(yearMonth: Int, expectedNumber: Long, nextNumber: Long): Int
+
     @Query("SELECT * FROM sales_invoices WHERE saleId = :saleId LIMIT 1")
     suspend fun getInvoice(saleId: Long): SalesInvoiceEntity?
 
