@@ -161,7 +161,7 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
 
                 Text("الإدارة", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DrawerItem("الأصناف", Icons.Default.List, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
-                DrawerItem("البحث عن صنف", Icons.Default.Search, currentScreen == "search") { currentScreen = "search"; scope.launch { drawerState.close() } }
+                DrawerItem("البحث عن صنف", Icons.Default.Search, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
                 DrawerItem("المخزون", Icons.Default.List, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
                 DrawerItem("المشتريات", Icons.Default.ShoppingCart, currentScreen == "purchases") { currentScreen = "purchases"; scope.launch { drawerState.close() } }
                 DrawerItem("الموردون", Icons.Default.Person, currentScreen == "suppliers") { currentScreen = "suppliers"; scope.launch { drawerState.close() } }
@@ -347,7 +347,13 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
                     }
-                    "settings" -> SettingsScreen(viewModel = viewModel)
+                    "settings" -> {
+                        when {
+                            v9Database != null -> SettingsScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح إعدادات V9: ${itemsLoadError}")
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
                     else -> PlaceholderScreen("شاشة أخرى")
                 }
             }
