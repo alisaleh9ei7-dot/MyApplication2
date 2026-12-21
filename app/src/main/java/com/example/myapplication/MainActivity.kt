@@ -44,11 +44,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val dailyWorkRequest = PeriodicWorkRequestBuilder<NotificationWorker>(1, TimeUnit.DAYS).build()
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "DailyPharmacyNotification",
+        val workManager = WorkManager.getInstance(this)
+        workManager.cancelUniqueWork("DailyPharmacyNotification")
+        val dailyBackupRequest = PeriodicWorkRequestBuilder<DailyBackupWorker>(1, TimeUnit.DAYS).build()
+        workManager.enqueueUniquePeriodicWork(
+            "DailyV9Backup",
             ExistingPeriodicWorkPolicy.KEEP,
-            dailyWorkRequest
+            dailyBackupRequest
         )
 
         setContent {
