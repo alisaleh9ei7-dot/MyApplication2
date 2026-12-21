@@ -7,7 +7,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Direct-SQLite integrity checks for the V9 Pilot. No Room entities or DAOs are used.
  * This verifier deliberately ignores display-only unitCost/rounding fields and all
- * deferred purchase-correction/return accounting.
+ * deferred purchase-correction/return accounting. Legacy unit columns are checked
+ * only for their Schema 11 compatibility constants; all operational quantities are boxes.
  */
 object DatabaseVerifierV9 {
     data class Result(val errors: List<String>) {
