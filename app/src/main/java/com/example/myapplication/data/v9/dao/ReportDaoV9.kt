@@ -3,42 +3,77 @@ package com.example.myapplication.data.v9.dao
 import androidx.room.Dao
 import androidx.room.Query
 
+data class CurrentInventoryReportRowV9(
+    val itemId: Long,
+    val tradeName: String,
+    val strength: String,
+    val company: String,
+    val qtyRemaining: Long,
+    val batchCount: Int
+)
+
+data class ExpiringBatchReportRowV9(
+    val batchId: Long,
+    val itemId: Long,
+    val tradeName: String,
+    val strength: String,
+    val expiryDate: Long,
+    val qtyRemaining: Long
+)
+
+data class TodaySalesReportRowV9(
+    val saleId: Long,
+    val displayNo: String,
+    val confirmedAt: Long,
+    val customerName: String?,
+    val netTotal: Long
+)
+
 @Dao
 interface ReportDaoV9 {
     @Query("""
-        SELECT COALESCE(SUM(netTotal), 0) FROM sales_invoices
+        SELECT i.itemId AS itemId, i.tradeName AS tradeName, i.strength AS strength,
+            i.company AS company,
+            COALESCE(SUM(CASE WHEN b.qtyRemaining > 0 THEN b.qtyRemaining ELSE 0 END), 0) AS qtyRemaining,
+            COUNT(CASE WHEN b.qtyRemaining > 0 THEN 1 ELSE NULL END) AS batchCount
+        FROM items i
+        LEFT JOIN batches b ON b.itemId = i.itemId
+        WHERE i.isActive = 1 OR EXISTS (
+            SELECT 1 FROM batches bx WHERE bx.itemId = i.itemId AND bx.qtyRemaining > 0
+        )
+        GROUP BY i.itemId, i.tradeName, i.strength, i.company
+        ORDER BY i.tradeName COLLATE NOCASE, i.itemId
+    """)
+    suspend fun currentInventoryRows(): List<CurrentInventoryReportRowV9>
+
+    @Query("""
+        SELECT b.batchId AS batchId, b.itemId AS itemId, i.tradeName AS tradeName,
+            i.strength AS strength, b.expiryDate AS expiryDate, b.qtyRemaining AS qtyRemaining
+        FROM batches b
+        INNER JOIN items i ON i.itemId = b.itemId
+        WHERE b.qtyRemaining > 0 AND b.expiryDate IS NOT NULL
+            AND b.expiryDate >= :todayEpochDay AND b.expiryDate <= :cutoffEpochDay
+        ORDER BY b.expiryDate ASC, i.tradeName COLLATE NOCASE, b.batchId
+    """)
+    suspend fun expiringBatchRows(
+        todayEpochDay: Long,
+        cutoffEpochDay: Long
+    ): List<ExpiringBatchReportRowV9>
+
+    @Query("""
+        SELECT saleId AS saleId, displayNo AS displayNo, confirmedAt AS confirmedAt,
+            customerName AS customerName, netTotal AS netTotal
+        FROM sales_invoices
         WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
+        ORDER BY confirmedAt DESC, saleId DESC
     """)
-    suspend fun salesTotal(fromMillis: Long, toMillis: Long): Long
-
-    @Query("""
-        SELECT COALESCE(SUM(a.revenueFrozen - a.costFrozen), 0)
-        FROM sale_allocations a
-        INNER JOIN sales_lines l ON l.lineId = a.lineId
-        INNER JOIN sales_invoices i ON i.saleId = l.saleId
-        WHERE i.status = 'CONFIRMED' AND i.confirmedAt >= :fromMillis AND i.confirmedAt < :toMillis
-    """)
-    suspend fun salesProfit(fromMillis: Long, toMillis: Long): Long
-
-    @Query("""
-        SELECT COALESCE(SUM(netTotal), 0) FROM purchase_invoices
-        WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
-    """)
-    suspend fun purchaseTotal(fromMillis: Long, toMillis: Long): Long
-
-    @Query("""
-        SELECT COALESCE(SUM(amount), 0) FROM expenses
-        WHERE status = 'ACTIVE' AND expenseDate >= :fromMillis AND expenseDate < :toMillis
-    """)
-    suspend fun expenseTotal(fromMillis: Long, toMillis: Long): Long
-
-    @Query("SELECT COALESCE(SUM(costRemaining), 0) FROM batches WHERE qtyRemaining > 0")
-    suspend fun inventoryCostValue(): Long
+    suspend fun todaySalesRows(fromMillis: Long, toMillis: Long): List<TodaySalesReportRowV9>
 
     @Query("""
         SELECT COUNT(*) FROM items i
         WHERE i.isActive = 1 AND COALESCE(NULLIF(i.reorderLevel, 0), :defaultThreshold) > 0
-          AND COALESCE((SELECT SUM(b.qtyRemaining) FROM batches b WHERE b.itemId = i.itemId), 0) <= COALESCE(NULLIF(i.reorderLevel, 0), :defaultThreshold)
+          AND COALESCE((SELECT SUM(b.qtyRemaining) FROM batches b WHERE b.itemId = i.itemId), 0)
+              <= COALESCE(NULLIF(i.reorderLevel, 0), :defaultThreshold)
     """)
     suspend fun lowStockCount(defaultThreshold: Long): Int
 
@@ -48,10 +83,4 @@ interface ReportDaoV9 {
           AND expiryDate >= :todayEpochDay AND expiryDate <= :cutoffEpochDay
     """)
     suspend fun expiringBatchCount(todayEpochDay: Long, cutoffEpochDay: Long): Int
-
-    @Query("""
-        SELECT COUNT(*) FROM sales_invoices
-        WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
-    """)
-    suspend fun confirmedSalesCount(fromMillis: Long, toMillis: Long): Int
 }
