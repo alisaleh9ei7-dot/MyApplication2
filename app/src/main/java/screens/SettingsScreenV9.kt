@@ -51,7 +51,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
     var pharmacyAddress by rememberSaveable { mutableStateOf("") }
     var currencySymbol by rememberSaveable { mutableStateOf("ل.س") }
     var lowStockThreshold by rememberSaveable { mutableStateOf("2") }
-    var expiryAlertDays by rememberSaveable { mutableStateOf("30") }
+    var expiryAlertDays by rememberSaveable { mutableStateOf("90") }
     var saving by rememberSaveable { mutableStateOf(false) }
     var backingUp by rememberSaveable { mutableStateOf(false) }
     var restoring by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +62,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
         pharmacyAddress = settings.find { it.key == "pharmacy_address" }?.value.orEmpty()
         currencySymbol = settings.find { it.key == "currency_symbol" }?.value ?: "ل.س"
         lowStockThreshold = settings.find { it.key == "low_stock_threshold" }?.value ?: "2"
-        expiryAlertDays = settings.find { it.key == "expiry_alert_days" }?.value ?: "30"
+        expiryAlertDays = settings.find { it.key == "expiry_alert_days" }?.value ?: "90"
     }
 
     val restoreLauncher = rememberLauncherForActivityResult(
