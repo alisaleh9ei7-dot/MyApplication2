@@ -1,12 +1,8 @@
 package com.example.myapplication
 
-import android.Manifest
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
@@ -26,6 +22,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.ui.ItemsViewModel
+import com.example.myapplication.ui.DailyBackupWorker
 import com.example.myapplication.ui.ItemsViewModelFactory
 import com.example.myapplication.ui.screens.*
 import com.example.myapplication.ui.screens.PurchasesScreenV9
@@ -93,15 +90,6 @@ fun AppMainShell() {
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { }
-
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
