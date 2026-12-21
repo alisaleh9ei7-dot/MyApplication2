@@ -2,9 +2,11 @@ package com.example.myapplication.utils
 
 import android.content.Context
 import android.net.Uri
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import kotlinx.coroutines.runBlocking
@@ -31,6 +33,69 @@ class BackupManagerV9Test {
         publishedCopy?.delete()
         publishedCopy = null
         context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun restoreBackupV9_recoversWhenLiveDatabaseIsMissing() = runBlocking {
+        val isolatedContext = InstrumentationRegistry.getInstrumentation().context
+        val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val archive = File(isolatedContext.cacheDir, "v9_restore_missing_db_test.zip")
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        marker.delete()
+        archive.delete()
+
+        try {
+            val sourceDatabase = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            sourceDatabase.openHelper.writableDatabase.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('restore-round-trip', 'before', NULL)"
+            )
+
+            val backupUri = BackupManager.createBackupFromV9(
+                appContext = isolatedContext,
+                db = sourceDatabase,
+                dbFile = dbFile,
+                publish = { zip, _ ->
+                    zip.copyTo(archive, overwrite = true)
+                    Uri.fromFile(archive)
+                }
+            )
+            assertNotNull("V9 backup creation failed", backupUri)
+
+            sourceDatabase.openHelper.writableDatabase.execSQL(
+                "UPDATE settings SET value = 'after' WHERE `key` = 'restore-round-trip'"
+            )
+            PharmacyDatabaseV9.closeAndReset()
+            assertTrue(isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME))
+            assertTrue(marker.isFile) // Simulate safe mode: marker remains but database is missing.
+
+            assertTrue("V9 restore from a missing live database failed",
+                BackupManager.restoreBackupV9(isolatedContext, requireNotNull(backupUri)))
+
+            val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            database = restored
+            restored.openHelper.writableDatabase.query(
+                "SELECT value FROM settings WHERE `key` = 'restore-round-trip'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("before", cursor.getString(0))
+            }
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            database = null
+            isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+            marker.delete()
+            archive.delete()
+            listOf(
+                ".bak", ".restore_journal", ".restore_committed", ".restore_rolled_back",
+                ".restore_failed", ".restore_journal.tmp", ".restore_recovery.tmp",
+                ".restore_committed.tmp", ".restore_rolled_back.tmp"
+            ).forEach { suffix -> File(dbFile.path + suffix).delete() }
+            File(dbFile.path + "-wal").delete()
+            File(dbFile.path + "-shm").delete()
+        }
     }
 
     @Test
