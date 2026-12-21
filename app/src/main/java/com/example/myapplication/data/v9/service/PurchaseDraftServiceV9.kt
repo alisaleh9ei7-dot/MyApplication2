@@ -15,7 +15,8 @@ data class PurchaseLineDraftV9(
     val paidBoxes: Long,
     val freeBoxes: Long = 0L,
     val unitPurchasePrice: Long,
-    val expiryDate: Long? = null
+    val expiryDate: Long? = null,
+    val boxSalePrice: Long? = null
 )
 
 sealed interface PurchaseDraftResultV9 {
@@ -25,6 +26,7 @@ sealed interface PurchaseDraftResultV9 {
     data object SupplierUnavailable : PurchaseDraftResultV9
     data object NotDraft : PurchaseDraftResultV9
     data object InvalidLine : PurchaseDraftResultV9
+    data object InvalidSalePrice : PurchaseDraftResultV9
     data object DuplicateItem : PurchaseDraftResultV9
     data object ItemUnavailable : PurchaseDraftResultV9
     data object ExpiryRequired : PurchaseDraftResultV9
@@ -98,6 +100,9 @@ class PurchaseDraftServiceV9(
                     unitPurchasePrice = draft.unitPurchasePrice
                 )
             )
+            if (draft.boxSalePrice != null && database.itemDao().updateBoxSalePrice(draft.itemId, draft.boxSalePrice) != 1) {
+                error("Item sale price update failed")
+            }
             PurchaseDraftResultV9.Updated(purchaseId)
         }
 
@@ -130,8 +135,12 @@ class PurchaseDraftServiceV9(
                 lineId, purchaseId, draft.paidBoxes, draft.freeBoxes,
                 draft.unitPurchasePrice, total, draft.expiryDate
             ) == 1
-        ) PurchaseDraftResultV9.Updated(purchaseId)
-        else PurchaseDraftResultV9.NotDraft
+        ) {
+            if (draft.boxSalePrice != null && database.itemDao().updateBoxSalePrice(draft.itemId, draft.boxSalePrice) != 1) {
+                error("Item sale price update failed")
+            }
+            PurchaseDraftResultV9.Updated(purchaseId)
+        } else PurchaseDraftResultV9.NotDraft
     }
 
     suspend fun removeLine(purchaseId: Long, lineId: Long): PurchaseDraftResultV9 =
@@ -161,6 +170,9 @@ class PurchaseDraftServiceV9(
         draft.itemId <= 0L || draft.paidBoxes < 0L || draft.freeBoxes < 0L ||
             (draft.paidBoxes == 0L && draft.freeBoxes == 0L) || draft.unitPurchasePrice < 0L ->
             PurchaseDraftResultV9.InvalidLine
+        draft.boxSalePrice != null &&
+            (draft.boxSalePrice < 0L || draft.boxSalePrice % 25_000L != 0L) ->
+            PurchaseDraftResultV9.InvalidSalePrice
         else -> null
     }
 
