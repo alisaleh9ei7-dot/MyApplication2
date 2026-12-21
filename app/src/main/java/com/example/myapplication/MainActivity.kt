@@ -318,7 +318,7 @@ fun AppMainShell() {
                     "settings" -> {
                         when {
                             v9Database != null -> SettingsScreenV9(database = v9Database!!)
-                            itemsLoadError != null -> Text("تعذر فتح إعدادات V9: ${itemsLoadError}")
+                            itemsLoadError != null -> SettingsScreenV9(database = null, safeModeMessage = itemsLoadError)
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
                     }
