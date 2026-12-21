@@ -59,7 +59,9 @@ class BackupManagerV9Test {
         val archive = requireNotNull(publishedCopy)
         assertTrue(archive.isFile && archive.length() > 0L)
         ZipFile(archive).use { zip ->
-            val entries = zip.entries().asSequence().toList()
+            val entries = mutableListOf<java.util.zip.ZipEntry>()
+            val iterator = zip.entries()
+            while (iterator.hasMoreElements()) entries += iterator.nextElement()
             assertEquals(1, entries.size)
             assertEquals(PharmacyDatabaseV9.DATABASE_NAME, entries.single().name)
             assertTrue(entries.single().size > 0L)
