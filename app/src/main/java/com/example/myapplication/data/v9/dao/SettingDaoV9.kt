@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SettingDaoV9 {
+    @Query("SELECT value FROM settings WHERE key = :key LIMIT 1")
+    suspend fun getValue(key: String): String?
+
     @Query("SELECT * FROM settings ORDER BY key")
     fun observeAll(): Flow<List<SettingEntity>>
 
