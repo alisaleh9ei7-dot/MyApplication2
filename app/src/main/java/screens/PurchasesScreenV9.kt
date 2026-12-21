@@ -1,0 +1,340 @@
+package com.example.myapplication.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import com.example.myapplication.core.Money
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
+import com.example.myapplication.data.v9.service.PurchaseDraftServiceV9
+import com.example.myapplication.data.v9.service.PurchaseLineDraftV9
+import com.example.myapplication.data.v9.service.PurchaseDraftResultV9
+import com.example.myapplication.data.v9.service.PurchaseServiceV9
+import com.example.myapplication.data.v9.service.PurchaseConfirmationResultV9
+import com.example.myapplication.data.v9.service.SupplierSetupDraftV9
+import com.example.myapplication.data.v9.service.SupplierSetupServiceV9
+import com.example.myapplication.data.v9.service.SupplierSetupResultV9
+import kotlinx.coroutines.launch
+import java.math.BigInteger
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
+    val scope = rememberCoroutineScope()
+    val suppliers by database.supplierDao().observeActiveSuppliers().collectAsState(initial = emptyList())
+    val items by database.itemDao().observeAll().collectAsState(initial = emptyList())
+    val drafts by database.purchaseDao().observeDrafts().collectAsState(initial = emptyList())
+    val draftService = remember(database) { PurchaseDraftServiceV9(database) }
+    val purchaseService = remember(database) { PurchaseServiceV9(database) }
+    val supplierService = remember(database) { SupplierSetupServiceV9(database) }
+
+    var selectedSupplierId by remember { mutableStateOf<Long?>(null) }
+    var selectedDraftId by remember { mutableStateOf<Long?>(null) }
+    var invoiceNo by remember { mutableStateOf("") }
+    var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
+    var showSupplierDialog by remember { mutableStateOf(false) }
+    var showLineDialog by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedDraftId) {
+        lines = selectedDraftId?.let { database.purchaseDao().linesFor(it) }.orEmpty()
+    }
+    LaunchedEffect(drafts, selectedDraftId) {
+        if (selectedDraftId == null && drafts.isNotEmpty()) selectedDraftId = drafts.first().purchaseId
+        if (selectedDraftId != null && drafts.none { it.purchaseId == selectedDraftId }) {
+            selectedDraftId = drafts.firstOrNull()?.purchaseId
+        }
+    }
+
+    val currentDraft: PurchaseInvoiceEntity? = drafts.firstOrNull { it.purchaseId == selectedDraftId }
+    val total = lines.fold(BigInteger.ZERO) { acc, line -> acc + BigInteger.valueOf(line.lineTotal) }
+    val totalLabel = runCatching { Money.format(total.longValueExact()) }.getOrElse { "تجاوز الحد المسموح" }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("المشتريات - V9", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("جميع الكميات بالعلبة فقط.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("فاتورة جديدة", fontWeight = FontWeight.Bold)
+                var supplierExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
+                    OutlinedTextField(
+                        value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
+                        onValueChange = {}, readOnly = true, label = { Text("المورد") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                    )
+                    ExposedDropdownMenu(expanded = supplierExpanded, onDismissRequest = { supplierExpanded = false }) {
+                        suppliers.forEach { supplier ->
+                            DropdownMenuItem(text = { Text(supplier.name) }, onClick = {
+                                selectedSupplierId = supplier.supplierId
+                                supplierExpanded = false
+                            })
+                        }
+                    }
+                }
+                TextButton(onClick = { showSupplierDialog = true }) { Text("إضافة مورد جديد") }
+                OutlinedTextField(
+                    value = invoiceNo, onValueChange = { invoiceNo = it },
+                    label = { Text("رقم فاتورة المورد (اختياري)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Button(
+                    enabled = !busy && selectedSupplierId != null,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            when (val result = draftService.createDraft(selectedSupplierId!!, System.currentTimeMillis(), invoiceNo)) {
+                                is PurchaseDraftResultV9.Created -> {
+                                    selectedDraftId = result.purchaseId
+                                    invoiceNo = ""
+                                    message = "تم إنشاء المسودة رقم ${result.purchaseId}"
+                                }
+                                else -> message = "تعذر إنشاء المسودة: $result"
+                            }
+                            busy = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("إنشاء مسودة شراء") }
+            }
+        }
+
+        if (drafts.isNotEmpty()) {
+            Card {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("المسودات غير المؤكدة", fontWeight = FontWeight.Bold)
+                    var draftExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = draftExpanded, onExpandedChange = { draftExpanded = it }) {
+                        OutlinedTextField(
+                            value = currentDraft?.let { "مسودة #${it.purchaseId} - ${suppliers.firstOrNull { s -> s.supplierId == it.supplierId }?.name ?: "مورد"}" }.orEmpty(),
+                            onValueChange = {}, readOnly = true, label = { Text("المسودة الحالية") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = draftExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor()
+                        )
+                        ExposedDropdownMenu(expanded = draftExpanded, onDismissRequest = { draftExpanded = false }) {
+                            drafts.forEach { draft ->
+                                DropdownMenuItem(
+                                    text = { Text("مسودة #${draft.purchaseId} - ${suppliers.firstOrNull { it.supplierId == draft.supplierId }?.name ?: "مورد"}") },
+                                    onClick = { selectedDraftId = draft.purchaseId; draftExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                    if (currentDraft != null) {
+                        Button(
+                            onClick = { showLineDialog = true },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("إضافة صنف إلى المسودة") }
+
+                        if (lines.isEmpty()) Text("لا توجد أصناف في هذه المسودة بعد.")
+                        lines.forEach { line ->
+                            val item = items.firstOrNull { it.itemId == line.itemId }
+                            ListItem(
+                                headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}") },
+                                supportingContent = {
+                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nسعر الشراء: ${Money.format(line.unitPurchasePrice)} | الإجمالي: ${Money.format(line.lineTotal)}")
+                                },
+                                trailingContent = {
+                                    IconButton(onClick = {
+                                        scope.launch {
+                                            draftService.removeLine(currentDraft.purchaseId, line.lineId)
+                                            lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
+                                            message = "تم حذف الصنف من المسودة"
+                                        }
+                                    }) { Text("حذف") }
+                                }
+                            )
+                            HorizontalDivider()
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("إجمالي الفاتورة", fontWeight = FontWeight.Bold)
+                            Text(totalLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Button(
+                            enabled = !busy && lines.isNotEmpty(),
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId)) {
+                                        is PurchaseConfirmationResultV9.Confirmed -> {
+                                            message = "تم تأكيد الشراء. الإجمالي: ${Money.format(result.netTotal)}"
+                                            selectedDraftId = null
+                                        }
+                                        else -> message = "لم يتم تأكيد الشراء: $result"
+                                    }
+                                    busy = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (busy) "جارٍ التنفيذ..." else "تأكيد الشراء وإضافة المخزون") }
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                scope.launch {
+                                    val result = draftService.deleteDraft(currentDraft.purchaseId)
+                                    if (result is PurchaseDraftResultV9.Updated) {
+                                        selectedDraftId = null
+                                        message = "تم حذف المسودة"
+                                    } else message = "تعذر حذف المسودة: $result"
+                                }
+                            }
+                        ) { Text("حذف المسودة") }
+                    }
+                }
+            }
+        }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    }
+
+    if (showSupplierDialog) {
+        SupplierCreateDialog(
+            onDismiss = { showSupplierDialog = false },
+            onSave = { name, phone, opening ->
+                scope.launch {
+                    when (val result = supplierService.create(SupplierSetupDraftV9(name, phone, openingBalance = opening))) {
+                        is SupplierSetupResultV9.Created -> {
+                            selectedSupplierId = result.supplierId
+                            message = "تمت إضافة المورد"
+                            showSupplierDialog = false
+                        }
+                        else -> message = "تعذرت إضافة المورد: $result"
+                    }
+                }
+            }
+        )
+    }
+
+    if (showLineDialog && currentDraft != null) {
+        PurchaseLineDialog(
+            items = items.filter { it.isActive },
+            onDismiss = { showLineDialog = false },
+            onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
+                scope.launch {
+                    busy = true
+                    val result = draftService.addLine(
+                        currentDraft.purchaseId,
+                        PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
+                    )
+                    if (result is PurchaseDraftResultV9.Updated) {
+                        lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
+                        message = "تمت إضافة الصنف إلى المسودة"
+                        showLineDialog = false
+                    } else message = "تعذرت إضافة الصنف: $result"
+                    busy = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SupplierCreateDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String?, Long) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var opening by remember { mutableStateOf("0") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("إضافة مورد") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("اسم المورد *") }, singleLine = true)
+                OutlinedTextField(phone, { phone = it }, label = { Text("الهاتف (اختياري)") }, singleLine = true)
+                OutlinedTextField(opening, { opening = it }, label = { Text("الرصيد الافتتاحي (اختياري)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val amount = Money.parse(opening) ?: 0L
+                if (name.isNotBlank()) onSave(name, phone.ifBlank { null }, amount)
+            }) { Text("حفظ") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PurchaseLineDialog(
+    items: List<ItemEntity>,
+    onDismiss: () -> Unit,
+    onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
+) {
+    var selectedItemId by remember { mutableStateOf<Long?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var paid by remember { mutableStateOf("1") }
+    var free by remember { mutableStateOf("0") }
+    var purchasePrice by remember { mutableStateOf("") }
+    var salePrice by remember { mutableStateOf("") }
+    var expiry by remember { mutableStateOf("") }
+    val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("إضافة صنف - بالعلبة") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                    OutlinedTextField(
+                        value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
+                        label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                    )
+                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        items.forEach { item ->
+                            DropdownMenuItem(text = { Text(item.tradeName) }, onClick = {
+                                selectedItemId = item.itemId
+                                salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
+                                expanded = false
+                            })
+                        }
+                    }
+                }
+                OutlinedTextField(paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(free, { free = it }, label = { Text("الكمية المجانية (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (selectedItem?.requiresExpiry == true) {
+                    OutlinedTextField(expiry, { expiry = it }, label = { Text("تاريخ الصلاحية (YYYYMMDD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                }
+                Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val item = selectedItem
+                val paidQty = paid.toLongOrNull()
+                val freeQty = free.toLongOrNull()
+                val purchase = Money.parse(purchasePrice)
+                val sale = if (salePrice.isBlank()) null else Money.parse(salePrice)
+                val expiryValue = if (expiry.isBlank()) null else expiry.toLongOrNull()
+                if (item != null && paidQty != null && freeQty != null && purchase != null &&
+                    (salePrice.isBlank() || sale != null) && (item.requiresExpiry.not() || expiryValue != null)
+                ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryValue)
+            }) { Text("إضافة") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
