@@ -203,7 +203,21 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                     .padding(paddingValues)
             ) {
                 when (currentScreen) {
-                    "dashboard" -> DashboardScreen(viewModel = viewModel, onNavigate = { route -> currentScreen = route })
+                    "dashboard" -> {
+                        when {
+                            v9Database != null -> DashboardScreenV9(database = v9Database!!) { route -> currentScreen = route }
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات لوحة التحكم V9.")
+                                Text(itemsLoadError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { itemsLoadError = null; itemsLoadAttempt += 1 }) { Text("إعادة المحاولة") }
+                            }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
                     "sales" -> {
                         when {
                             v9Database != null -> SalesScreenV9(database = v9Database!!)
@@ -287,7 +301,13 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                             }
                         }
                     }
-                    "shortages" -> ShortagesScreen(viewModel = viewModel, onBack = { currentScreen = "dashboard" })
+                    "shortages" -> {
+                        when {
+                            v9Database != null -> InventoryScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات المخزون V9: ${itemsLoadError}")
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
                     "sales_log" -> {
                         when {
                             v9Database != null -> SalesHistoryScreenV9(database = v9Database!!)
@@ -307,8 +327,20 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                             }
                         }
                     }
-                    "suppliers" -> SuppliersScreen(viewModel = viewModel)
-                    "reports" -> ReportsScreen(viewModel = viewModel)
+                    "suppliers" -> {
+                        when {
+                            v9Database != null -> SuppliersScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات الموردين V9: ${itemsLoadError}")
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
+                    "reports" -> {
+                        when {
+                            v9Database != null -> ReportsScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات التقارير V9: ${itemsLoadError}")
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
                     "settings" -> SettingsScreen(viewModel = viewModel)
                     else -> PlaceholderScreen("شاشة أخرى")
                 }
