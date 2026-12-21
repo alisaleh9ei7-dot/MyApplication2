@@ -48,6 +48,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
     val catalog by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
+    val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
     val activeItems = remember(catalog) { catalog.filter { it.isActive } }
     val scope = rememberCoroutineScope()
 
@@ -80,7 +81,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         }
     }
     val totalBoxes = inventory.sumOf { it.qtyRemaining }
-    val lowStockCount = inventory.count { it.reorderLevel > 0L && it.qtyRemaining <= it.reorderLevel }
+    val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+    val lowStockCount = inventory.count { val threshold = if (it.reorderLevel > 0L) it.reorderLevel else defaultThreshold; it.qtyRemaining <= threshold }
 
     if (showOpeningPicker) {
         AlertDialog(
