@@ -63,12 +63,12 @@ class PharmacyDatabaseV9StartupTest {
             execSQL("INSERT INTO cash_entries(entryDate,type,amount,note,status) VALUES(10,'CASH_OUT',400,'Legacy cash','ACTIVE')")
             close()
         }
-        marker.writeText("database=pharmacy_v9.db\\nversion=11\\n")
+        marker.writeText("database=pharmacy_v9.db\nversion=11\n")
 
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(12, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\\nversion=12", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expenseId FROM cash_entries WHERE entryId=1"
             ).use {
