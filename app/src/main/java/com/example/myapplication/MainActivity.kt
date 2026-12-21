@@ -112,6 +112,11 @@ fun AppMainShell() {
                 drawerContainerColor = MaterialTheme.colorScheme.surface
             ) {
                 Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -138,6 +143,7 @@ fun AppMainShell() {
                 DrawerItem("التقارير", Icons.Default.Info, currentScreen == "reports") { currentScreen = "reports"; scope.launch { drawerState.close() } }
                 DrawerItem("المصاريف", Icons.Default.Info, currentScreen == "expenses") { currentScreen = "expenses"; scope.launch { drawerState.close() } }
                 DrawerItem("الإعدادات", Icons.Default.Settings, currentScreen == "settings") { currentScreen = "settings"; scope.launch { drawerState.close() } }
+                }
             }
         }
     ) {
