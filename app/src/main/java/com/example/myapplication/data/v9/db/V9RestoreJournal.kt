@@ -83,6 +83,10 @@ internal object V9RestoreJournal {
 
         if (!journalFile.exists()) {
             if (commitFile.exists() || rollbackFile.exists()) {
+                if (rollbackFile.exists() && !dbFile.exists()) {
+                    cleanup(dbFile)
+                    return
+                }
                 if (!dbFile.isFile || !verify(dbFile)) {
                     if (backupFile.isFile && verify(backupFile)) {
                         rollbackToBackup(dbFile, verify)
@@ -139,7 +143,9 @@ internal object V9RestoreJournal {
             }
 
             rollbackFile.exists() -> {
-                if (dbFile.isFile && verify(dbFile)) {
+                if (previousDatabaseWasMissing && !dbFile.exists()) {
+                    cleanup(dbFile)
+                } else if (dbFile.isFile && verify(dbFile)) {
                     cleanup(dbFile)
                 } else if (backupFile.isFile && verify(backupFile)) {
                     if (!rollbackFile.delete()) throw safeMode("could not reset rollback marker")
@@ -151,12 +157,30 @@ internal object V9RestoreJournal {
 
             backupFile.exists() -> rollbackToBackup(dbFile, verify)
 
-            dbFile.isFile && verify(dbFile) -> cleanup(dbFile) // verified live database: old file was not moved, or initial restore completed
+            previousDatabaseWasMissing -> rollbackToMissing(dbFile)
 
-            previousDatabaseWasMissing && !dbFile.exists() -> cleanup(dbFile) // no previous database existed and installation had not started
+            dbFile.isFile && verify(dbFile) -> cleanup(dbFile) // crash before the old file was moved
 
             else -> throw safeMode("interrupted V9 restore has no verified live database or backup")
         }
+    }
+
+    private fun rollbackToMissing(dbFile: File) {
+        if (dbFile.exists() && !dbFile.delete()) {
+            throw safeMode("could not remove uncommitted V9 database when no previous database existed")
+        }
+        if (wal(dbFile).exists() && !wal(dbFile).delete()) {
+            throw safeMode("could not remove V9 WAL while restoring the missing-database state")
+        }
+        if (shm(dbFile).exists() && !shm(dbFile).delete()) {
+            throw safeMode("could not remove V9 SHM while restoring the missing-database state")
+        }
+        val rollbackTemp = File(dbFile.path + ".restore_rolled_back.tmp")
+        if (rollbackTemp.exists() && !rollbackTemp.delete()) {
+            throw safeMode("could not clear incomplete V9 rollback marker")
+        }
+        writeNewAtomically(rolledBack(dbFile), rollbackTemp, ROLLED_BACK_CONTENT)
+        cleanup(dbFile)
     }
 
     private fun rollbackToBackup(dbFile: File, verify: (File) -> Boolean) {
