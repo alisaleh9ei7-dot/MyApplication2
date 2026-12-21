@@ -28,6 +28,9 @@ interface SalesDaoV9 {
     @Query("UPDATE invoice_counters SET lastNumber = :nextNumber WHERE yearMonth = :yearMonth AND lastNumber = :expectedNumber")
     suspend fun advanceInvoiceCounter(yearMonth: Int, expectedNumber: Long, nextNumber: Long): Int
 
+    @Query("SELECT * FROM sales_invoices ORDER BY COALESCE(confirmedAt, saleId) DESC, saleId DESC")
+    fun observeInvoices(): kotlinx.coroutines.flow.Flow<List<SalesInvoiceEntity>>
+
     @Query("SELECT * FROM sales_invoices WHERE saleId = :saleId LIMIT 1")
     suspend fun getInvoice(saleId: Long): SalesInvoiceEntity?
 
