@@ -83,22 +83,42 @@ class V9PageServicesTest {
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM sale_allocations"))
         assertEquals(2L, scalar(database, "SELECT qtyRemaining FROM batches"))
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
+
+        val day = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+        val from = day.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        val to = day.plusDays(1).atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        assertTrue(database.reportDao().todaySalesRows(from, to).isEmpty())
+        val confirmation = SaleServiceV9(database, FixedAppClock(now, TimeZone.getTimeZone("UTC")))
+            .confirmPendingSale(created.saleId)
+        assertTrue(confirmation is SaleConfirmationResultV9.Confirmed)
+        val todaySales = database.reportDao().todaySalesRows(from, to)
+        assertEquals(1, todaySales.size)
+        assertEquals(200_000L, todaySales.single().netTotal)
+        assertEquals(created.displayNo, todaySales.single().displayNo)
     }
 
     @Test
     fun openingStockAndStockOut_keepBatchAndMovementLedgerBalanced() = runBlocking {
         val database = newDatabase()
         val itemId = database.itemDao().insert(
-            ItemEntity(tradeName = "Opening stock item", createdAt = now)
+            ItemEntity(tradeName = "Opening stock item", requiresExpiry = true, createdAt = now)
         )
         val clock = FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.of("UTC")).toLocalDate().toEpochDay()
+        val expiry = today + 20L
         val opening = OpeningStockServiceV9(database, clock).addOpeningStock(
             itemId = itemId,
             qtyBoxes = 3L,
-            remainingCost = 1_001L
+            remainingCost = 1_001L,
+            expiryDate = expiry
         )
         assertTrue(opening is OpeningStockResultV9.Added)
         val batchId = (opening as OpeningStockResultV9.Added).batchId
+        val inventoryReport = database.reportDao().currentInventoryRows().single()
+        assertEquals(3L, inventoryReport.qtyRemaining)
+        val expiryReport = database.reportDao().expiringBatchRows(today, today + 30L).single()
+        assertEquals(batchId, expiryReport.batchId)
+        assertEquals(3L, expiryReport.qtyRemaining)
 
         val stockOut = StockOutServiceV9(database, clock)
         val firstOut = stockOut.record(batchId, 1L, StockOutReasonV9.DAMAGED)
