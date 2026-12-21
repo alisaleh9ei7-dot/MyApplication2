@@ -109,8 +109,12 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving,
             onClick = {
-                if (lowStockThreshold.toLongOrNull() == null || expiryAlertDays.toLongOrNull() == null) {
-                    Toast.makeText(context, "تحقق من قيم التنبيهات.", Toast.LENGTH_SHORT).show()
+                val lowStockValue = lowStockThreshold.toLongOrNull()
+                val expiryDaysValue = expiryAlertDays.toLongOrNull()
+                if (lowStockValue == null || lowStockValue !in 1L..100000L ||
+                    expiryDaysValue == null || expiryDaysValue !in 1L..365L
+                ) {
+                    Toast.makeText(context, "حد النواقص يجب أن يكون بين 1 و100000، وتنبيه الصلاحية بين 1 و365 يوماً.", Toast.LENGTH_SHORT).show()
                 } else {
                     saving = true
                     scope.launch {
