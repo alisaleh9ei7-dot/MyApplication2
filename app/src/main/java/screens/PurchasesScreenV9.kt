@@ -130,7 +130,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             value = currentDraft?.let { "مسودة #${it.purchaseId} - ${suppliers.firstOrNull { s -> s.supplierId == it.supplierId }?.name ?: "مورد"}" }.orEmpty(),
                             onValueChange = {}, readOnly = true, label = { Text("المسودة الحالية") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = draftExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor()
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                         )
                         ExposedDropdownMenu(expanded = draftExpanded, onDismissRequest = { draftExpanded = false }) {
                             drafts.forEach { draft ->
@@ -275,25 +275,6 @@ private fun SupplierCreateDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
-    if (showExpiryPicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = expiryDate ?: ExpiryDatePolicy.todayDateKey()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showExpiryPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    expiryDate = pickerState.selectedDateMillis
-                    showExpiryPicker = false
-                }) { Text("اختيار") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExpiryPicker = false }) { Text("إلغاء") }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -368,4 +349,23 @@ private fun PurchaseLineDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+    if (showExpiryPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = expiryDate ?: ExpiryDatePolicy.todayDateKey()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showExpiryPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    expiryDate = pickerState.selectedDateMillis
+                    showExpiryPicker = false
+                }) { Text("اختيار") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExpiryPicker = false }) { Text("إلغاء") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
 }
