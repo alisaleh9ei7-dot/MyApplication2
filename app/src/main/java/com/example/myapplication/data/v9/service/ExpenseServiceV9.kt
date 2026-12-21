@@ -13,6 +13,7 @@ sealed interface ExpenseResultV9 {
     data object InvalidCategory : ExpenseResultV9
     data object InvalidAmount : ExpenseResultV9
     data object InvalidDate : ExpenseResultV9
+    data object Cancelled : ExpenseResultV9
     data object AlreadyCancelled : ExpenseResultV9
 }
 
@@ -44,7 +45,7 @@ class ExpenseServiceV9(
 
     suspend fun cancel(expenseId: Long): ExpenseResultV9 = database.withTransaction {
         when (database.expenseDao().cancelActive(expenseId)) {
-            1 -> ExpenseResultV9.Saved(expenseId)
+            1 -> ExpenseResultV9.Cancelled
             else -> ExpenseResultV9.AlreadyCancelled
         }
     }
