@@ -348,7 +348,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
         }
 
         private fun markerContent(version: Int): String =
-            "database=$DATABASE_NAME\\nversion=$version\\n"
+            "database=$DATABASE_NAME\nversion=$version\n"
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
