@@ -36,7 +36,7 @@ class BackupManagerV9Test {
 
     @Test
     fun restoreBackupV9_recoversWhenLiveDatabaseIsMissing() = runBlocking {
-        val isolatedContext = InstrumentationRegistry.getInstrumentation().context
+        val isolatedContext = InstrumentationRegistry.getInstrumentation().targetContext
         val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
         val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
         val archive = File(isolatedContext.cacheDir, "v9_restore_missing_db_test.zip")
