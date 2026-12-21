@@ -74,8 +74,7 @@ class PurchaseServiceV9(
                 for (line in lines) {
                     if (line.paidBoxes < 0L || line.freeBoxes < 0L ||
                         line.paidBoxes == 0L && line.freeBoxes == 0L ||
-                        line.unitPurchasePrice < 0L || line.lineDiscount != 0L ||
-                        line.baseUnitsPerBox <= 0L
+                        line.unitPurchasePrice < 0L || line.lineDiscount != 0L
                     ) return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
 
                     val item = itemDao.getById(line.itemId)
@@ -83,11 +82,8 @@ class PurchaseServiceV9(
                     if (!item.isActive) {
                         return@withTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
-                    // Pilot V1 stock is counted in boxes only. Legacy conversion columns
-                    // remain in the schema until the dedicated schema migration.
-                    if (line.baseUnitsPerBox != 1L) {
-                        return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
-                    }
+                    // The legacy conversion column is retained for schema compatibility only.
+                    // Confirmed stock is always posted as boxes, so its stored value is fixed to 1.
                     if (item.requiresExpiry && line.expiryDate == null) {
                         return@withTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
                     }
@@ -144,7 +140,7 @@ class PurchaseServiceV9(
                     val batchId = purchaseDao.insertBatch(
                         BatchEntity(
                             itemId = plan.line.itemId,
-                            baseUnitsPerBox = plan.line.baseUnitsPerBox,
+                            baseUnitsPerBox = 1L,
                             source = BatchSource.PURCHASE,
                             purchaseLineId = plan.line.lineId,
                             parentBatchId = null,
