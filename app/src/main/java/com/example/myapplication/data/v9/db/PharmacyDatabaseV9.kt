@@ -85,6 +85,11 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
          * A genuinely new file is created by Room; its callback installs protection and writes
          * the marker only after the first verification succeeds.
          */
+        fun closeAndReset() = synchronized(this) {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
+
         fun getDatabase(context: Context): PharmacyDatabaseV9 =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: openProtectedDatabase(context.applicationContext).also {
