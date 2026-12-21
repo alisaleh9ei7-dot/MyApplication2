@@ -30,7 +30,9 @@ internal object V9RestoreJournal {
         if (!dbFile.isFile) throw IOException("V9 database must exist before restore begins")
         val artifacts = listOf(
             journal(dbFile), committed(dbFile), rolledBack(dbFile), backup(dbFile),
-            failed(dbFile), journalTemp(dbFile), recoveryTemp(dbFile)
+            failed(dbFile), journalTemp(dbFile), recoveryTemp(dbFile),
+            File(dbFile.path + ".restore_committed.tmp"),
+            File(dbFile.path + ".restore_rolled_back.tmp")
         )
         if (artifacts.any { it.exists() }) {
             throw IOException("Unresolved V9 restore artifacts; preserve all recovery files")
@@ -66,6 +68,12 @@ internal object V9RestoreJournal {
 
         if (commitFile.exists() && rollbackFile.exists()) {
             throw safeMode("both committed and rolled-back V9 restore markers exist")
+        }
+        if (commitFile.exists() && commitFile.readTextOrNull() != COMMITTED_CONTENT) {
+            throw safeMode("V9 commit marker is malformed")
+        }
+        if (rollbackFile.exists() && rollbackFile.readTextOrNull() != ROLLED_BACK_CONTENT) {
+            throw safeMode("V9 rollback marker is malformed")
         }
         if (failed(dbFile).exists()) {
             throw safeMode("legacy failed-restore file exists; preserve it")
@@ -175,11 +183,11 @@ internal object V9RestoreJournal {
         if (rolledBack(dbFile).exists() && !rolledBack(dbFile).delete()) {
             throw safeMode("could not reset V9 rollback marker")
         }
-        writeNewAtomically(
-            rolledBack(dbFile),
-            File(dbFile.path + ".restore_rolled_back.tmp"),
-            ROLLED_BACK_CONTENT
-        )
+        val rollbackTemp = File(dbFile.path + ".restore_rolled_back.tmp")
+        if (rollbackTemp.exists() && !rollbackTemp.delete()) {
+            throw safeMode("could not clear incomplete V9 rollback marker")
+        }
+        writeNewAtomically(rolledBack(dbFile), rollbackTemp, ROLLED_BACK_CONTENT)
         cleanup(dbFile)
     }
 
