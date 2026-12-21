@@ -19,6 +19,7 @@ import com.example.myapplication.data.v9.dao.StockMovementDaoV9
 import com.example.myapplication.data.v9.dao.SupplierDaoV9
 import com.example.myapplication.data.v9.dao.ReportDaoV9
 import com.example.myapplication.data.v9.dao.ExpenseDaoV9
+import com.example.myapplication.data.v9.dao.CashEntryDaoV9
 import com.example.myapplication.data.v9.dao.SettingDaoV9
 import com.example.myapplication.data.v9.entity.*
 import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
@@ -37,7 +38,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -50,6 +51,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     abstract fun supplierDao(): SupplierDaoV9
     abstract fun reportDao(): ReportDaoV9
     abstract fun expenseDao(): ExpenseDaoV9
+    abstract fun cashEntryDao(): CashEntryDaoV9
     abstract fun settingDao(): SettingDaoV9
 
     companion object {
@@ -73,6 +75,17 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewCostRemaining INTEGER")
                 database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewUnitCost INTEGER")
                 database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewLastMovementId INTEGER")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Nullable link: all existing cash rows and historical expenses remain untouched.
+                database.execSQL("ALTER TABLE cash_entries ADD COLUMN expenseId INTEGER")
+                database.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_cash_entries_expenseId " +
+                        "ON cash_entries(expenseId)"
+                )
             }
         }
 
@@ -198,7 +211,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 context,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .addCallback(callback)
                 .build()
 
