@@ -204,7 +204,25 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
             ) {
                 when (currentScreen) {
                     "dashboard" -> DashboardScreen(viewModel = viewModel, onNavigate = { route -> currentScreen = route })
-                    "sales" -> SalesScreen(viewModel = viewModel)
+                    "sales" -> {
+                        when {
+                            v9Database != null -> SalesScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات المبيعات V9.")
+                                Text(itemsLoadError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { itemsLoadError = null; itemsLoadAttempt += 1 }) {
+                                    Text("إعادة المحاولة")
+                                }
+                            }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
                     "items" -> {
                         when {
                             itemsViewModel != null -> ItemsScreen(viewModel = itemsViewModel!!)
@@ -270,7 +288,25 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                         }
                     }
                     "shortages" -> ShortagesScreen(viewModel = viewModel, onBack = { currentScreen = "dashboard" })
-                    "sales_log" -> SalesHistoryScreen(viewModel = viewModel)
+                    "sales_log" -> {
+                        when {
+                            v9Database != null -> SalesHistoryScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات سجل المبيعات V9.")
+                                Text(itemsLoadError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { itemsLoadError = null; itemsLoadAttempt += 1 }) {
+                                    Text("إعادة المحاولة")
+                                }
+                            }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
                     "suppliers" -> SuppliersScreen(viewModel = viewModel)
                     "reports" -> ReportsScreen(viewModel = viewModel)
                     "settings" -> SettingsScreen(viewModel = viewModel)
