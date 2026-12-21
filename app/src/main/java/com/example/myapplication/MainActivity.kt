@@ -281,7 +281,13 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                             }
                         }
                     }
-                    "expenses" -> ExpensesScreen(viewModel = viewModel)
+                    "expenses" -> {
+                        when {
+                            v9Database != null -> ExpensesScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات المصاريف V9: ${itemsLoadError}")
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                        }
+                    }
                     "inventory" -> {
                         when {
                             v9Database != null -> InventoryScreenV9(database = v9Database!!)
