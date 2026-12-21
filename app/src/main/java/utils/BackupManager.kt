@@ -622,6 +622,7 @@ object BackupManager {
         afterImagesApplied: () -> Unit = {} // نقطة حقن فشل للاختبار فقط
     ): Boolean {
         var databaseSwapStarted = false
+        var restoreJournalStarted = false
         var imagesStarted = false
         var committed = false
         var databaseVerificationRejected = false
@@ -635,6 +636,7 @@ object BackupManager {
         try {
             prepareSwap()
             beforeSwap() // Durable journal is in place immediately before the first file swap.
+            restoreJournalStarted = rollbackRestore != null
 
             if (dbFile.exists()) {
                 if (!dbFile.renameTo(bakFile)) throw IOException("Cannot preserve old database")
@@ -665,7 +667,7 @@ object BackupManager {
                     rollbackFailure = e
                 }
             }
-            if (rollbackRestore != null) {
+            if (rollbackRestore != null && restoreJournalStarted) {
                 try {
                     closeDb()
                     rollbackRestore()
