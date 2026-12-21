@@ -19,6 +19,7 @@ import com.example.myapplication.data.v9.dao.StockMovementDaoV9
 import com.example.myapplication.data.v9.dao.SupplierDaoV9
 import com.example.myapplication.data.v9.dao.ReportDaoV9
 import com.example.myapplication.data.v9.dao.ExpenseDaoV9
+import com.example.myapplication.data.v9.dao.SettingDaoV9
 import com.example.myapplication.data.v9.entity.*
 import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
 
@@ -49,6 +50,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
     abstract fun supplierDao(): SupplierDaoV9
     abstract fun reportDao(): ReportDaoV9
     abstract fun expenseDao(): ExpenseDaoV9
+    abstract fun settingDao(): SettingDaoV9
 
     companion object {
         const val DATABASE_NAME = "pharmacy_v9.db"
