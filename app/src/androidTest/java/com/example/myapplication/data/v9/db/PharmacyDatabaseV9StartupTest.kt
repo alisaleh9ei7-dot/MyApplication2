@@ -40,7 +40,7 @@ class PharmacyDatabaseV9StartupTest {
         try {
             assertTrue(context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).isFile)
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=11", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
         } finally {
             database.close()
             resetSingleton()
@@ -49,7 +49,7 @@ class PharmacyDatabaseV9StartupTest {
 
     @Test
     fun missingDatabaseWithExistingMarkerEntersSafeMode() {
-        marker.writeText("database=pharmacy_v9.db\nversion=11")
+        marker.writeText("database=pharmacy_v9.db\nversion=12")
 
         val failure = runCatching { PharmacyDatabaseV9.getDatabase(context) }.exceptionOrNull()
 
@@ -62,7 +62,7 @@ class PharmacyDatabaseV9StartupTest {
         val created = PharmacyDatabaseV9.getDatabase(context)
         created.close()
         resetSingleton()
-        marker.writeText("database=other.db\nversion=11")
+        marker.writeText("database=other.db\nversion=12")
 
         val failure = runCatching { PharmacyDatabaseV9.getDatabase(context) }.exceptionOrNull()
 
@@ -80,7 +80,7 @@ class PharmacyDatabaseV9StartupTest {
         val reopened = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=11", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
         } finally {
             reopened.close()
         }
