@@ -1,0 +1,250 @@
+package com.example.myapplication.data.v9.service
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.myapplication.core.FixedAppClock
+import com.example.myapplication.data.v9.db.DatabaseTriggersV9
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.TimeZone
+
+@RunWith(AndroidJUnit4::class)
+class PurchaseDraftAndSupplierSetupV9Test {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val dbName = "purchase_draft_supplier_setup_v9_test.db"
+    private var db: PharmacyDatabaseV9? = null
+    private val now = 1_800_000_000_000L
+
+    @After
+    fun tearDown() {
+        db?.close()
+        db = null
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun supplierCreationWithOpeningBalance_isAtomicAndIncludedInBalance() = runBlocking {
+        val database = newDatabase()
+        val service = SupplierSetupServiceV9(
+            database,
+            FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        )
+
+        val result = service.create(
+            SupplierSetupDraftV9(
+                name = "  Main Supplier  ",
+                phone = "  012345  ",
+                notes = "  Main account  ",
+                openingBalance = 5_000L
+            )
+        )
+        assertTrue(result is SupplierSetupResultV9.Created)
+        val created = result as SupplierSetupResultV9.Created
+        assertTrue(created.openingEntryId != null)
+
+        val supplier = database.supplierDao().getSupplier(created.supplierId)
+        requireNotNull(supplier)
+        assertEquals("Main Supplier", supplier.name)
+        assertEquals("012345", supplier.phone)
+        assertEquals("Main account", supplier.notes)
+
+        val opening = database.supplierDao().getEntry(created.openingEntryId!!)
+        requireNotNull(opening)
+        assertEquals("OPENING", opening.type.name)
+        assertEquals(5_000L, opening.amount)
+        assertEquals(now, opening.entryDate)
+
+        val balance = SupplierPaymentServiceV9(database).getBalance(created.supplierId)
+        assertTrue(balance is SupplierPaymentResultV9.Balance)
+        assertEquals(5_000L, (balance as SupplierPaymentResultV9.Balance).value.balance)
+
+        assertEquals(
+            SupplierSetupResultV9.DuplicateName,
+            service.create(SupplierSetupDraftV9(name = "Main Supplier"))
+        )
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM suppliers"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM supplier_entries WHERE type = 'OPENING'"))
+    }
+
+    @Test
+    fun supplierAndOpeningEntry_rollBackTogetherWhenOpeningInsertFails() = runBlocking {
+        val database = newDatabase()
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER test_reject_supplier_opening
+               BEFORE INSERT ON supplier_entries WHEN NEW.type = 'OPENING'
+               BEGIN SELECT RAISE(ABORT, 'intentional opening-entry failure'); END"""
+        )
+
+        var failed = false
+        try {
+            SupplierSetupServiceV9(
+                database,
+                FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+            ).create(SupplierSetupDraftV9(name = "Atomic Supplier", openingBalance = 900L))
+        } catch (_: Throwable) {
+            failed = true
+        }
+
+        assertTrue("Expected injected opening-entry failure", failed)
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM suppliers WHERE name = 'Atomic Supplier'"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM supplier_entries WHERE type = 'OPENING'"))
+    }
+
+    @Test
+    fun purchaseDraftEditsRemainDraftOnly_andCanBeRemoved() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = true)
+        val service = PurchaseDraftServiceV9(
+            database,
+            FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        )
+
+        val created = service.createDraft(
+            supplierId = supplierId,
+            invoiceDate = now,
+            supplierInvoiceNo = "  SUP-100  "
+        )
+        assertTrue(created is PurchaseDraftResultV9.Created)
+        val purchaseId = (created as PurchaseDraftResultV9.Created).purchaseId
+
+        assertEquals(
+            PurchaseDraftResultV9.ExpiryRequired,
+            service.addLine(purchaseId, PurchaseLineDraftV9(itemId, 2, 1, 1_000L))
+        )
+
+        assertEquals(
+            PurchaseDraftResultV9.Updated(purchaseId),
+            service.addLine(
+                purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 2, freeBoxes = 1, unitPurchasePrice = 1_000L, expiryDate = now + 86_400_000L)
+            )
+        )
+
+        val line = database.purchaseDao().linesFor(purchaseId).single()
+        assertEquals(2L, line.paidQty)
+        assertEquals(1L, line.freeQty)
+        assertEquals(2_000L, line.lineTotal)
+        assertEquals(1L, line.baseUnitsPerBox)
+
+        assertEquals(
+            PurchaseDraftResultV9.DuplicateItem,
+            service.addLine(
+                purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 500L, expiryDate = now + 86_400_000L)
+            )
+        )
+
+        assertEquals(
+            PurchaseDraftResultV9.Updated(purchaseId),
+            service.updateLine(
+                purchaseId,
+                line.lineId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 3, freeBoxes = 2, unitPurchasePrice = 700L, expiryDate = now + 172_800_000L)
+            )
+        )
+        val updated = database.purchaseDao().linesFor(purchaseId).single()
+        assertEquals(3L, updated.paidQty)
+        assertEquals(2L, updated.freeQty)
+        assertEquals(2_100L, updated.lineTotal)
+
+        // A draft must not affect stock or the supplier ledger before confirmation.
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM supplier_entries"))
+
+        assertEquals(
+            PurchaseDraftResultV9.Updated(purchaseId),
+            service.removeLine(purchaseId, line.lineId)
+        )
+        assertTrue(database.purchaseDao().linesFor(purchaseId).isEmpty())
+
+        assertEquals(
+            PurchaseDraftResultV9.Updated(purchaseId),
+            service.deleteDraft(purchaseId)
+        )
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_invoices WHERE purchaseId = $purchaseId"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_lines WHERE purchaseId = $purchaseId"))
+    }
+
+    @Test
+    fun purchaseDraftRejectsInactiveSupplierAndInvalidQuantities() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = false)
+        database.openHelper.writableDatabase.execSQL(
+            "UPDATE suppliers SET isActive = 0 WHERE supplierId = $supplierId"
+        )
+
+        val service = PurchaseDraftServiceV9(database, FixedAppClock(now))
+        assertEquals(
+            PurchaseDraftResultV9.SupplierUnavailable,
+            service.createDraft(supplierId, now)
+        )
+
+        database.openHelper.writableDatabase.execSQL(
+            "UPDATE suppliers SET isActive = 1 WHERE supplierId = $supplierId"
+        )
+        val created = service.createDraft(supplierId, now) as PurchaseDraftResultV9.Created
+        assertEquals(
+            PurchaseDraftResultV9.InvalidLine,
+            service.addLine(created.purchaseId, PurchaseLineDraftV9(itemId, paidBoxes = 0, freeBoxes = 0, unitPurchasePrice = 100L))
+        )
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_lines"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
+    }
+
+    private fun newDatabase(): PharmacyDatabaseV9 {
+        context.deleteDatabase(dbName)
+        return Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+            .also {
+                db = it
+                DatabaseTriggersV9.ensureTriggers(it.openHelper.writableDatabase)
+            }
+    }
+
+    private fun insertSupplier(database: PharmacyDatabaseV9): Long {
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL(
+            "INSERT INTO suppliers(name, isActive, createdAt) VALUES ('Draft Test Supplier', 1, 1000)"
+        )
+        return sql.query(
+            "SELECT supplierId FROM suppliers WHERE name = 'Draft Test Supplier' LIMIT 1"
+        ).use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+    }
+
+    private fun insertItem(database: PharmacyDatabaseV9, requiresExpiry: Boolean): Long {
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL(
+            """INSERT INTO items(tradeName, activeIngredient, strength, dosageForm, company, category,
+               location, barcode, requiresPrescription, stripsPerBox, boxSalePrice, reorderLevel,
+               isActive, createdAt, requiresExpiry)
+               VALUES ('Draft Test Item', '', '', '', '', '', NULL, NULL, 0, NULL, NULL, 0, 1, 1000, ${if (requiresExpiry) 1 else 0})"""
+        )
+        return sql.query(
+            "SELECT itemId FROM items WHERE tradeName = 'Draft Test Item' LIMIT 1"
+        ).use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+    }
+
+    private fun scalar(database: PharmacyDatabaseV9, query: String): Long =
+        database.openHelper.writableDatabase.query(query).use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+}
