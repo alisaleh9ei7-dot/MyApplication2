@@ -7,9 +7,9 @@ import java.io.IOException
 /**
  * Durable, file-based recovery journal for V9 restore only.
  *
- * The original database remains in .bak until either the new database is committed
- * or the old database has been restored and verified. A prepared journal without
- * a terminal marker always rolls back to .bak.
+ * When an original database exists, it remains in .bak until the new database is
+ * committed or the original is restored and verified. If no database existed before
+ * restore, the journal records that fact; an interrupted, unverified install enters safe mode.
  */
 internal object V9RestoreJournal {
     private const val JOURNAL_CONTENT = "PHARMACY_V9_RESTORE_1\n"
