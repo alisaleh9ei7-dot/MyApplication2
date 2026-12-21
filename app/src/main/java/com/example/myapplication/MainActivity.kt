@@ -250,7 +250,25 @@ fun AppMainShell(viewModel: PharmacyViewModel) {
                         }
                     }
                     "expenses" -> ExpensesScreen(viewModel = viewModel)
-                    "inventory" -> InventoryScreen(viewModel = viewModel)
+                    "inventory" -> {
+                        when {
+                            v9Database != null -> InventoryScreenV9(database = v9Database!!)
+                            itemsLoadError != null -> Column(
+                                modifier = Modifier.fillMaxSize().padding(24.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("تعذر فتح قاعدة بيانات المخزون V9.")
+                                Text(itemsLoadError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { itemsLoadError = null; itemsLoadAttempt += 1 }) {
+                                    Text("إعادة المحاولة")
+                                }
+                            }
+                            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
                     "shortages" -> ShortagesScreen(viewModel = viewModel, onBack = { currentScreen = "dashboard" })
                     "sales_log" -> SalesHistoryScreen(viewModel = viewModel)
                     "suppliers" -> SuppliersScreen(viewModel = viewModel)
