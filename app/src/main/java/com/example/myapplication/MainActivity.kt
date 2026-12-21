@@ -372,6 +372,8 @@ fun getScreenTitle(route: String): String {
     return when(route) {
         "dashboard" -> "لوحة التحكم"
         "sales" -> "المبيعات"
+        "items" -> "الأصناف"
+        "shortages" -> "نواقص المخزون"
         "purchases" -> "المشتريات"
         "expenses" -> "المصاريف"
         "inventory" -> "المخزون"
