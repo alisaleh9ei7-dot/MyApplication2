@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
  * This file intentionally does not import or reference V8 entity classes.
  */
 
+// Legacy Room enum: retained for Schema 11 compatibility; Pilot V1 persists BOX only.
 enum class UnitType { BOX, STRIP }
 enum class BatchSource { PURCHASE, OPENING, CUSTOMER_RETURN }
 enum class MovementType {
@@ -40,6 +41,7 @@ data class ItemEntity(
     val location: String? = null,
     val barcode: String? = null,
     val requiresPrescription: Boolean = false,
+    // Legacy compatibility column: must remain NULL; never used for quantity conversion.
     val stripsPerBox: Int? = null,
     val boxSalePrice: Long? = null,
     val reorderLevel: Long = 0,
