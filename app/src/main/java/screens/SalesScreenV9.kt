@@ -209,6 +209,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         SaleDraftResultV9.InvalidPrice -> "سعر البيع غير محدد أو غير صالح."
                                         SaleDraftResultV9.InvalidDiscount -> "الخصم غير صالح."
                                         SaleDraftResultV9.ItemUnavailable -> "أحد الأصناف غير متاح."
+                                        is SaleDraftResultV9.InsufficientStock -> "المخزون غير كافٍ. المتاح: " + created.available + " علبة."
                                         SaleDraftResultV9.ArithmeticOverflow -> "تجاوزت قيمة الفاتورة الحد المسموح."
                                         SaleDraftResultV9.InvoiceNumberExhausted -> "تم بلوغ الحد الشهري لأرقام الفواتير."
                                         SaleDraftResultV9.RequestKeyConflict -> "تعذر مطابقة محاولة البيع السابقة؛ لا تعاود إدخال الفاتورة."
