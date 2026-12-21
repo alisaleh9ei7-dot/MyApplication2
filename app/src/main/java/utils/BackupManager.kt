@@ -13,6 +13,10 @@ import androidx.core.content.FileProvider
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.example.myapplication.data.local.AppDatabase
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabasePreflightV9
+import com.example.myapplication.data.v9.db.DatabaseVerifierV9
+import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,6 +37,7 @@ import kotlin.system.exitProcess
 object BackupManager {
 
     private const val DB_ENTRY = AppDatabase.DB_NAME
+    private const val V9_DB_ENTRY = PharmacyDatabaseV9.DATABASE_NAME
     private const val PRESCRIPTIONS_PREFIX = PrescriptionStorage.DIR_NAME + "/"
     private const val MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024 // سقف حجم الاستعادة (ضد Zip Bomb)
     private const val BUFFER_SIZE = 8 * 1024
@@ -60,6 +65,184 @@ object BackupManager {
      */
     @Volatile
     internal var testHookInsideSnapshotLock: (() -> Unit)? = null
+
+    /** إنشاء نسخة مستقلة لقاعدة V9 فقط؛ لا تخلطها مع ملف V7 أو صور الوصفات. */
+    suspend fun createBackupV9(context: Context): Uri? {
+        val appContext = context.applicationContext
+        val dbFile = appContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        if (!dbFile.exists()) return null
+        val db = PharmacyDatabaseV9.getDatabase(appContext)
+        return createBackupFromV9(appContext, db, dbFile)
+    }
+
+    internal suspend fun createBackupFromV9(
+        appContext: Context,
+        db: PharmacyDatabaseV9,
+        dbFile: File,
+        publish: suspend (zip: File, name: String) -> Uri = { zip, name -> saveToDownloads(appContext, zip, name) }
+    ): Uri? = withContext(Dispatchers.IO) {
+        if (!opMutex.tryLock()) return@withContext null
+        val work = File(appContext.cacheDir, "backup_work_v9")
+        try {
+            if (!dbFile.exists()) return@withContext null
+            work.deleteRecursively()
+            if (!work.mkdirs()) throw IOException("Cannot create V9 backup work dir")
+            val snap = File(work, V9_DB_ENTRY)
+            takeSnapshotV9(db, dbFile, snap)
+            finalizeSnapshotV9(snap)
+            val zipName = "Pharmacy_POS_V9_Backup_${System.currentTimeMillis()}.zip"
+            val zipFile = File(work, zipName)
+            val expected = writeV9Zip(snap, zipFile)
+            verifyZip(zipFile, expected)
+            publish(zipFile, zipName)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            work.deleteRecursively()
+            opMutex.unlock()
+        }
+    }
+
+    private suspend fun takeSnapshotV9(db: PharmacyDatabaseV9, dbFile: File, snap: File) {
+        val walFile = File(dbFile.path + "-wal")
+        val snapWal = File(snap.path + "-wal")
+        db.useWriterConnection { connection ->
+            connection.immediateTransaction {
+                val mainLen = dbFile.length()
+                val walLen = if (walFile.exists()) walFile.length() else 0L
+                dbFile.copyTo(snap, overwrite = true)
+                if (walLen > 0L) walFile.copyTo(snapWal, overwrite = true)
+                val walLenAfter = if (walFile.exists()) walFile.length() else 0L
+                check(dbFile.length() == mainLen && snap.length() == mainLen && walLenAfter == walLen) {
+                    "V9 database files changed during snapshot"
+                }
+                if (walLen > 0L) check(snapWal.length() == walLen) { "V9 WAL copy incomplete" }
+                Unit
+            }
+        }
+    }
+
+    private fun finalizeSnapshotV9(snap: File) {
+        SQLiteDatabase.openDatabase(snap.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            val row = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
+            if (!isCheckpointComplete(row)) throw IOException("V9 snapshot checkpoint failed")
+            val quick = db.rawQuery("PRAGMA quick_check", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            if (quick != "ok" || db.version != 11 || !DatabaseVerifierV9.verify(db).isValid) {
+                throw IOException("V9 snapshot verification failed")
+            }
+        }
+        val wal = File(snap.path + "-wal")
+        if (wal.exists() && wal.length() != 0L) throw IOException("V9 snapshot WAL not empty after checkpoint")
+    }
+
+    private fun writeV9Zip(snap: File, zipFile: File): Map<String, ExpectedEntry> {
+        val expected = LinkedHashMap<String, ExpectedEntry>()
+        ZipOutputStream(FileOutputStream(zipFile).buffered()).use { zip ->
+            expected[V9_DB_ENTRY] = addZipEntry(zip, V9_DB_ENTRY, snap)
+        }
+        return expected
+    }
+
+    /** استعادة نسخة V9 فقط. لا تُقبل نسخة V7 ولا يُفتح Room قبل تحقق الملف المرحلي. */
+    suspend fun restoreBackupV9(context: Context, backupUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        if (!opMutex.tryLock()) return@withContext false
+        try {
+            restoreV9Locked(context.applicationContext, backupUri)
+        } finally {
+            opMutex.unlock()
+        }
+    }
+
+    private fun restoreV9Locked(appContext: Context, backupUri: Uri): Boolean {
+        val tempZip = File(appContext.cacheDir, "temp_restore_v9.zip")
+        val staging = File(appContext.cacheDir, "restore_staging_v9")
+        val dbFile = appContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val walFile = File(dbFile.path + "-wal")
+        val shmFile = File(dbFile.path + "-shm")
+        val bakFile = File(dbFile.path + ".bak")
+        return try {
+            if (bakFile.exists() || File(dbFile.path + ".restore_failed").exists()) {
+                throw IOException("Unresolved previous V9 restore state; preserve recovery files")
+            }
+            if (tempZip.exists() && !tempZip.delete()) throw IOException("Cannot clear V9 restore zip")
+            if (staging.exists() && !staging.deleteRecursively()) throw IOException("Cannot clear V9 staging")
+            if (!staging.mkdirs() && !staging.isDirectory) throw IOException("Cannot create V9 staging")
+            val input = appContext.contentResolver.openInputStream(backupUri) ?: return false
+            input.use { source -> FileOutputStream(tempZip).use { target -> source.copyTo(target) } }
+            val stagedDb = File(staging, V9_DB_ENTRY)
+            var foundDb = false
+            var total = 0L
+            ZipInputStream(FileInputStream(tempZip).buffered()).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    val name = entry.name
+                    if (isUnsafeEntryName(name)) throw SecurityException("Unsafe V9 ZIP entry")
+                    if (!entry.isDirectory) {
+                        if (name != V9_DB_ENTRY || foundDb) throw IOException("Unexpected or duplicate V9 ZIP entry: $name")
+                        total += copyLimited(zis, stagedDb, MAX_TOTAL_BYTES - total)
+                        foundDb = true
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            if (!foundDb || !isCompatibleV9Database(appContext, stagedDb)) return false
+            val emptyImages = File(staging, "empty_images").apply { mkdirs() }
+            val emptyTarget = File(staging, "empty_target")
+            val emptyUndo = File(staging, "empty_undo")
+            swapDatabaseAndImages(
+                stagedDb = stagedDb,
+                stagedPrescriptions = emptyImages,
+                dbFile = dbFile,
+                walFile = walFile,
+                shmFile = shmFile,
+                bakFile = bakFile,
+                prescriptionsDir = emptyTarget,
+                imageUndoDir = emptyUndo,
+                prepareSwap = {
+                    val live = PharmacyDatabaseV9.getDatabase(appContext)
+                    val row = live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                        if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
+                    }
+                    if (!isCheckpointComplete(row)) throw IOException("V9 live database checkpoint failed")
+                    PharmacyDatabaseV9.closeAndReset()
+                },
+                closeDb = { PharmacyDatabaseV9.closeAndReset() },
+                verifyDb = {
+                    try {
+                        val restored = PharmacyDatabaseV9.getDatabase(appContext)
+                        restored.openHelper.writableDatabase.query("PRAGMA quick_check").use { c -> c.moveToFirst() && c.getString(0) == "ok" }
+                    } catch (failure: Exception) {
+                        failure.printStackTrace()
+                        false
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        } finally {
+            tempZip.delete()
+            staging.deleteRecursively()
+        }
+    }
+
+    private fun isCompatibleV9Database(context: Context, file: File): Boolean {
+        if (!DatabasePreflightV9.hasValidSqliteHeader(file)) return false
+        if (DatabasePreflightV9.verify(context, file) !is DatabasePreflightV9.Result.VerifiedExisting) return false
+        return try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                DatabaseTriggersV9.ensureTriggers(db)
+                db.version == 11 && DatabaseVerifierV9.verify(db).isValid
+            }
+        } catch (failure: Exception) {
+            failure.printStackTrace()
+            false
+        }
+    }
 
     // ───────────────────────── إنشاء النسخة ─────────────────────────
     suspend fun createBackup(context: Context): Uri? {
