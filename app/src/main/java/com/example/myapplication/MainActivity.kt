@@ -360,7 +360,7 @@ fun PlaceholderScreen(title: String) {
 
 fun getScreenTitle(route: String): String {
     return when(route) {
-        "dashboard" -> "لوحة التحكم"
+        "dashboard" -> "الرئيسية"
         "sales" -> "المبيعات"
         "items" -> "الأصناف"
         "shortages" -> "نواقص المخزون"
