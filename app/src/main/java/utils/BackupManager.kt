@@ -203,16 +203,19 @@ object BackupManager {
                 prescriptionsDir = emptyTarget,
                 imageUndoDir = emptyUndo,
                 prepareSwap = {
-                    val live = PharmacyDatabaseV9.getDatabase(appContext)
-                    val row = live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
-                        if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
+                    val live = runCatching { PharmacyDatabaseV9.getDatabase(appContext) }.getOrNull()
+                    if (live != null) {
+                        val row = live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                            if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
+                        }
+                        if (!isCheckpointComplete(row)) throw IOException("V9 live database checkpoint failed")
                     }
-                    if (!isCheckpointComplete(row)) throw IOException("V9 live database checkpoint failed")
                     PharmacyDatabaseV9.closeAndReset()
                 },
                 closeDb = { PharmacyDatabaseV9.closeAndReset() },
                 verifyDb = {
                     try {
+                        PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
                         val restored = PharmacyDatabaseV9.getDatabase(appContext)
                         restored.openHelper.writableDatabase.query("PRAGMA quick_check").use { c -> c.moveToFirst() && c.getString(0) == "ok" }
                     } catch (failure: Exception) {
