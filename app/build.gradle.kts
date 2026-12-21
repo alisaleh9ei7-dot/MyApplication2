@@ -22,6 +22,14 @@ android {
         debug {
             applicationIdSuffix = ".test"
         }
+        // Daily-use build: same application ID as release, but signed with
+        // the local debug key so it can be installed directly from Android Studio.
+        // Keep it separate from the .test package used by connectedDebugAndroidTest.
+        create("daily") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = null
+            matchingFallbacks += listOf("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
