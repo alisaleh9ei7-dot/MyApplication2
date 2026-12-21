@@ -47,6 +47,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var referenceText by rememberSaveable { mutableStateOf("") }
     var noteText by rememberSaveable { mutableStateOf("") }
+    var paymentRequestUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
 
@@ -102,7 +103,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         try {
                             when (val result = SupplierPaymentServiceV9(database).recordPayment(
                                 supplierId = supplier.supplierId,
-                                requestUuid = UUID.randomUUID().toString(),
+                                requestUuid = paymentRequestUuid,
                                 amount = amount,
                                 entryDate = SystemAppClock.nowMillis(),
                                 reference = referenceText,
@@ -114,6 +115,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     amountText = ""
                                     referenceText = ""
                                     noteText = ""
+                                    paymentRequestUuid = UUID.randomUUID().toString()
                                     message = "تم تسجيل الدفعة."
                                 }
                                 is SupplierPaymentResultV9.AlreadyProcessed -> {
@@ -157,6 +159,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                             }
                             Button(onClick = {
                                 selectedSupplier = supplier
+                                paymentRequestUuid = UUID.randomUUID().toString()
                                 amountText = ""
                                 referenceText = ""
                                 noteText = ""
