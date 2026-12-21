@@ -88,26 +88,16 @@ class SaleServiceV9(
                     if (!item.isActive) {
                         return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
-                    if (line.qty != line.baseQty || line.stripsPerBoxFrozen != 1 ||
-                        line.unitType.name != "BOX"
-                    ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
-
                     val eligible = batchDao.sellableFefo(line.itemId, todayEpochDay)
-                    val mismatched = eligible.firstOrNull { it.baseUnitsPerBox != 1L }
-                    if (mismatched != null) {
-                        return@withTransaction SaleConfirmationResultV9.BatchFactorMismatch(
-                            line.itemId, mismatched.batchId
-                        )
-                    }
-
-                                        val available = sumAvailable(eligible, virtualBalances)
-                    if (available < line.baseQty) {
+                    val available = sumAvailable(eligible, virtualBalances)
+                    if (available < line.qty) {
                         return@withTransaction SaleConfirmationResultV9.InsufficientStock(
-                            line.itemId, line.baseQty, available
+                            line.itemId, line.qty, available
                         )
                     }
 
-                    var remaining = line.baseQty
+                    // qty is the only operational sale quantity and is always counted in boxes.
+                    var remaining = line.qty
                     val takes = mutableListOf<LineTake>()
                     for (batch in eligible) {
                         if (remaining == 0L) break
@@ -131,11 +121,11 @@ class SaleServiceV9(
                     }
                     if (remaining != 0L) {
                         return@withTransaction SaleConfirmationResultV9.InsufficientStock(
-                            line.itemId, line.baseQty, line.baseQty - remaining
+                            line.itemId, line.qty, line.qty - remaining
                         )
                     }
 
-                    val revenueShares = allocateRevenue(line.lineTotal, line.baseQty, takes)
+                    val revenueShares = allocateRevenue(line.lineTotal, line.qty, takes)
                     takes.forEachIndexed { index, take ->
                         planned += PlannedAllocation(
                             lineId = line.lineId,
@@ -212,7 +202,9 @@ class SaleServiceV9(
     }
 
     private fun isValidLine(line: SalesLineEntity): Boolean {
-        if (line.qty <= 0L || line.baseQty <= 0L || line.qty != line.baseQty ||
+        // Legacy schema columns are checked only as fixed compatibility values.
+        // They never determine or convert the operational quantity: line.qty is boxes.
+        if (line.qty <= 0L || line.baseQty != line.qty ||
             line.unitPrice < 0L || line.lineDiscount < 0L || line.lineTotal < 0L ||
             line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
         ) return false
