@@ -42,7 +42,9 @@ suspend fun loadV9DashboardSummary(database: PharmacyDatabaseV9): V9DashboardSum
     val from = today.atStartOfDay(zone).toInstant().toEpochMilli()
     val to = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
     val todayEpoch = today.toEpochDay()
-    val expiryCutoff = today.plusDays(30).toEpochDay()
+    val expiryDays = database.settingDao().getValue("expiry_alert_days")?.toLongOrNull()?.coerceIn(1L, 365L) ?: 90L
+    val lowStockDefault = database.settingDao().getValue("low_stock_threshold")?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+    val expiryCutoff = today.plusDays(expiryDays).toEpochDay()
     val dao = database.reportDao()
     return V9DashboardSummary(
         sales = dao.salesTotal(from, to),
@@ -51,7 +53,7 @@ suspend fun loadV9DashboardSummary(database: PharmacyDatabaseV9): V9DashboardSum
         expenses = dao.expenseTotal(from, to),
         inventoryCost = dao.inventoryCostValue(),
         salesCount = dao.confirmedSalesCount(from, to),
-        lowStockCount = dao.lowStockCount(),
+        lowStockCount = dao.lowStockCount(lowStockDefault),
         expiringBatchCount = dao.expiringBatchCount(todayEpoch, expiryCutoff)
     )
 }
@@ -88,7 +90,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 item { ReportValueCardV9("تكلفة المخزون المتبقي", value.inventoryCost) }
                 item { ReportCountCardV9("فواتير بيع اليوم", value.salesCount) }
                 item { ReportCountCardV9("أصناف عند حد إعادة الطلب", value.lowStockCount) }
-                item { ReportCountCardV9("دفعات تنتهي خلال 30 يوماً", value.expiringBatchCount) }
+                item { ReportCountCardV9("دفعات ضمن فترة تنبيه الصلاحية", value.expiringBatchCount) }
             }
         }
     }
