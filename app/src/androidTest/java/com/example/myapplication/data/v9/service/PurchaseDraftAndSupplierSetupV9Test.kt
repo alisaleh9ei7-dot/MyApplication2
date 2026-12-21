@@ -124,7 +124,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
             PurchaseDraftResultV9.Updated(purchaseId),
             service.addLine(
                 purchaseId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 2, freeBoxes = 1, unitPurchasePrice = 1_000L, expiryDate = now + 86_400_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 2, freeBoxes = 1, unitPurchasePrice = 1_000L, expiryDate = now + 86_400_000L, boxSalePrice = 50_000L)
             )
         )
 
@@ -133,6 +133,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
         assertEquals(1L, line.freeQty)
         assertEquals(2_000L, line.lineTotal)
         assertEquals(1L, line.baseUnitsPerBox)
+        assertEquals(50_000L, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         assertEquals(
             PurchaseDraftResultV9.DuplicateItem,
@@ -147,13 +148,14 @@ class PurchaseDraftAndSupplierSetupV9Test {
             service.updateLine(
                 purchaseId,
                 line.lineId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 3, freeBoxes = 2, unitPurchasePrice = 700L, expiryDate = now + 172_800_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 3, freeBoxes = 2, unitPurchasePrice = 700L, expiryDate = now + 172_800_000L, boxSalePrice = 75_000L)
             )
         )
         val updated = database.purchaseDao().linesFor(purchaseId).single()
         assertEquals(3L, updated.paidQty)
         assertEquals(2L, updated.freeQty)
         assertEquals(2_100L, updated.lineTotal)
+        assertEquals(75_000L, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         // A draft must not affect stock or the supplier ledger before confirmation.
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
@@ -196,6 +198,13 @@ class PurchaseDraftAndSupplierSetupV9Test {
         assertEquals(
             PurchaseDraftResultV9.InvalidLine,
             service.addLine(created.purchaseId, PurchaseLineDraftV9(itemId, paidBoxes = 0, freeBoxes = 0, unitPurchasePrice = 100L))
+        )
+        assertEquals(
+            PurchaseDraftResultV9.InvalidSalePrice,
+            service.addLine(
+                created.purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 100L, boxSalePrice = 12_000L)
+            )
         )
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_lines"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
