@@ -17,6 +17,7 @@ import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.db.DatabasePreflightV9
 import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
+import com.example.myapplication.data.v9.db.V9RestoreJournal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -202,6 +203,7 @@ object BackupManager {
                 bakFile = bakFile,
                 prescriptionsDir = emptyTarget,
                 imageUndoDir = emptyUndo,
+                beforeSwap = { V9RestoreJournal.begin(dbFile) },
                 prepareSwap = {
                     val live = runCatching { PharmacyDatabaseV9.getDatabase(appContext) }.getOrNull()
                     if (live != null) {
@@ -216,13 +218,23 @@ object BackupManager {
                 verifyDb = {
                     try {
                         PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
-                        val restored = PharmacyDatabaseV9.getDatabase(appContext)
-                        restored.openHelper.writableDatabase.query("PRAGMA quick_check").use { c -> c.moveToFirst() && c.getString(0) == "ok" }
+                        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { restored ->
+                            restored.rawQuery("PRAGMA quick_check", null).use { c ->
+                                c.moveToFirst() && c.getString(0) == "ok" && DatabaseVerifierV9.verify(restored).isValid
+                            }
+                        }
                     } catch (failure: Exception) {
                         failure.printStackTrace()
                         false
                     }
-                }
+                },
+                commitRestore = { V9RestoreJournal.markCommitted(dbFile) },
+                rollbackRestore = {
+                    V9RestoreJournal.recover(dbFile) { candidate ->
+                        isCompatibleV9Database(appContext, candidate)
+                    }
+                },
+                finishRestore = { V9RestoreJournal.finishCommitted(dbFile) }
             )
         } catch (e: Exception) {
             e.printStackTrace()
@@ -598,6 +610,10 @@ object BackupManager {
         prepareSwap: () -> Unit,
         closeDb: () -> Unit,
         verifyDb: () -> Boolean,
+        beforeSwap: () -> Unit = {},
+        commitRestore: () -> Unit = {},
+        rollbackRestore: (() -> Unit)? = null,
+        finishRestore: (() -> Unit)? = null,
         afterImagesApplied: () -> Unit = {} // نقطة حقن فشل للاختبار فقط
     ): Boolean {
         var databaseSwapStarted = false
@@ -612,6 +628,7 @@ object BackupManager {
         }
 
         try {
+            beforeSwap()
             prepareSwap()
 
             if (dbFile.exists()) {
@@ -632,6 +649,7 @@ object BackupManager {
             applyImages(undo, stagedPrescriptions)
             afterImagesApplied()
             verifyImages(undo, stagedPrescriptions)
+            commitRestore()
             committed = true
         } catch (failure: Exception) {
             var rollbackFailure: Exception? = null
@@ -642,7 +660,14 @@ object BackupManager {
                     rollbackFailure = e
                 }
             }
-            if (databaseSwapStarted) {
+            if (rollbackRestore != null) {
+                try {
+                    closeDb()
+                    rollbackRestore()
+                } catch (e: Exception) {
+                    if (rollbackFailure == null) rollbackFailure = e else rollbackFailure.addSuppressed(e)
+                }
+            } else if (databaseSwapStarted) {
                 try {
                     rollbackDatabase(dbFile, walFile, shmFile, bakFile, closeDb)
                 } catch (e: Exception) {
@@ -658,9 +683,14 @@ object BackupManager {
         }
 
         if (committed) {
-            // نجاح الاستعادة لا يُحوّل إلى فشل كاذب بسبب تعذر تنظيف ملف احتياطي.
-            // نحتفظ بأي أثر لم يُحذف كي لا نفقد مواد الاسترداد.
-            if (bakFile.exists() && !bakFile.delete()) {
+            // A V9 journal owns its database backup cleanup; failures remain recoverable at startup.
+            if (finishRestore != null) {
+                try {
+                    finishRestore()
+                } catch (cleanupFailure: Exception) {
+                    cleanupFailure.printStackTrace()
+                }
+            } else if (bakFile.exists() && !bakFile.delete()) {
                 IOException("Restore committed; old database backup remains at ${bakFile.path}").printStackTrace()
             }
             if (imageUndoDir.exists() && !imageUndoDir.deleteRecursively()) {
