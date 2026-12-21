@@ -206,12 +206,17 @@ object BackupManager {
                 beforeSwap = { V9RestoreJournal.begin(dbFile) },
                 prepareSwap = {
                     val live = runCatching { PharmacyDatabaseV9.getDatabase(appContext) }.getOrNull()
-                    if (live != null) {
-                        val row = live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                    val checkpoint = if (live != null) {
+                        live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
                             if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
                         }
-                        if (!isCheckpointComplete(row)) throw IOException("V9 live database checkpoint failed")
+                    } else {
+                        // Safe-mode restore still checkpoints the existing SQLite file directly before preserving it.
+                        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
+                            sqlite.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
+                        }
                     }
+                    if (!isCheckpointComplete(checkpoint)) throw IOException("V9 live database checkpoint failed")
                     PharmacyDatabaseV9.closeAndReset()
                 },
                 closeDb = { PharmacyDatabaseV9.closeAndReset() },
