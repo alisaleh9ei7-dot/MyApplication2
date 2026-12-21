@@ -35,6 +35,9 @@ interface ItemDaoV9 {
         requiresExpiry: Boolean
     ): Int
 
+    @Query("UPDATE items SET boxSalePrice = :boxSalePrice WHERE itemId = :itemId")
+    suspend fun updateBoxSalePrice(itemId: Long, boxSalePrice: Long?): Int
+
     @Query("SELECT * FROM items WHERE itemId = :itemId LIMIT 1")
     suspend fun getById(itemId: Long): ItemEntity?
 
