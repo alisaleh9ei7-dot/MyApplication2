@@ -130,6 +130,7 @@ fun AppMainShell() {
                 DrawerItem("الأصناف", Icons.Default.List, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
                 DrawerItem("البحث عن صنف", Icons.Default.Search, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
                 DrawerItem("المخزون", Icons.Default.List, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
+                DrawerItem("نواقص المخزون", Icons.Default.Warning, currentScreen == "shortages") { currentScreen = "shortages"; scope.launch { drawerState.close() } }
                 DrawerItem("المشتريات", Icons.Default.ShoppingCart, currentScreen == "purchases") { currentScreen = "purchases"; scope.launch { drawerState.close() } }
                 DrawerItem("الموردون", Icons.Default.Person, currentScreen == "suppliers") { currentScreen = "suppliers"; scope.launch { drawerState.close() } }
                 DrawerItem("التقارير", Icons.Default.Info, currentScreen == "reports") { currentScreen = "reports"; scope.launch { drawerState.close() } }
