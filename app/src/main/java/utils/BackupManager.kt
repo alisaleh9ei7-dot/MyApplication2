@@ -206,17 +206,22 @@ object BackupManager {
                 beforeSwap = { V9RestoreJournal.begin(dbFile) },
                 prepareSwap = {
                     val live = runCatching { PharmacyDatabaseV9.getDatabase(appContext) }.getOrNull()
-                    val checkpoint = if (live != null) {
-                        live.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
-                            if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
+                    val checkpoint = when {
+                        live != null -> live.openHelper.writableDatabase
+                            .query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                                if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
+                            }
+                        dbFile.isFile -> {
+                            // Safe-mode restore checkpoints an existing SQLite file directly before preserving it.
+                            SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
+                                sqlite.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
+                            }
                         }
-                    } else {
-                        // Safe-mode restore still checkpoints the existing SQLite file directly before preserving it.
-                        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
-                            sqlite.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
-                        }
+                        else -> null // A missing live database has no WAL to checkpoint.
                     }
-                    if (!isCheckpointComplete(checkpoint)) throw IOException("V9 live database checkpoint failed")
+                    if (dbFile.isFile && !isCheckpointComplete(checkpoint)) {
+                        throw IOException("V9 live database checkpoint failed")
+                    }
                     PharmacyDatabaseV9.closeAndReset()
                 },
                 closeDb = { PharmacyDatabaseV9.closeAndReset() },
