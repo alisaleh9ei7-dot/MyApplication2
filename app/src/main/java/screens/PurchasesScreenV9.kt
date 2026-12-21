@@ -27,6 +27,11 @@ import com.example.myapplication.data.v9.service.SupplierSetupServiceV9
 import com.example.myapplication.data.v9.service.SupplierSetupResultV9
 import kotlinx.coroutines.launch
 import java.math.BigInteger
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import com.example.myapplication.utils.ExpiryDatePolicy
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,7 +83,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
                         onValueChange = {}, readOnly = true, label = { Text("المورد") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(expanded = supplierExpanded, onDismissRequest = { supplierExpanded = false }) {
                         suppliers.forEach { supplier ->
@@ -270,6 +275,25 @@ private fun SupplierCreateDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+    if (showExpiryPicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = expiryDate ?: ExpiryDatePolicy.todayDateKey()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showExpiryPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    expiryDate = pickerState.selectedDateMillis
+                    showExpiryPicker = false
+                }) { Text("اختيار") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExpiryPicker = false }) { Text("إلغاء") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -285,7 +309,8 @@ private fun PurchaseLineDialog(
     var free by remember { mutableStateOf("0") }
     var purchasePrice by remember { mutableStateOf("") }
     var salePrice by remember { mutableStateOf("") }
-    var expiry by remember { mutableStateOf("") }
+    var expiryDate by remember { mutableStateOf<Long?>(null) }
+    var showExpiryPicker by remember { mutableStateOf(false) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
 
     AlertDialog(
@@ -317,7 +342,14 @@ private fun PurchaseLineDialog(
                 OutlinedTextField(purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 OutlinedTextField(salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 if (selectedItem?.requiresExpiry == true) {
-                    OutlinedTextField(expiry, { expiry = it }, label = { Text("تاريخ الصلاحية (YYYYMMDD)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                    TextButton(onClick = { showExpiryPicker = true }) {
+                        val label = expiryDate?.let {
+                            SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }.format(Date(it))
+                        } ?: "اختر تاريخ الصلاحية"
+                        Text(label)
+                    }
                 }
                 Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
             }
@@ -329,10 +361,9 @@ private fun PurchaseLineDialog(
                 val freeQty = free.toLongOrNull()
                 val purchase = Money.parse(purchasePrice)
                 val sale = if (salePrice.isBlank()) null else Money.parse(salePrice)
-                val expiryValue = if (expiry.isBlank()) null else expiry.toLongOrNull()
                 if (item != null && paidQty != null && freeQty != null && purchase != null &&
-                    (salePrice.isBlank() || sale != null) && (item.requiresExpiry.not() || expiryValue != null)
-                ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryValue)
+                    (salePrice.isBlank() || sale != null) && (!item.requiresExpiry || expiryDate != null)
+                ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryDate)
             }) { Text("إضافة") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
