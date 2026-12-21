@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
@@ -44,8 +43,8 @@ import java.util.UUID
 
 @Composable
 fun SalesScreenV9(database: PharmacyDatabaseV9) {
-    val items by database.itemDao().observeAll().collectAsStateWithLifecycle(initialValue = emptyList())
-    val activeItems = remember(items) { items.filter { it.isActive } }
+    val catalogItems by database.itemDao().observeAll().collectAsState(initial = emptyList())
+    val activeItems = remember(catalogItems) { catalogItems.filter { it.isActive } }
     val scope = rememberCoroutineScope()
 
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
