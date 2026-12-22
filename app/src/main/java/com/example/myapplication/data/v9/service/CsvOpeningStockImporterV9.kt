@@ -17,7 +17,7 @@ import java.time.LocalDate
  * Pilot-only CSV importer. It has no UI entry point and refuses to write unless the
  * supplied V9 database is empty. Call preview() first; apply() rechecks the plan.
  */
-data class CsvOpeningStockPreviewV9(
+data class CsvOpeningStockPreviewV9 internal constructor(
     val itemCount: Int,
     val batchCount: Int,
     val totalQtyBoxes: Long,
