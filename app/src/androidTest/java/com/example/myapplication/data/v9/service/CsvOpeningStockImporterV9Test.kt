@@ -3,6 +3,7 @@ package com.example.myapplication.data.v9.service
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
@@ -70,8 +71,9 @@ class CsvOpeningStockImporterV9Test {
 
     @Test
     fun actualFiveItemPilotCsvShowsExpectedPriceValidation() {
-        val itemsCsv = context.assets.open("csv_pilot_5_items.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val batchesCsv = context.assets.open("csv_pilot_5_batches.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
+        val itemsCsv = testAssets.open("csv_pilot_5_items.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val batchesCsv = testAssets.open("csv_pilot_5_batches.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val preview = importer(newDatabase()).preview(itemsCsv, batchesCsv)
 
         assertEquals(5, preview.itemCount)
