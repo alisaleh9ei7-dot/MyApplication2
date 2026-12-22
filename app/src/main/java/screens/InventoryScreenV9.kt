@@ -23,6 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -454,7 +455,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         )
                                     }
                                 }
-                                Surface(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)) {}
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                                 Row(
                                     modifier = Modifier.fillMaxWidth().clickable {
                                         expandedItemId = if (expanded) null else item.itemId
