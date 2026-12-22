@@ -69,6 +69,21 @@ class CsvOpeningStockImporterV9Test {
     }
 
     @Test
+    fun actualFiveItemPilotCsvShowsExpectedPriceValidation() {
+        val itemsCsv = context.assets.open("csv_pilot_5_items.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val batchesCsv = context.assets.open("csv_pilot_5_batches.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val preview = importer(newDatabase()).preview(itemsCsv, batchesCsv)
+
+        assertEquals(5, preview.itemCount)
+        assertEquals(8, preview.batchCount)
+        assertEquals(18L, preview.totalQtyBoxes)
+        assertFalse(preview.canImport)
+        assertEquals(4, preview.errors.count { it.contains("مضاعفات 25") })
+        assertTrue(preview.errors.any { it.contains("MAG B FAM") })
+        assertFalse(preview.errors.any { it.contains("VIMAX") && it.contains("مضاعفات 25") })
+    }
+
+    @Test
     fun remainingCostIsAuthoritativeAndDisplayUnitCostIsDerived() = runBlocking {
         val database = newDatabase()
         val importer = importer(database)
