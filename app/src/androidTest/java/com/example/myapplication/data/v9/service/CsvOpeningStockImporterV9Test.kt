@@ -33,13 +33,13 @@ class CsvOpeningStockImporterV9Test {
     }
 
     @Test
-    fun invalidSalePriceIsReportedAndNeverWritten() = runBlocking {
+    fun zeroSalePriceIsReportedAndNeverWritten() = runBlocking {
         val database = newDatabase()
         val importer = importer(database)
-        val preview = importer.preview(itemsCsv(price = 810_000L), batchesCsv(price = 810_000L))
+        val preview = importer.preview(itemsCsv(price = 0L), batchesCsv(price = 0L))
 
         assertFalse(preview.canImport)
-        assertTrue(preview.errors.any { it.contains("مضاعفات 25") })
+        assertTrue(preview.errors.any { it.contains("أكبر من صفر") })
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM items"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
@@ -70,7 +70,7 @@ class CsvOpeningStockImporterV9Test {
     }
 
     @Test
-    fun actualFiveItemPilotCsvShowsExpectedPriceValidation() {
+    fun actualFiveItemPilotCsvAcceptsExactSourceSalePrices() {
         val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
         val itemsCsv = testAssets.open("csv_pilot_5_items.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val batchesCsv = testAssets.open("csv_pilot_5_batches.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -79,10 +79,19 @@ class CsvOpeningStockImporterV9Test {
         assertEquals(5, preview.itemCount)
         assertEquals(8, preview.batchCount)
         assertEquals(18L, preview.totalQtyBoxes)
-        assertFalse(preview.canImport)
-        assertEquals(4, preview.errors.count { it.contains("مضاعفات 25") })
-        assertTrue(preview.errors.any { it.contains("MAG B FAM") })
-        assertFalse(preview.errors.any { it.contains("VIMAX") && it.contains("مضاعفات 25") })
+        assertTrue(preview.errors.joinToString(), preview.canImport)
+        assertTrue(preview.errors.isEmpty())
+        assertEquals(
+            mapOf(
+                "MAG B FAM" to 810_000L,
+                "VIMAX" to 200_000L,
+                "ابيكسازور 2.5" to 265_000L,
+                "اتورفيكس 10" to 120_000L,
+                "اتوكائين" to 60_000L
+            ),
+            preview.items.associate { it.tradeName to it.boxSalePrice }
+        )
+        assertTrue(preview.warnings.any { it.contains("دون تقريب تلقائي") })
     }
 
     @Test
