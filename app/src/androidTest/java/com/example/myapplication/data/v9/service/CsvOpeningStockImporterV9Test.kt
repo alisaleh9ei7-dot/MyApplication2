@@ -143,6 +143,7 @@ class CsvOpeningStockImporterV9Test {
         database.openHelper.writableDatabase.execSQL(
             "INSERT INTO settings (\"key\", value, description) VALUES ('pilot-test', 'present', 'must block import')"
         )
+        assertTrue(importer.emptyDatabaseError()?.contains("settings") == true)
 
         var rejected = false
         try {
