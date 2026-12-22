@@ -78,7 +78,7 @@ class SaleDraftServiceV9(
             if (!item.isActive) return@withTransaction SaleDraftResultV9.ItemUnavailable
             val price = item.boxSalePrice
                 ?: return@withTransaction SaleDraftResultV9.InvalidPrice
-            if (line.unitPrice != price || price % 25_000L != 0L) return@withTransaction SaleDraftResultV9.InvalidPrice
+            if (price <= 0L || line.unitPrice != price) return@withTransaction SaleDraftResultV9.InvalidPrice
 
             val lineGross = BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice))
             val lineNet = lineGross.subtract(BigInteger.valueOf(line.lineDiscount))
