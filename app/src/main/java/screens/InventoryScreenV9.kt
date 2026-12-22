@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
+    val batchDetails by remember(database) { database.batchDao().observeBatchDetails() }.collectAsState(initial = emptyList())
     val catalog by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
     val movementHistory by remember(database) { database.stockMovementDao().observeHistory() }.collectAsState(initial = emptyList())
@@ -59,6 +60,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
 
     var search by rememberSaveable { mutableStateOf("") }
     var showMovementHistory by rememberSaveable { mutableStateOf(false) }
+    var expandedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
     var showOpeningForm by rememberSaveable { mutableStateOf(false) }
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -346,6 +348,9 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.itemId }) { item ->
+                    val fullItem = catalog.firstOrNull { it.itemId == item.itemId }
+                    val itemBatches = batchDetails.filter { it.itemId == item.itemId }
+                    val expanded = expandedItemId == item.itemId
                     val itemThreshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -385,12 +390,76 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                             if (item.qtyRemaining <= itemThreshold) {
                                 Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                             }
+                            TextButton(
+                                onClick = { expandedItemId = if (expanded) null else item.itemId },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (expanded) "إخفاء التفاصيل" else "تفاصيل الصنف والدفعات")
+                            }
+                            if (expanded && fullItem != null) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
+                                    Text("المادة الفعالة: ${fullItem.activeIngredient.ifBlank { "-" }}")
+                                    Text("الشكل الصيدلاني: ${fullItem.dosageForm.ifBlank { "-" }}")
+                                    Text("التصنيف: ${fullItem.category.ifBlank { "-" }}")
+                                    Text("الباركود: ${fullItem.barcode ?: "-"}")
+                                    Text("سعر بيع العلبة: ${fullItem.boxSalePrice?.let { Money.format(it) } ?: "-"}")
+                                    Text("حد إعادة الطلب: ${fullItem.reorderLevel}")
+                                    Text("يتطلب وصفة: ${if (fullItem.requiresPrescription) "نعم" else "لا"}")
+                                    Text("يتطلب صلاحية: ${if (fullItem.requiresExpiry) "نعم" else "لا"}")
+                                    Text("الحالة: ${if (fullItem.isActive) "نشط" else "غير نشط"}")
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("تفاصيل الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
+                                    if (itemBatches.isEmpty()) {
+                                        Text("لا توجد دفعات مسجلة لهذا الصنف.", style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        itemBatches.forEach { batch ->
+                                            Surface(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                shape = MaterialTheme.shapes.medium
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Text("الدفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
+                                                    Text("الاستلام: ${formatMovementDateV9(batch.receivedAt)}")
+                                                    Text("الكمية المستلمة: ${batch.qtyReceived} علبة")
+                                                    Text("المتبقي: ${batch.qtyRemaining} علبة")
+                                                    if (batch.qtySupplierReturned > 0L) Text("المرتجع للمورد: ${batch.qtySupplierReturned} علبة")
+                                                    Text("التكلفة المتبقية: ${Money.format(batch.costRemaining)}")
+                                                    Text("تكلفة العلبة: ${Money.format(batch.unitCost)}${if (batch.costIsEstimated) " (تقديرية)" else ""}")
+                                                    Text("سعر البيع المسجل للدفعة: ${batch.salePrice?.let { Money.format(it) } ?: "-"}")
+                                                    Text("الصلاحية: ${batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-"}")
+                                                    Text("الحالة: ${if (batch.isSellable) "قابلة للبيع" else "غير قابلة للبيع"}")
+                                                    if (batch.source == "PURCHASE") {
+                                                        Text("المورد: ${batch.supplierName ?: "-"}")
+                                                        Text("رقم فاتورة المورد: ${batch.supplierInvoiceNo ?: "-"}")
+                                                        Text("تاريخ الفاتورة: ${batch.invoiceDate?.let { formatMovementDateV9(it) } ?: "-"}")
+                                                        Text("الكمية المدفوعة: ${batch.paidBoxes ?: "-"} علبة • المجانية: ${batch.freeBoxes ?: "-"} علبة")
+                                                        Text("سعر الشراء للعلبة: ${batch.unitPurchasePrice?.let { Money.format(it) } ?: "-"}")
+                                                        Text("إجمالي السطر: ${batch.lineTotal?.let { Money.format(it) } ?: "-"}")
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+private fun batchSourceLabelV9(source: String): String = when (source) {
+    "PURCHASE" -> "شراء"
+    "OPENING" -> "رصيد افتتاحي"
+    "CUSTOMER_RETURN" -> "مرتجع عميل"
+    else -> source
 }
 
 private fun movementTypeLabelV9(type: MovementType): String = when (type) {
