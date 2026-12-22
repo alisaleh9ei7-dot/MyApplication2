@@ -40,7 +40,7 @@ class V9PageServicesTest {
     fun saleDraftCreation_isIdempotentAndDoesNotPostStock() = runBlocking {
         val database = newDatabase()
         val itemId = database.itemDao().insert(
-            ItemEntity(tradeName = "Sale draft item", boxSalePrice = 100_000L, createdAt = now)
+            ItemEntity(tradeName = "Sale draft item", boxSalePrice = 100_123L, createdAt = now)
         )
         val opening = OpeningStockServiceV9(
             database,
@@ -53,7 +53,7 @@ class V9PageServicesTest {
             database,
             FixedAppClock(now, TimeZone.getTimeZone("UTC"))
         )
-        val line = SaleLineDraftV9(itemId = itemId, qty = 2L, unitPrice = 100_000L)
+        val line = SaleLineDraftV9(itemId = itemId, qty = 2L, unitPrice = 100_123L)
 
         val first = service.createPendingSale(cartUuid, null, listOf(line))
         assertTrue(first is SaleDraftResultV9.Created)
@@ -62,8 +62,8 @@ class V9PageServicesTest {
         val invoice = database.salesDao().getInvoice(created.saleId)
         requireNotNull(invoice)
         assertEquals(SaleStatus.PENDING, invoice.status)
-        assertEquals(200_000L, invoice.grossTotal)
-        assertEquals(200_000L, invoice.netTotal)
+        assertEquals(200_246L, invoice.grossTotal)
+        assertEquals(200_246L, invoice.netTotal)
         assertTrue(created.displayNo.matches(Regex("INV-[0-9]{6}-000001-[A-F0-9]{4}")))
 
         val storedLine = database.salesDao().linesFor(created.saleId).single()
@@ -95,7 +95,7 @@ class V9PageServicesTest {
         assertTrue(confirmation is SaleConfirmationResultV9.Confirmed)
         val todaySales = database.reportDao().todaySalesRows(from, to)
         assertEquals(1, todaySales.size)
-        assertEquals(200_000L, todaySales.single().netTotal)
+        assertEquals(200_246L, todaySales.single().netTotal)
         assertEquals(created.displayNo, todaySales.single().displayNo)
     }
 

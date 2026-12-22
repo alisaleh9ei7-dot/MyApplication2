@@ -203,10 +203,20 @@ class PurchaseDraftAndSupplierSetupV9Test {
             PurchaseDraftResultV9.InvalidSalePrice,
             service.addLine(
                 created.purchaseId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 100L, boxSalePrice = 12_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 100L, boxSalePrice = 0L)
             )
         )
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_lines"))
+
+        assertEquals(
+            PurchaseDraftResultV9.Updated(created.purchaseId),
+            service.addLine(
+                created.purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 100L, boxSalePrice = 12_345L)
+            )
+        )
+        assertEquals(12_345L, database.itemDao().getById(itemId)!!.boxSalePrice)
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM purchase_lines"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
     }

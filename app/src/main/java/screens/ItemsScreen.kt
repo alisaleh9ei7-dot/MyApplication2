@@ -150,7 +150,7 @@ fun ItemsScreen(viewModel: ItemsViewModel) {
                         ItemSaveResultV9.ItemNotFound -> feedback = "الصنف غير موجود."
                         ItemSaveResultV9.InvalidName -> feedback = "اسم الصنف مطلوب."
                         ItemSaveResultV9.InvalidReorderLevel -> feedback = "حد الطلب يجب أن يكون صفراً أو أكبر."
-                        ItemSaveResultV9.InvalidSalePrice -> feedback = "سعر البيع يجب أن يكون صفراً أو أكبر ومضاعفاً لـ 25."
+                        ItemSaveResultV9.InvalidSalePrice -> feedback = "سعر البيع يجب أن يكون أكبر من صفر."
                         ItemSaveResultV9.DuplicateNaturalKey -> feedback = "يوجد صنف مطابق بالاسم والمادة والتركيز والشكل والشركة."
                         ItemSaveResultV9.DuplicateBarcode -> feedback = "هذا الباركود مستخدم لصنف آخر."
                         ItemSaveResultV9.InvalidClock -> feedback = "تعذر قراءة وقت الجهاز."

@@ -153,7 +153,7 @@ class ItemServiceV9(
 
     private fun validate(draft: ItemDraftV9): ItemSaveResultV9? = when {
         draft.reorderLevel < 0L -> ItemSaveResultV9.InvalidReorderLevel
-        draft.boxSalePrice != null && (draft.boxSalePrice < 0L || draft.boxSalePrice % 25_000L != 0L) -> ItemSaveResultV9.InvalidSalePrice
+        draft.boxSalePrice != null && draft.boxSalePrice <= 0L -> ItemSaveResultV9.InvalidSalePrice
         else -> null
     }
 }
