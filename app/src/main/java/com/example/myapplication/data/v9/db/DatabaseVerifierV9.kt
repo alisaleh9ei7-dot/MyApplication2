@@ -363,6 +363,28 @@ object DatabaseVerifierV9 {
                     WHERE type = 'PAYMENT' AND status = 'ACTIVE' AND amount < 0)"""
         )
 
+        // Schema 11 backups remain valid during restore/rollback and do not have expenseId.
+        val hasExpenseLink = query("PRAGMA table_info(cash_entries)").use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (nameIndex >= 0 && cursor.getString(nameIndex) == "expenseId") found = true
+            }
+            found
+        }
+        if (hasExpenseLink) {
+            check(
+                "expense_cash_link_invalid",
+                """SELECT COUNT(*) FROM cash_entries c
+                   LEFT JOIN expenses e ON e.expenseId = c.expenseId
+                   WHERE c.expenseId IS NOT NULL AND (
+                     e.expenseId IS NULL OR c.type <> 'CASH_OUT' OR c.amount <> e.amount
+                     OR (e.status = 'ACTIVE' AND c.status <> 'ACTIVE')
+                     OR (e.status = 'CANCELLED' AND c.status <> 'CANCELLED')
+                   )"""
+            )
+        }
+
         check(
             "customer_returns_not_supported",
             "SELECT COUNT(*) FROM customer_returns"

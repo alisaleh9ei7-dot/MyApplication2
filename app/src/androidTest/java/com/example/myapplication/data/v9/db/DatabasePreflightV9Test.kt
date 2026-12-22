@@ -2,6 +2,7 @@ package com.example.myapplication.data.v9.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,6 +37,26 @@ class DatabasePreflightV9Test {
                 DatabasePreflightV9.Result.VerifiedExisting(11),
                 DatabasePreflightV9.verify(context, testFile)
             )
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+
+    @Test
+    fun validSchema12DatabasePassesReadOnlyChecksAndEmptyRecoveryCheck() {
+        context.deleteDatabase(testDb)
+        val database = Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, testDb)
+            .allowMainThreadQueries()
+            .build()
+        database.openHelper.writableDatabase
+        database.close()
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.VerifiedExisting(12),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+            assertEquals(true, DatabasePreflightV9.isEmptySchema12(testFile))
         } finally {
             context.deleteDatabase(testDb)
         }
@@ -93,7 +114,7 @@ class DatabasePreflightV9Test {
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
-        database.execSQL("PRAGMA user_version = 12")
+        database.execSQL("PRAGMA user_version = 13")
         database.close()
 
         try {

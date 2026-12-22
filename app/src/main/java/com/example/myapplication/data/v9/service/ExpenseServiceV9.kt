@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.CashEntryEntity
+import com.example.myapplication.data.v9.entity.CashEntryType
 import com.example.myapplication.data.v9.entity.ExpenseEntity
 import com.example.myapplication.data.v9.entity.RecordStatus
 
@@ -31,22 +33,45 @@ class ExpenseServiceV9(
         if (cleanCategory.isEmpty()) return@withTransaction ExpenseResultV9.InvalidCategory
         if (amount <= 0L) return@withTransaction ExpenseResultV9.InvalidAmount
         if (expenseDate < 0L) return@withTransaction ExpenseResultV9.InvalidDate
-        val id = database.expenseDao().insert(
+
+        val cleanDescription = description?.trim()?.takeIf { it.isNotEmpty() }
+        val expenseId = database.expenseDao().insert(
             ExpenseEntity(
                 expenseDate = expenseDate,
                 category = cleanCategory,
-                description = description?.trim()?.takeIf { it.isNotEmpty() },
+                description = cleanDescription,
                 amount = amount,
                 status = RecordStatus.ACTIVE
             )
         )
-        ExpenseResultV9.Saved(id)
+        database.cashEntryDao().insert(
+            CashEntryEntity(
+                entryDate = expenseDate,
+                type = CashEntryType.CASH_OUT,
+                amount = amount,
+                note = buildString {
+                    append(cleanCategory)
+                    cleanDescription?.let { append(": ").append(it) }
+                },
+                status = RecordStatus.ACTIVE,
+                expenseId = expenseId
+            )
+        )
+        ExpenseResultV9.Saved(expenseId)
     }
 
     suspend fun cancel(expenseId: Long): ExpenseResultV9 = database.withTransaction {
-        when (database.expenseDao().cancelActive(expenseId)) {
-            1 -> ExpenseResultV9.Cancelled
-            else -> ExpenseResultV9.AlreadyCancelled
+        val linkedCashEntryId = database.cashEntryDao().findEntryIdForExpense(expenseId)
+        val changed = database.expenseDao().cancelActive(expenseId)
+        if (changed != 1) return@withTransaction ExpenseResultV9.AlreadyCancelled
+
+        // Legacy expenses have no linked cash entry and remain cancellable on their own.
+        if (linkedCashEntryId != null) {
+            val cashChanged = database.cashEntryDao().cancelActiveForExpense(expenseId)
+            check(cashChanged == 1) {
+                "Linked cash entry $linkedCashEntryId was not active while its expense was active"
+            }
         }
+        ExpenseResultV9.Cancelled
     }
 }

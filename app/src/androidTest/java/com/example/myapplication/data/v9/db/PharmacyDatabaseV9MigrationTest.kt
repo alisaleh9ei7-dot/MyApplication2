@@ -49,6 +49,46 @@ class PharmacyDatabaseV9MigrationTest {
         context.deleteDatabase(testDb)
     }
 
+
+    @Test fun migration11To12PreservesHistoricalRowsAndAddsNullableUniqueExpenseLink() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 11).apply {
+            execSQL("INSERT INTO expenses(expenseDate,category,description,amount,status) VALUES(100,'Rent','Old expense',500,'ACTIVE')")
+            execSQL("INSERT INTO cash_entries(entryDate,type,amount,note,status) VALUES(100,'CASH_OUT',500,'Old cash out','ACTIVE')")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 12, true, PharmacyDatabaseV9.MIGRATION_11_12
+        )
+        migrated.query("SELECT expenseId FROM cash_entries WHERE entryId=1").use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.isNull(0))
+        }
+        migrated.query("SELECT amount,status FROM expenses WHERE expenseId=1").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(500L, it.getLong(0))
+            assertEquals("ACTIVE", it.getString(1))
+        }
+        migrated.query("SELECT amount,status FROM cash_entries WHERE entryId=1").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(500L, it.getLong(0))
+            assertEquals("ACTIVE", it.getString(1))
+        }
+
+        migrated.execSQL("INSERT INTO expenses(expenseDate,category,description,amount,status) VALUES(200,'Utilities',NULL,700,'ACTIVE')")
+        migrated.execSQL("INSERT INTO cash_entries(entryDate,type,amount,note,status,expenseId) VALUES(200,'CASH_OUT',700,'Utilities', 'ACTIVE', 2)")
+        var duplicateRejected = false
+        try {
+            migrated.execSQL("INSERT INTO cash_entries(entryDate,type,amount,note,status,expenseId) VALUES(201,'CASH_OUT',700,'Duplicate', 'ACTIVE', 2)")
+        } catch (_: Exception) {
+            duplicateRejected = true
+        }
+        assertTrue(duplicateRejected)
+        migrated.close()
+        context.deleteDatabase(testDb)
+    }
+
     @Test fun migration10To11PreservesLegacySupplierEntriesAndAddsPreviewSnapshotColumns() {
         context.deleteDatabase(testDb)
         helper.createDatabase(testDb, 10).apply {

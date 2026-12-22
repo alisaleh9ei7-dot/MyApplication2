@@ -270,14 +270,15 @@ data class ExpenseEntity(
     val status: RecordStatus = RecordStatus.ACTIVE
 )
 
-@Entity(tableName = "cash_entries", indices = [Index(value = ["entryDate"])])
+@Entity(tableName = "cash_entries", indices = [Index(value = ["entryDate"]), Index(value = ["expenseId"], unique = true)])
 data class CashEntryEntity(
     @PrimaryKey(autoGenerate = true) val entryId: Long = 0,
     val entryDate: Long,
     val type: CashEntryType,
     val amount: Long,
     val note: String? = null,
-    val status: RecordStatus = RecordStatus.ACTIVE
+    val status: RecordStatus = RecordStatus.ACTIVE,
+    val expenseId: Long? = null
 )
 
 @Entity(tableName = "settings")

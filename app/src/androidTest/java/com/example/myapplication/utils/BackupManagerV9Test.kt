@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
 import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,9 +16,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Rule
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.zip.ZipFile
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class BackupManagerV9Test {
@@ -91,6 +95,75 @@ class BackupManagerV9Test {
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
+
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        PharmacyDatabaseV9::class.java
+    )
+
+    @Test
+    fun restoreSchema11Backup_migratesTo12AndPreservesLegacyExpenseAndCashRows() = runBlocking {
+        val legacyName = "backup_manager_v9_schema11_fixture.db"
+        context.deleteDatabase(legacyName)
+        val legacy = migrationHelper.createDatabase(legacyName, 11)
+        legacy.execSQL(
+            "INSERT INTO expenses(expenseDate,category,description,amount,status) VALUES(100,'Rent','Legacy',900,'ACTIVE')"
+        )
+        legacy.execSQL(
+            "INSERT INTO cash_entries(entryDate,type,amount,note,status) VALUES(100,'CASH_OUT',900,'Legacy cash','ACTIVE')"
+        )
+        legacy.close()
+        val legacyFile = context.getDatabasePath(legacyName)
+
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_schema11_restore")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val archive = File(isolatedContext.cacheDir, "schema11_backup.zip")
+        val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        marker.delete()
+
+        try {
+            ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry(PharmacyDatabaseV9.DATABASE_NAME))
+                legacyFile.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+
+            assertTrue(
+                "Schema 11 backup should restore through the supported migration",
+                BackupManager.restoreBackupV9(isolatedContext, Uri.fromFile(archive))
+            )
+            val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            database = restored
+            assertEquals(12, restored.openHelper.writableDatabase.version)
+            restored.openHelper.writableDatabase.query(
+                "SELECT amount,status FROM expenses WHERE expenseId=1"
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(900L, it.getLong(0))
+                assertEquals("ACTIVE", it.getString(1))
+            }
+            restored.openHelper.writableDatabase.query(
+                "SELECT amount,status,expenseId FROM cash_entries WHERE entryId=1"
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(900L, it.getLong(0))
+                assertEquals("ACTIVE", it.getString(1))
+                assertTrue(it.isNull(2))
+            }
+            assertTrue(marker.readText().contains("version=12"))
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            database = null
+            context.deleteDatabase(legacyName)
             isolatedRoot.deleteRecursively()
         }
     }
