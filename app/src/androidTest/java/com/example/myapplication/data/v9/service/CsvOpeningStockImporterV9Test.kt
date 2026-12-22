@@ -70,11 +70,13 @@ class CsvOpeningStockImporterV9Test {
     }
 
     @Test
-    fun actualFiveItemPilotCsvAcceptsExactSourceSalePrices() {
+    fun actualFiveItemPilotCsvAcceptsExactSourceSalePrices() = runBlocking {
         val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
         val itemsCsv = testAssets.open("csv_pilot_5_items.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val batchesCsv = testAssets.open("csv_pilot_5_batches.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val preview = importer(newDatabase()).preview(itemsCsv, batchesCsv)
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(itemsCsv, batchesCsv)
 
         assertEquals(5, preview.itemCount)
         assertEquals(8, preview.batchCount)
@@ -92,6 +94,22 @@ class CsvOpeningStockImporterV9Test {
             preview.items.associate { it.tradeName to it.boxSalePrice }
         )
         assertTrue(preview.warnings.any { it.contains("دون تقريب تلقائي") })
+
+        val result = importer.apply(preview)
+        assertEquals(5, result.importedItems)
+        assertEquals(8, result.importedBatches)
+        assertEquals(18L, result.totalQtyBoxes)
+        assertEquals(5L, scalar(database, "SELECT COUNT(*) FROM items"))
+        assertEquals(8L, scalar(database, "SELECT COUNT(*) FROM batches WHERE source = 'OPENING'"))
+        assertEquals(8L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'OPENING'"))
+        assertEquals(18L, scalar(database, "SELECT SUM(qtyRemaining) FROM batches"))
+        assertEquals(18L, scalar(database, "SELECT SUM(qtyDelta) FROM stock_movements WHERE type = 'OPENING'"))
+        assertEquals(810_000L, scalar(database, "SELECT boxSalePrice FROM items WHERE tradeName = 'MAG B FAM'"))
+        assertEquals(200_000L, scalar(database, "SELECT boxSalePrice FROM items WHERE tradeName = 'VIMAX'"))
+        assertEquals(265_000L, scalar(database, "SELECT boxSalePrice FROM items WHERE tradeName = 'ابيكسازور 2.5'"))
+        assertEquals(120_000L, scalar(database, "SELECT boxSalePrice FROM items WHERE tradeName = 'اتورفيكس 10'"))
+        assertEquals(60_000L, scalar(database, "SELECT boxSalePrice FROM items WHERE tradeName = 'اتوكائين'"))
+        assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
     }
 
     @Test
