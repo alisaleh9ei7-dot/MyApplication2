@@ -1,0 +1,6 @@
+source_item_id,tradeName,dosageForm,company,category,barcode,requiresPrescription,stripsPerBox,boxSalePrice_scaled,reorderLevel_boxes,requiresExpiry,source_qty_boxes
+ITEM-0174,MAG B FAM,حب,فام,,,false,,810000,0,false,1
+ITEM-0033,VIMAX,كريم,اكسسوار,,,false,,200000,0,false,2
+ITEM-1033,ابيكسازور 2.5,حب,ابن زهر,,,false,,265000,1,false,3
+ITEM-0360,اتورفيكس 10,حب,اسيا,,,false,,120000,1,false,9
+ITEM-1237,اتوكائين,قطرة اذنية,ابن الهيثم,,,false,,60000,1,false,3
