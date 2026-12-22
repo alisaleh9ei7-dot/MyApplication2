@@ -69,6 +69,45 @@ class CsvOpeningStockImporterV9Test {
     }
 
     @Test
+    fun remainingCostIsAuthoritativeAndDisplayUnitCostIsDerived() = runBlocking {
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(
+            itemsCsv(price = 100_000L, qty = 3L),
+            batchesCsv(price = 100_000L, qty = 3L, remainingCost = 100_001L, sourceUnitCost = 50_000L)
+        )
+
+        assertTrue(preview.errors.joinToString(), preview.canImport)
+        importer.apply(preview)
+
+        assertEquals(100_001L, scalar(database, "SELECT costRemaining FROM batches"))
+        assertEquals(33_333L, scalar(database, "SELECT unitCost FROM batches"))
+        assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
+    }
+
+    @Test
+    fun anyExistingApplicationTableBlocksImport() = runBlocking {
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(itemsCsv(price = 100_000L), batchesCsv(price = 100_000L))
+        assertTrue(preview.canImport)
+        database.openHelper.writableDatabase.execSQL(
+            "INSERT INTO settings (\"key\", value, description) VALUES ('pilot-test', 'present', 'must block import')"
+        )
+
+        var rejected = false
+        try {
+            importer.apply(preview)
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+
+        assertTrue(rejected)
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM items"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM settings"))
+    }
+
+    @Test
     fun secondApplyIsRejectedBecausePilotDatabaseIsNoLongerEmpty() = runBlocking {
         val database = newDatabase()
         val importer = importer(database)
@@ -104,12 +143,17 @@ class CsvOpeningStockImporterV9Test {
             }
     }
 
-    private fun itemsCsv(price: Long) = """source_item_id,tradeName,dosageForm,company,category,barcode,requiresPrescription,stripsPerBox,boxSalePrice_scaled,reorderLevel_boxes,requiresExpiry,source_qty_boxes
-TEST-001,Test item,Tablet,TestCo,Category,,false,,$price,0,false,2
+    private fun itemsCsv(price: Long, qty: Long = 2L) = """source_item_id,tradeName,dosageForm,company,category,barcode,requiresPrescription,stripsPerBox,boxSalePrice_scaled,reorderLevel_boxes,requiresExpiry,source_qty_boxes
+TEST-001,Test item,Tablet,TestCo,Category,,false,,$price,0,false,$qty
 """
 
-    private fun batchesCsv(price: Long) = """source_batch_id,source_item_id,qty_boxes,remaining_cost_scaled,expiry_date,source_unit_cost,source_sale_price
-TEST-001-B1,TEST-001,2,100000,2030-01-31,50000,$price
+    private fun batchesCsv(
+        price: Long,
+        qty: Long = 2L,
+        remainingCost: Long = 100_000L,
+        sourceUnitCost: Long = 50_000L
+    ) = """source_batch_id,source_item_id,qty_boxes,remaining_cost_scaled,expiry_date,source_unit_cost,source_sale_price
+TEST-001-B1,TEST-001,$qty,$remainingCost,2030-01-31,$sourceUnitCost,$price
 """
 
     private fun scalar(database: PharmacyDatabaseV9, query: String): Long =
