@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -71,12 +72,22 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("المشتريات - V9", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("جميع الكميات بالعلبة فقط.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("المشتريات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "تسجيل فواتير التوريد وإضافة الأصناف إلى المخزون",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-        Card {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("فاتورة جديدة", fontWeight = FontWeight.Bold)
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("① بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 var supplierExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
                     OutlinedTextField(
@@ -121,9 +132,13 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         }
 
         if (drafts.isNotEmpty()) {
-            Card {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("المسودات غير المؤكدة", fontWeight = FontWeight.Bold)
+            Card(
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("② مسودة الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     var draftExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = draftExpanded, onExpandedChange = { draftExpanded = it }) {
                         OutlinedTextField(
@@ -151,7 +166,11 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         if (lines.isEmpty()) Text("لا توجد أصناف في هذه المسودة بعد.")
                         lines.forEach { line ->
                             val item = items.firstOrNull { it.itemId == line.itemId }
-                            ListItem(
+                            Card(
+                                shape = RoundedCornerShape(10.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                            ) {
+                                ListItem(
                                 headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}") },
                                 supportingContent = {
                                     Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${Money.format(line.unitPurchasePrice)} | بيع: ${item?.boxSalePrice?.let { Money.format(it) } ?: "-"} | الإجمالي: ${Money.format(line.lineTotal)}")
@@ -165,12 +184,21 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         }
                                     }) { Text("حذف") }
                                 }
-                            )
-                            HorizontalDivider()
+                                )
+                            }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("إجمالي الفاتورة", fontWeight = FontWeight.Bold)
-                            Text(totalLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("إجمالي الفاتورة", fontWeight = FontWeight.Bold)
+                                Text(totalLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
                         }
                         Button(
                             enabled = !busy && lines.isNotEmpty(),
@@ -229,6 +257,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     if (showLineDialog && currentDraft != null) {
         PurchaseLineDialog(
             items = items.filter { it.isActive },
+            database = database,
             onDismiss = { showLineDialog = false },
             onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
                 scope.launch {
@@ -281,6 +310,7 @@ private fun SupplierCreateDialog(
 @Composable
 private fun PurchaseLineDialog(
     items: List<ItemEntity>,
+    database: PharmacyDatabaseV9,
     onDismiss: () -> Unit,
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
 ) {
@@ -289,7 +319,9 @@ private fun PurchaseLineDialog(
     var paid by remember { mutableStateOf("1") }
     var free by remember { mutableStateOf("0") }
     var purchasePrice by remember { mutableStateOf("") }
+    var lastPurchasePriceHint by remember { mutableStateOf<String?>(null) }
     var salePrice by remember { mutableStateOf("") }
+    val lookupScope = rememberCoroutineScope()
     var expiryDate by remember { mutableStateOf<Long?>(null) }
     var showExpiryPicker by remember { mutableStateOf(false) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
@@ -313,7 +345,20 @@ private fun PurchaseLineDialog(
                             DropdownMenuItem(text = { Text(item.tradeName) }, onClick = {
                                 selectedItemId = item.itemId
                                 salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
+                                purchasePrice = ""
+                                lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
                                 expanded = false
+                                lookupScope.launch {
+                                    val previousPrice = runCatching {
+                                        database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
+                                    }.getOrNull()
+                                    if (selectedItemId == item.itemId) {
+                                        purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
+                                        lastPurchasePriceHint = previousPrice?.let {
+                                            "آخر سعر شراء مسجل: ${Money.format(it)}"
+                                        } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
+                                    }
+                                }
                             })
                         }
                     }
@@ -321,6 +366,9 @@ private fun PurchaseLineDialog(
                 OutlinedTextField(paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(free, { free = it }, label = { Text("الكمية المجانية (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                lastPurchasePriceHint?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 OutlinedTextField(salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 if (selectedItem?.requiresExpiry == true) {
                     TextButton(onClick = { showExpiryPicker = true }) {
