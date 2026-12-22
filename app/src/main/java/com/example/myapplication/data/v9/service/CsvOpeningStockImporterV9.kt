@@ -227,11 +227,28 @@ class CsvOpeningStockImporterV9(
             check(verification.isValid) {
                 "Imported pilot database failed verification: ${verification.errors.joinToString()}"
             }
+            val actualTotals = database.openHelper.writableDatabase.query(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM items),
+                    (SELECT COUNT(*) FROM batches),
+                    COALESCE((SELECT SUM(qtyRemaining) FROM batches), 0),
+                    COALESCE((SELECT SUM(costRemaining) FROM batches), 0)
+                """.trimIndent()
+            ).use { cursor ->
+                check(cursor.moveToFirst()) { "Could not read CSV import reconciliation totals." }
+                longArrayOf(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2), cursor.getLong(3))
+            }
+            check(actualTotals[0] == preview.itemCount.toLong() &&
+                actualTotals[1] == preview.batchCount.toLong() &&
+                actualTotals[2] == preview.totalQtyBoxes &&
+                actualTotals[3] == preview.totalCostRemaining
+            ) { "CSV import reconciliation does not match the preview." }
             CsvOpeningStockImportResultV9(
-                importedItems = preview.items.size,
-                importedBatches = preview.batches.size,
-                totalQtyBoxes = preview.totalQtyBoxes,
-                totalCostRemaining = preview.totalCostRemaining
+                importedItems = actualTotals[0].toInt(),
+                importedBatches = actualTotals[1].toInt(),
+                totalQtyBoxes = actualTotals[2],
+                totalCostRemaining = actualTotals[3]
             )
         }
     }
