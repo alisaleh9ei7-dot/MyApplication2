@@ -99,8 +99,8 @@ class CsvOpeningStockImporterV9(
         }
 
         items.forEach { item ->
-            if (item.boxSalePrice < 0L || item.boxSalePrice % 25_000L != 0L) {
-                errors += "الصنف ${item.tradeName}: سعر البيع يجب أن يكون من مضاعفات 25 ل.س؛ لن يتم تقريبه تلقائياً."
+            if (item.boxSalePrice <= 0L) {
+                errors += "الصنف ${item.tradeName}: سعر البيع يجب أن يكون أكبر من صفر."
             }
             if (item.reorderLevel < 0L || item.expectedQty <= 0L) {
                 errors += "الصنف ${item.tradeName}: حد إعادة الطلب أو الرصيد المتوقع غير صالح."
@@ -141,7 +141,7 @@ class CsvOpeningStockImporterV9(
         if (batches.isEmpty()) errors += "ملف الدفعات فارغ."
         warnings += "ستُنشأ الدفعات كمخزون افتتاحي؛ لن تُنشأ فواتير شراء أو مبيعات تاريخية."
         warnings += "التكلفة المتبقية هي القيمة المحاسبية المعتمدة؛ تكلفة العلبة المعروضة تُشتق منها بقسمة صحيحة على الكمية."
-        warnings += "يجب تشغيل الاستيراد على قاعدة اختبار منفصلة وفارغة، وليس على قاعدة Daily."
+        warnings += "تُحفظ أسعار البيع كما وردت في الملف دون تقريب تلقائي."\n        warnings += "يجب تشغيل الاستيراد على قاعدة اختبار منفصلة وفارغة، وليس على قاعدة Daily."
         return CsvOpeningStockPreviewV9(
             itemCount = items.size,
             batchCount = batches.size,
