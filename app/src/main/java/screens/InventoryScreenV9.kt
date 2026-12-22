@@ -74,6 +74,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     var selectedSort by rememberSaveable { mutableStateOf(InventorySortOptionV9.ALPHABETICAL) }
     var showMovementHistory by rememberSaveable { mutableStateOf(false) }
     var expandedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showHistoricalBatches by rememberSaveable { mutableStateOf(false) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
     var showOpeningForm by rememberSaveable { mutableStateOf(false) }
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -405,6 +406,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 items(filtered, key = { it.itemId }) { item ->
                     val fullItem = catalog.firstOrNull { it.itemId == item.itemId }
                     val itemBatches = batchDetails.filter { it.itemId == item.itemId }
+                    val remainingItemBatches = itemBatches.filter { it.qtyRemaining > 0L }
+                    val historicalItemBatches = itemBatches.filter { it.qtyRemaining <= 0L }
                     val expanded = expandedItemId == item.itemId
                     val itemThreshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
                     val isExpired = item.earliestExpiryDate != null && item.earliestExpiryDate < todayEpochDay
@@ -413,7 +416,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         item.qtyRemaining <= itemThreshold -> Color(0xFFE8A23A)
                         else -> Color(0xFF3D956B)
                     }
-                    val latestBatch = itemBatches.firstOrNull()
+                    val latestBatch = remainingItemBatches.firstOrNull() ?: itemBatches.firstOrNull()
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -459,6 +462,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().clickable {
                                         expandedItemId = if (expanded) null else item.itemId
+                                        showHistoricalBatches = false
                                     },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -483,11 +487,11 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                             InfoTileV9("الشركة", fullItem.company.ifBlank { "-" }, Modifier.weight(1f))
                                             InfoTileV9("الموقع", fullItem.location?.takeIf { it.isNotBlank() } ?: "-", Modifier.weight(1f))
                                         }
-                                        Text("الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
-                                        if (itemBatches.isEmpty()) {
-                                            Text("لا توجد دفعات مسجلة لهذا الصنف.", style = MaterialTheme.typography.bodySmall)
+                                        Text("الدفعات المتبقية (${remainingItemBatches.size})", fontWeight = FontWeight.Bold)
+                                        if (remainingItemBatches.isEmpty()) {
+                                            Text("لا توجد دفعات لها رصيد متبقٍ.", style = MaterialTheme.typography.bodySmall)
                                         } else {
-                                            itemBatches.forEach { batch ->
+                                            remainingItemBatches.forEach { batch ->
                                                 Card(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -520,6 +524,52 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                             }
                                                             batch.invoiceDate?.let { date ->
                                                                 Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (historicalItemBatches.isNotEmpty()) {
+                                            TextButton(onClick = { showHistoricalBatches = !showHistoricalBatches }) {
+                                                Text(if (showHistoricalBatches) "إخفاء الدفعات السابقة" else "عرض الدفعات السابقة (${historicalItemBatches.size})")
+                                            }
+                                            if (showHistoricalBatches) {
+                                                Text("دفعات سابقة", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                                                historicalItemBatches.forEach { batch ->
+                                                    Card(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                                    ) {
+                                                        Column(
+                                                            modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Text("دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
+                                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                InfoTileV9("المستلم", "${batch.qtyReceived}", Modifier.weight(1f))
+                                                                InfoTileV9("المتبقي", "${batch.qtyRemaining}", Modifier.weight(1f))
+                                                            }
+                                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                InfoTileV9(
+                                                                    "الصلاحية",
+                                                                    batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
+                                                                    Modifier.weight(1f)
+                                                                )
+                                                                InfoTileV9(
+                                                                    if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                                    Money.format(batch.unitCost),
+                                                                    Modifier.weight(1f)
+                                                                )
+                                                            }
+                                                            if (batch.source == "PURCHASE") {
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                    InfoTileV9("المورد", batch.supplierName ?: "-", Modifier.weight(1f))
+                                                                    InfoTileV9("فاتورة المورد", batch.supplierInvoiceNo ?: "-", Modifier.weight(1f))
+                                                                }
+                                                                batch.invoiceDate?.let { date ->
+                                                                    Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
+                                                                }
                                                             }
                                                         }
                                                     }
