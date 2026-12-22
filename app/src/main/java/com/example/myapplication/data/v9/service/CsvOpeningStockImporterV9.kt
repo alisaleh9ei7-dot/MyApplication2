@@ -371,33 +371,70 @@ class CsvOpeningStockImporterV9(
         val rows = mutableListOf<List<String>>()
         val row = mutableListOf<String>()
         val cell = StringBuilder()
-        var quoted = false
+        var inQuotes = false
+        var afterClosingQuote = false
+        var malformedRecord = false
+        var recordNumber = 1
+
+        fun finishField() {
+            row += cell.toString()
+            cell.setLength(0)
+            afterClosingQuote = false
+        }
+
+        fun finishRecord() {
+            finishField()
+            if (!malformedRecord && row.any { it.isNotEmpty() }) rows += row.toList()
+            row.clear()
+            malformedRecord = false
+            recordNumber++
+        }
+
         var i = 0
         while (i < text.length) {
             val ch = text[i]
             when {
-                ch == '"' && quoted && i + 1 < text.length && text[i + 1] == '"' -> {
-                    cell.append('"'); i++
+                inQuotes && ch == '"' && i + 1 < text.length && text[i + 1] == '"' -> {
+                    cell.append('"')
+                    i++
                 }
-                ch == '"' -> quoted = !quoted
-                ch == ',' && !quoted -> {
-                    row += cell.toString(); cell.setLength(0)
+                inQuotes && ch == '"' -> {
+                    inQuotes = false
+                    afterClosingQuote = true
                 }
-                (ch == '\n' || ch == '\r') && !quoted -> {
-                    row += cell.toString(); cell.setLength(0)
-                    if (row.any { it.isNotEmpty() }) rows += row.toList()
-                    row.clear()
+                inQuotes -> cell.append(ch)
+                afterClosingQuote && ch == ',' -> finishField()
+                afterClosingQuote && (ch == '\n' || ch == '\r') -> {
+                    finishRecord()
                     if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
+                }
+                afterClosingQuote -> {
+                    errors += "$label: السجل $recordNumber يحتوي أحرفاً بعد إغلاق حقل مقتبس."
+                    malformedRecord = true
+                    afterClosingQuote = false
+                    cell.append(ch)
+                }
+                ch == ',' -> finishField()
+                ch == '\n' || ch == '\r' -> {
+                    finishRecord()
+                    if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++
+                }
+                ch == '"' && cell.isEmpty() -> inQuotes = true
+                ch == '"' -> {
+                    errors += "$label: السجل $recordNumber يحتوي اقتباساً داخل حقل غير مقتبس."
+                    malformedRecord = true
+                    cell.append(ch)
                 }
                 else -> cell.append(ch)
             }
             i++
         }
-        if (quoted) errors += "$label: يوجد اقتباس CSV غير مغلق."
-        if (cell.isNotEmpty() || row.isNotEmpty()) {
-            row += cell.toString()
-            if (row.any { it.isNotEmpty() }) rows += row.toList()
+
+        if (inQuotes) {
+            errors += "$label: السجل $recordNumber يحتوي اقتباس CSV غير مغلق."
+            malformedRecord = true
         }
+        if (cell.isNotEmpty() || row.isNotEmpty() || afterClosingQuote) finishRecord()
         if (rows.isEmpty()) errors += "$label: الملف فارغ."
         return rows
     }
