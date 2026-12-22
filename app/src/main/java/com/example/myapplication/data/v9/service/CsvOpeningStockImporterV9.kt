@@ -254,8 +254,12 @@ class CsvOpeningStockImporterV9(
     }
 
     /** Returns null only when every application table is empty. */
-    fun emptyDatabaseError(): String? = runCatching { ensureEmptyDatabase() }
-        .exceptionOrNull()?.message
+    fun emptyDatabaseError(): String? = try {
+        ensureEmptyDatabase()
+        null
+    } catch (failure: Exception) {
+        failure.message ?: "تعذر التحقق من خلو قاعدة V9."
+    }
 
     /** Refuse import if any application table already contains data, not only stock tables. */
     private fun ensureEmptyDatabase() {
@@ -273,7 +277,7 @@ class CsvOpeningStockImporterV9(
         }
         val populated = tables.filter { table -> count(table) > 0L }
         check(populated.isEmpty()) {
-            "CSV pilot import requires an empty V9 database; non-empty tables: ${populated.joinToString()}"
+            "يتطلب استيراد CSV قاعدة V9 فارغة؛ الجداول غير الفارغة: ${populated.joinToString()}"
         }
     }
 
