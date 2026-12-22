@@ -110,9 +110,13 @@ class ItemServiceV9Test {
         )
         assertEquals(
             ItemSaveResultV9.InvalidSalePrice,
-            service.create(ItemDraftV9("Unrounded Price", boxSalePrice = 12_000L))
+            service.create(ItemDraftV9("Zero Price", boxSalePrice = 0L))
         )
-        assertTrue(database.itemDao().search("", true, 20).isEmpty())
+        val exactPrice = service.create(
+            ItemDraftV9("Exact Price", boxSalePrice = 12_345L)
+        ) as ItemSaveResultV9.Saved
+        assertEquals(12_345L, database.itemDao().getById(exactPrice.itemId)!!.boxSalePrice)
+        assertEquals(1, database.itemDao().search("", true, 20).size)
     }
 
     private fun newDatabase(): PharmacyDatabaseV9 {
