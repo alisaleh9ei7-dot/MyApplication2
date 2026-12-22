@@ -3,12 +3,14 @@ package com.example.myapplication.data.v9.service
 import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
+import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.StockMovementEntity
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -119,7 +121,21 @@ class CsvOpeningStockImporterV9(
             errors += "الدفعة ${it.sourceId}: لا يمكن ربطها بصنف."
         }
 
-        val total = batches.sumOf { it.qtyBoxes }
+        val now = clock.nowMillis()
+        if (now < 0L) {
+            errors += "ساعة الجهاز غير صالحة."
+        } else {
+            val today = Instant.ofEpochMilli(now).atZone(clock.timeZone().toZoneId()).toLocalDate().toEpochDay()
+            if (batches.any { it.expiryEpochDay < today }) {
+                errors += "توجد دفعة بتاريخ صلاحية سابق لليوم."
+            }
+        }
+        val total = try {
+            batches.fold(0L) { sum, batch -> Math.addExact(sum, batch.qtyBoxes) }
+        } catch (_: ArithmeticException) {
+            errors += "إجمالي الكميات يتجاوز الحد المسموح."
+            0L
+        }
         if (items.isEmpty()) errors += "ملف الأصناف فارغ."
         if (batches.isEmpty()) errors += "ملف الدفعات فارغ."
         warnings += "ستُنشأ الدفعات كمخزون افتتاحي؛ لن تُنشأ فواتير شراء أو مبيعات تاريخية."
@@ -194,6 +210,10 @@ class CsvOpeningStockImporterV9(
                         note = "CSV pilot import"
                     )
                 )
+            }
+            val verification = DatabaseVerifierV9.verify(database.openHelper.writableDatabase)
+            check(verification.isValid) {
+                "Imported pilot database failed verification: ${verification.errors.joinToString()}"
             }
             CsvOpeningStockImportResultV9(
                 importedItems = preview.items.size,
