@@ -90,7 +90,7 @@ class CsvOpeningStockImporterV9(
                 errors += "الدفعة ${batch.sourceId}: معرف الصنف غير موجود."
             }
             if (batch.qtyBoxes <= 0L) errors += "الدفعة ${batch.sourceId}: الكمية يجب أن تكون علبة واحدة على الأقل."
-            if (batch.remainingCost < 0L || batch.unitCost < 0L) {
+            if (batch.remainingCost < 0L || batch.sourceUnitCost < 0L) {
                 errors += "الدفعة ${batch.sourceId}: التكلفة لا يمكن أن تكون سالبة."
             }
             if (batch.sourceUnitCost < 0L) {
