@@ -1,0 +1,120 @@
+package com.example.myapplication.data.v9.service
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.myapplication.core.FixedAppClock
+import com.example.myapplication.data.v9.db.DatabaseTriggersV9
+import com.example.myapplication.data.v9.db.DatabaseVerifierV9
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.TimeZone
+
+@RunWith(AndroidJUnit4::class)
+class CsvOpeningStockImporterV9Test {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val dbName = "v9_csv_opening_stock_pilot_test.db"
+    private val now = 1_800_000_000_000L
+    private var db: PharmacyDatabaseV9? = null
+
+    @After
+    fun tearDown() {
+        db?.close()
+        db = null
+        context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun invalidSalePriceIsReportedAndNeverWritten() = runBlocking {
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(itemsCsv(price = 810_000L), batchesCsv(price = 810_000L))
+
+        assertFalse(preview.canImport)
+        assertTrue(preview.errors.any { it.contains("مضاعفات 25") })
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM items"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
+        assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
+    }
+
+    @Test
+    fun validPreviewImportsOnlyOpeningBatchesAndPassesVerifier() = runBlocking {
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(itemsCsv(price = 100_000L), batchesCsv(price = 100_000L))
+
+        assertTrue(preview.errors.joinToString(), preview.canImport)
+        assertEquals(1, preview.itemCount)
+        assertEquals(1, preview.batchCount)
+        assertEquals(2L, preview.totalQtyBoxes)
+
+        val result = importer.apply(preview)
+        assertEquals(1, result.importedItems)
+        assertEquals(1, result.importedBatches)
+        assertEquals(2L, result.totalQtyBoxes)
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM items"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM batches WHERE source = 'OPENING'"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'OPENING'"))
+        assertEquals(2L, scalar(database, "SELECT qtyRemaining FROM batches"))
+        assertEquals(100_000L, scalar(database, "SELECT costRemaining FROM batches"))
+        assertEquals(1L, scalar(database, "SELECT baseUnitsPerBox FROM batches"))
+        assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
+    }
+
+    @Test
+    fun secondApplyIsRejectedBecausePilotDatabaseIsNoLongerEmpty() = runBlocking {
+        val database = newDatabase()
+        val importer = importer(database)
+        val preview = importer.preview(itemsCsv(price = 100_000L), batchesCsv(price = 100_000L))
+        assertTrue(preview.canImport)
+        importer.apply(preview)
+
+        var rejected = false
+        try {
+            importer.apply(preview)
+        } catch (_: IllegalStateException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM items"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM batches"))
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
+    }
+
+    private fun importer(database: PharmacyDatabaseV9) = CsvOpeningStockImporterV9(
+        database,
+        FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+    )
+
+    private fun newDatabase(): PharmacyDatabaseV9 {
+        context.deleteDatabase(dbName)
+        return Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+            .also {
+                db = it
+                DatabaseTriggersV9.ensureTriggers(it.openHelper.writableDatabase)
+            }
+    }
+
+    private fun itemsCsv(price: Long) = """source_item_id,tradeName,dosageForm,company,category,barcode,requiresPrescription,stripsPerBox,boxSalePrice_scaled,reorderLevel_boxes,requiresExpiry,source_qty_boxes
+TEST-001,Test item,Tablet,TestCo,Category,,false,,$price,0,false,2
+"""
+
+    private fun batchesCsv(price: Long) = """source_batch_id,source_item_id,qty_boxes,remaining_cost_scaled,expiry_date,source_unit_cost,source_sale_price
+TEST-001-B1,TEST-001,2,100000,2030-01-31,50000,$price
+"""
+
+    private fun scalar(database: PharmacyDatabaseV9, query: String): Long =
+        database.openHelper.writableDatabase.query(query).use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+}
