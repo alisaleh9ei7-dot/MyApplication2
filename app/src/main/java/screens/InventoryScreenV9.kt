@@ -35,6 +35,7 @@ import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.service.OpeningStockResultV9
 import com.example.myapplication.data.v9.service.OpeningStockServiceV9
 import com.example.myapplication.data.v9.service.StockOutReasonV9
@@ -42,6 +43,9 @@ import com.example.myapplication.data.v9.service.StockOutResultV9
 import com.example.myapplication.data.v9.service.StockOutServiceV9
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun InventoryScreenV9(database: PharmacyDatabaseV9) {
@@ -49,10 +53,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
     val catalog by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
+    val movementHistory by remember(database) { database.stockMovementDao().observeHistory() }.collectAsState(initial = emptyList())
     val activeItems = remember(catalog) { catalog.filter { it.isActive } }
     val scope = rememberCoroutineScope()
 
     var search by rememberSaveable { mutableStateOf("") }
+    var showMovementHistory by rememberSaveable { mutableStateOf(false) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
     var showOpeningForm by rememberSaveable { mutableStateOf(false) }
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -78,6 +84,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 it.strength.contains(query, ignoreCase = true) ||
                 it.company.contains(query, ignoreCase = true) ||
                 (it.location?.contains(query, ignoreCase = true) == true)
+        }
+    }
+    val filteredMovements = remember(movementHistory, search) {
+        val query = search.trim()
+        if (query.isEmpty()) movementHistory else movementHistory.filter {
+            it.itemName.contains(query, ignoreCase = true)
         }
     }
     val totalBoxes = inventory.sumOf { it.qtyRemaining }
@@ -257,6 +269,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             Button(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
             Button(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
         }
+        TextButton(onClick = {
+            showMovementHistory = !showMovementHistory
+            search = ""
+        }) {
+            Text(if (showMovementHistory) "العودة إلى المخزون" else "سجل الحركات")
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             SummaryCardV9("إجمالي العلب", totalBoxes.toString(), Modifier.weight(1f))
@@ -270,7 +288,51 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             singleLine = true,
             label = { Text("ابحث عن صنف") }
         )
-        if (filtered.isEmpty()) {
+        if (showMovementHistory) {
+            if (filteredMovements.isEmpty()) {
+                Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(
+                        if (movementHistory.isEmpty()) "لا توجد حركات مخزون مسجلة." else "لا توجد حركات مطابقة للبحث.",
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filteredMovements, key = { it.movementId }) { movement ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(movement.itemName, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${movementTypeLabelV9(movement.type)} • ${formatMovementDateV9(movement.movementDate)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "الكمية: ${if (movement.qtyDelta > 0L) "+" else ""}${movement.qtyDelta} علبة",
+                                    fontWeight = FontWeight.Medium
+                                )
+                                movement.reason?.let {
+                                    Text("السبب: ${stockOutReasonLabelV9(it)}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                movement.note?.takeIf { it.isNotBlank() }?.let {
+                                    Text("ملاحظة: $it", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (filtered.isEmpty()) {
             Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Text(
                     if (inventory.isEmpty()) "لا توجد أرصدة مخزون مسجلة في قاعدة V9." else "لا توجد أصناف مطابقة للبحث.",
@@ -330,6 +392,29 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 }
+
+private fun movementTypeLabelV9(type: MovementType): String = when (type) {
+    MovementType.OPENING -> "رصيد افتتاحي"
+    MovementType.PURCHASE -> "شراء"
+    MovementType.SALE -> "بيع"
+    MovementType.SALE_CANCEL -> "إلغاء بيع"
+    MovementType.CUSTOMER_RETURN -> "مرتجع زبون"
+    MovementType.STOCK_OUT -> "شطب"
+    MovementType.PURCHASE_CORRECTION -> "تصحيح شراء"
+}
+
+private fun stockOutReasonLabelV9(reason: String): String = when (reason) {
+    "EXPIRED" -> "منتهي الصلاحية"
+    "DAMAGED" -> "تالف"
+    "ENTRY_ERROR" -> "خطأ إدخال"
+    else -> reason
+}
+
+private fun formatMovementDateV9(millis: Long): String = runCatching {
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(millis))
+}.getOrDefault("-")
 
 @Composable
 private fun SummaryCardV9(label: String, value: String, modifier: Modifier = Modifier) {
