@@ -169,7 +169,7 @@ class CsvOpeningStockImporterV9Test {
     @Test
     fun rowsWithExtraColumnsAreRejected() {
         val malformedItems = itemsCsv(price = 100_000L)
-            .replace("false,2", "false,2,UNEXPECTED")
+            .replace("100000,0,false,2", "100000,0,false,2,UNEXPECTED")
         val preview = importer(newDatabase()).preview(
             malformedItems,
             batchesCsv(price = 100_000L)
