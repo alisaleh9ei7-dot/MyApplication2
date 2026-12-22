@@ -263,11 +263,17 @@ class CsvOpeningStockImporterV9(
             "requiresPrescription", "stripsPerBox", "boxSalePrice_scaled", "reorderLevel_boxes",
             "requiresExpiry", "source_qty_boxes"
         )
-        required.filter { it !in header }.forEach { errors += "ملف الأصناف: العمود المطلوب غير موجود: $it" }
-        if (required.any { it !in header }) return emptyList()
+        validateHeader(header, "الأصناف", required, errors)
+        if (required.any { it !in header } || header.any { it.isBlank() } ||
+            header.size != header.distinct().size
+        ) return emptyList()
         return rows.drop(1).mapIndexedNotNull { index, values ->
             val rowNo = index + 2
-            val row = header.zip(values + List((header.size - values.size).coerceAtLeast(0)) { "" }).toMap()
+            if (values.size != header.size) {
+                errors += "ملف الأصناف، السطر $rowNo: عدد الأعمدة لا يطابق عدد أعمدة العنوان."
+                return@mapIndexedNotNull null
+            }
+            val row = header.zip(values).toMap()
             fun long(key: String): Long? = row[key]?.trim()?.toLongOrNull()
             val id = row["source_item_id"].orEmpty().trim()
             val name = row["tradeName"].orEmpty().trim()
@@ -308,11 +314,17 @@ class CsvOpeningStockImporterV9(
             "source_batch_id", "source_item_id", "qty_boxes", "remaining_cost_scaled",
             "expiry_date", "source_unit_cost", "source_sale_price"
         )
-        required.filter { it !in header }.forEach { errors += "ملف الدفعات: العمود المطلوب غير موجود: $it" }
-        if (required.any { it !in header }) return emptyList()
+        validateHeader(header, "الدفعات", required, errors)
+        if (required.any { it !in header } || header.any { it.isBlank() } ||
+            header.size != header.distinct().size
+        ) return emptyList()
         return rows.drop(1).mapIndexedNotNull { index, values ->
             val rowNo = index + 2
-            val row = header.zip(values + List((header.size - values.size).coerceAtLeast(0)) { "" }).toMap()
+            if (values.size != header.size) {
+                errors += "ملف الدفعات، السطر $rowNo: عدد الأعمدة لا يطابق عدد أعمدة العنوان."
+                return@mapIndexedNotNull null
+            }
+            val row = header.zip(values).toMap()
             val id = row["source_batch_id"].orEmpty().trim()
             val itemId = row["source_item_id"].orEmpty().trim()
             val qty = row["qty_boxes"]?.trim()?.toLongOrNull()
@@ -328,6 +340,23 @@ class CsvOpeningStockImporterV9(
             } else {
                 CsvBatchV9(id, itemId, qty, cost, unitCost, salePrice, expiry.toEpochDay())
             }
+        }
+    }
+
+    private fun validateHeader(
+        header: List<String>,
+        label: String,
+        required: List<String>,
+        errors: MutableList<String>
+    ) {
+        if (header.any { it.isBlank() }) {
+            errors += "ملف $label: توجد تسمية عمود فارغة."
+        }
+        if (header.size != header.distinct().size) {
+            errors += "ملف $label: توجد أسماء أعمدة مكررة."
+        }
+        required.filter { it !in header }.forEach {
+            errors += "ملف $label: العمود المطلوب غير موجود: $it"
         }
     }
 
