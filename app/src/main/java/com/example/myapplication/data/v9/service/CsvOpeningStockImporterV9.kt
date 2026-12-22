@@ -10,6 +10,7 @@ import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.StockMovementEntity
+import java.math.BigInteger
 import java.time.Instant
 import java.time.LocalDate
 
@@ -55,7 +56,7 @@ internal data class CsvBatchV9(
     val itemSourceId: String,
     val qtyBoxes: Long,
     val remainingCost: Long,
-    val unitCost: Long,
+    val sourceUnitCost: Long,
     val salePrice: Long,
     val expiryEpochDay: Long
 )
@@ -92,9 +93,8 @@ class CsvOpeningStockImporterV9(
             if (batch.remainingCost < 0L || batch.unitCost < 0L) {
                 errors += "الدفعة ${batch.sourceId}: التكلفة لا يمكن أن تكون سالبة."
             }
-            val expectedCost = runCatching { Math.multiplyExact(batch.qtyBoxes, batch.unitCost) }.getOrNull()
-            if (expectedCost == null || expectedCost != batch.remainingCost) {
-                errors += "الدفعة ${batch.sourceId}: التكلفة المتبقية لا تطابق الكمية × تكلفة العلبة."
+            if (batch.sourceUnitCost < 0L) {
+                errors += "الدفعة ${batch.sourceId}: تكلفة العلبة المصدرية لا يمكن أن تكون سالبة."
             }
         }
 
@@ -140,6 +140,7 @@ class CsvOpeningStockImporterV9(
         if (items.isEmpty()) errors += "ملف الأصناف فارغ."
         if (batches.isEmpty()) errors += "ملف الدفعات فارغ."
         warnings += "ستُنشأ الدفعات كمخزون افتتاحي؛ لن تُنشأ فواتير شراء أو مبيعات تاريخية."
+        warnings += "التكلفة المتبقية هي القيمة المحاسبية المعتمدة؛ تكلفة العلبة المعروضة تُشتق منها بقسمة صحيحة على الكمية."
         warnings += "يجب تشغيل الاستيراد على قاعدة اختبار منفصلة وفارغة، وليس على قاعدة Daily."
         return CsvOpeningStockPreviewV9(
             itemCount = items.size,
@@ -155,9 +156,7 @@ class CsvOpeningStockImporterV9(
     suspend fun apply(preview: CsvOpeningStockPreviewV9): CsvOpeningStockImportResultV9 {
         require(preview.canImport) { "CSV preview contains validation errors." }
         return database.withTransaction {
-            check(count("items") == 0L && count("batches") == 0L && count("stock_movements") == 0L) {
-                "CSV pilot import requires an empty V9 database."
-            }
+            ensureEmptyDatabase()
             val now = clock.nowMillis()
             check(now >= 0L) { "Invalid application clock." }
 
@@ -191,7 +190,9 @@ class CsvOpeningStockImporterV9(
                         qtyReceived = row.qtyBoxes,
                         qtyRemaining = row.qtyBoxes,
                         costRemaining = row.remainingCost,
-                        unitCost = row.unitCost,
+                        unitCost = BigInteger.valueOf(row.remainingCost)
+                            .divide(BigInteger.valueOf(row.qtyBoxes))
+                            .longValueExact(),
                         costIsEstimated = false,
                         salePrice = row.salePrice,
                         expiryDate = row.expiryEpochDay,
@@ -224,11 +225,33 @@ class CsvOpeningStockImporterV9(
         }
     }
 
-    private fun count(table: String): Long =
-        database.openHelper.writableDatabase.query("SELECT COUNT(*) FROM $table").use {
+    /** Refuse import if any application table already contains data, not only stock tables. */
+    private fun ensureEmptyDatabase() {
+        val sqlite = database.openHelper.writableDatabase
+        val internalTables = setOf("android_metadata", "room_master_table", "sqlite_sequence")
+        val tables = sqlite.query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(0)
+                    if (name !in internalTables) add(name)
+                }
+            }
+        }
+        val populated = tables.filter { table -> count(table) > 0L }
+        check(populated.isEmpty()) {
+            "CSV pilot import requires an empty V9 database; non-empty tables: ${populated.joinToString()}"
+        }
+    }
+
+    private fun count(table: String): Long {
+        val escapedTable = table.replace("\"", "\"\"")
+        return database.openHelper.writableDatabase.query("SELECT COUNT(*) FROM \"$escapedTable\"").use {
             check(it.moveToFirst())
             it.getLong(0)
         }
+    }
 
     private fun parseItems(csv: String, errors: MutableList<String>): List<CsvItemV9> {
         val rows = parseCsv(csv, "الأصناف", errors)
