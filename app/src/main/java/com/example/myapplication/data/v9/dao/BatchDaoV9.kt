@@ -18,6 +18,30 @@ data class InventoryStockRowV9(
     val batchCount: Int
 )
 
+
+data class InventoryBatchDetailRowV9(
+    val batchId: Long,
+    val itemId: Long,
+    val source: String,
+    val qtyReceived: Long,
+    val qtyRemaining: Long,
+    val qtySupplierReturned: Long,
+    val costRemaining: Long,
+    val unitCost: Long,
+    val costIsEstimated: Boolean,
+    val salePrice: Long?,
+    val expiryDate: Long?,
+    val receivedAt: Long,
+    val isSellable: Boolean,
+    val supplierInvoiceNo: String?,
+    val invoiceDate: Long?,
+    val supplierName: String?,
+    val paidBoxes: Long?,
+    val freeBoxes: Long?,
+    val unitPurchasePrice: Long?,
+    val lineTotal: Long?
+)
+
 @Dao
 interface BatchDaoV9 {
     @Insert
@@ -39,6 +63,25 @@ interface BatchDaoV9 {
         ORDER BY i.tradeName COLLATE NOCASE, i.itemId
     """)
     fun observeInventory(): Flow<List<InventoryStockRowV9>>
+
+    @Query("""
+        SELECT b.batchId AS batchId, b.itemId AS itemId, b.source AS source,
+            b.qtyReceived AS qtyReceived, b.qtyRemaining AS qtyRemaining,
+            b.qtySupplierReturned AS qtySupplierReturned, b.costRemaining AS costRemaining,
+            b.unitCost AS unitCost, b.costIsEstimated AS costIsEstimated,
+            b.salePrice AS salePrice, b.expiryDate AS expiryDate,
+            b.receivedAt AS receivedAt, b.isSellable AS isSellable,
+            pi.supplierInvoiceNo AS supplierInvoiceNo, pi.invoiceDate AS invoiceDate,
+            s.name AS supplierName, pl.paidBoxes AS paidBoxes, pl.freeBoxes AS freeBoxes,
+            pl.unitPurchasePrice AS unitPurchasePrice, pl.lineTotal AS lineTotal
+        FROM batches b
+        LEFT JOIN purchase_lines pl ON pl.lineId = b.purchaseLineId
+        LEFT JOIN purchase_invoices pi ON pi.purchaseId = pl.purchaseId
+        LEFT JOIN suppliers s ON s.supplierId = pi.supplierId
+        ORDER BY b.itemId, b.receivedAt DESC, b.batchId DESC
+    """)
+    fun observeBatchDetails(): Flow<List<InventoryBatchDetailRowV9>>
+
     @Query("SELECT * FROM batches WHERE batchId = :batchId LIMIT 1")
     suspend fun getById(batchId: Long): BatchEntity?
 
