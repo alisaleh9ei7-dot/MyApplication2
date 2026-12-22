@@ -1,10 +1,17 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,6 +21,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -28,9 +37,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
@@ -59,6 +70,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val scope = rememberCoroutineScope()
 
     var search by rememberSaveable { mutableStateOf("") }
+    var selectedSort by rememberSaveable { mutableStateOf(InventorySortOptionV9.ALPHABETICAL) }
     var showMovementHistory by rememberSaveable { mutableStateOf(false) }
     var expandedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
@@ -79,13 +91,35 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val filtered = remember(inventory, search) {
+    val todayEpochDay = remember { LocalDate.now().toEpochDay() }
+    val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+    val totalBoxes = inventory.sumOf { it.qtyRemaining }
+    val lowStockCount = inventory.count {
+        val threshold = if (it.reorderLevel > 0L) it.reorderLevel else defaultThreshold
+        it.qtyRemaining <= threshold
+    }
+    val inventoryValue = batchDetails.sumOf { it.costRemaining }
+    val filtered = remember(inventory, search, selectedSort, defaultThreshold, todayEpochDay) {
         val query = search.trim()
-        if (query.isEmpty()) inventory else inventory.filter {
+        val matching = inventory.filter {
             it.tradeName.contains(query, ignoreCase = true) ||
                 it.strength.contains(query, ignoreCase = true) ||
                 it.company.contains(query, ignoreCase = true) ||
                 (it.location?.contains(query, ignoreCase = true) == true)
+        }
+        when (selectedSort) {
+            InventorySortOptionV9.ALPHABETICAL -> matching.sortedBy { it.tradeName.lowercase() }
+            InventorySortOptionV9.LOWEST_STOCK -> matching.sortedBy { it.qtyRemaining }
+            InventorySortOptionV9.HIGHEST_STOCK -> matching.sortedByDescending { it.qtyRemaining }
+            InventorySortOptionV9.LOW_STOCK -> matching.filter {
+                it.qtyRemaining <= (if (it.reorderLevel > 0L) it.reorderLevel else defaultThreshold)
+            }.sortedBy { it.qtyRemaining }
+            InventorySortOptionV9.EXPIRING_SOON -> matching.filter {
+                it.earliestExpiryDate != null && it.earliestExpiryDate in todayEpochDay..(todayEpochDay + 30)
+            }.sortedBy { it.earliestExpiryDate }
+            InventorySortOptionV9.EXPIRED -> matching.filter {
+                it.earliestExpiryDate != null && it.earliestExpiryDate < todayEpochDay
+            }.sortedBy { it.earliestExpiryDate }
         }
     }
     val filteredMovements = remember(movementHistory, search) {
@@ -94,9 +128,6 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             it.itemName.contains(query, ignoreCase = true)
         }
     }
-    val totalBoxes = inventory.sumOf { it.qtyRemaining }
-    val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
-    val lowStockCount = inventory.count { val threshold = if (it.reorderLevel > 0L) it.reorderLevel else defaultThreshold; it.qtyRemaining <= threshold }
 
     if (showOpeningPicker) {
         AlertDialog(
@@ -263,33 +294,56 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text("المخزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
-            Button(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
-        }
-        TextButton(onClick = {
-            showMovementHistory = !showMovementHistory
-            search = ""
-        }) {
-            Text(if (showMovementHistory) "العودة إلى المخزون" else "سجل الحركات")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
-            SummaryCardV9("إجمالي العلب", totalBoxes.toString(), Modifier.weight(1f))
-            SummaryCardV9("نواقص", lowStockCount.toString(), Modifier.weight(1f))
-        }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("ابحث عن صنف") }
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("المخزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
+                TextButton(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
+            InventoryStatCardV9("الكميات", totalBoxes.toString(), Modifier.weight(1f))
+            InventoryStatCardV9("قيمة المخزون", Money.format(inventoryValue), Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.weight(1.45f),
+                singleLine = true,
+                label = { Text("بحث بالاسم أو الشركة", maxLines = 1) }
+            )
+            InventorySortDropdownV9(
+                selected = selectedSort,
+                onSelected = { selectedSort = it },
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+            TextButton(onClick = {
+                showMovementHistory = !showMovementHistory
+                search = ""
+            }) {
+                Text(if (showMovementHistory) "العودة للمخزون" else "سجل الحركات")
+            }
+        }
         if (showMovementHistory) {
             if (filteredMovements.isEmpty()) {
                 Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
@@ -352,98 +406,120 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     val itemBatches = batchDetails.filter { it.itemId == item.itemId }
                     val expanded = expandedItemId == item.itemId
                     val itemThreshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
+                    val isExpired = item.earliestExpiryDate != null && item.earliestExpiryDate < todayEpochDay
+                    val statusColor = when {
+                        item.qtyRemaining == 0L || isExpired -> Color(0xFFD65353)
+                        item.qtyRemaining <= itemThreshold -> Color(0xFFE8A23A)
+                        else -> Color(0xFF3D956B)
+                    }
+                    val latestBatch = itemBatches.firstOrNull()
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item.tradeName, fontWeight = FontWeight.Bold)
-                                    val details = listOf(item.strength, item.company).filter { it.isNotBlank() }.joinToString(" • ")
-                                    if (details.isNotBlank()) {
-                                        Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                                Text(
-                                    "${item.qtyRemaining} علبة",
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (item.qtyRemaining <= itemThreshold)
-                                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("الدفعات: ${item.batchCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                item.earliestExpiryDate?.let { expiry ->
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        "أقرب صلاحية: ${runCatching { LocalDate.ofEpochDay(expiry).toString() }.getOrDefault("-")}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            if (item.location != null) Text("الموقع: ${item.location}", style = MaterialTheme.typography.bodySmall)
-                            if (item.qtyRemaining <= itemThreshold) {
-                                Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                            }
-                            TextButton(
-                                onClick = { expandedItemId = if (expanded) null else item.itemId },
-                                modifier = Modifier.fillMaxWidth()
+                        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            Box(
+                                modifier = Modifier.width(5.dp).fillMaxHeight().background(statusColor)
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f).padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(if (expanded) "إخفاء التفاصيل" else "تفاصيل الصنف والدفعات")
-                            }
-                            if (expanded && fullItem != null) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("معلومات الصنف", fontWeight = FontWeight.Bold)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        InfoTileV9("المادة الفعالة", fullItem.activeIngredient.ifBlank { "-" }, Modifier.weight(1f))
-                                        InfoTileV9("الشكل", fullItem.dosageForm.ifBlank { "-" }, Modifier.weight(1f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            item.tradeName,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val details = listOf(item.strength, item.company).filter { it.isNotBlank() }.joinToString(" • ")
+                                        if (details.isNotBlank()) {
+                                            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        InfoTileV9("سعر بيع العلبة", fullItem.boxSalePrice?.let { Money.format(it) } ?: "-", Modifier.weight(1f))
-                                        InfoTileV9("الموقع", fullItem.location?.takeIf { it.isNotBlank() } ?: "-", Modifier.weight(1f))
+                                    item.earliestExpiryDate?.let { expiry ->
+                                        Text(
+                                            "الصلاحية: ${runCatching { LocalDate.ofEpochDay(expiry).toString().take(7) }.getOrDefault("-")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isExpired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
+                                        )
                                     }
-                                    Text("الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
-                                    if (itemBatches.isEmpty()) {
-                                        Text("لا توجد دفعات مسجلة لهذا الصنف.", style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        itemBatches.forEach { batch ->
-                                            Card(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                }
+                                Surface(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)) {}
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        expandedItemId = if (expanded) null else item.itemId
+                                    },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                    InventoryMetricV9("الطلب", "${itemThreshold}", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                                    InventoryMetricV9("النت", latestBatch?.let { Money.format(it.unitCost) } ?: "-", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                                    InventoryMetricV9("البيع", fullItem?.boxSalePrice?.let { Money.format(it) } ?: "-", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                    Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
+                                }
+                                if (item.qtyRemaining <= itemThreshold) {
+                                    Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (expanded && fullItem != null) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InfoTileV9("المادة الفعالة", fullItem.activeIngredient.ifBlank { "-" }, Modifier.weight(1f))
+                                            InfoTileV9("الشكل", fullItem.dosageForm.ifBlank { "-" }, Modifier.weight(1f))
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            InfoTileV9("الشركة", fullItem.company.ifBlank { "-" }, Modifier.weight(1f))
+                                            InfoTileV9("الموقع", fullItem.location?.takeIf { it.isNotBlank() } ?: "-", Modifier.weight(1f))
+                                        }
+                                        Text("الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
+                                        if (itemBatches.isEmpty()) {
+                                            Text("لا توجد دفعات مسجلة لهذا الصنف.", style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            itemBatches.forEach { batch ->
+                                                Card(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                                 ) {
-                                                    Text(
-                                                        "دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}",
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        InfoTileV9("المستلم", "${batch.qtyReceived} علبة", Modifier.weight(1f))
-                                                        InfoTileV9("المتبقي", "${batch.qtyRemaining} علبة", Modifier.weight(1f))
-                                                    }
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        InfoTileV9(
-                                                            "الصلاحية",
-                                                            batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
-                                                            Modifier.weight(1f)
-                                                        )
-                                                        InfoTileV9(
-                                                            if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                            Money.format(batch.unitCost),
-                                                            Modifier.weight(1f)
-                                                        )
-                                                    }
-                                                    if (batch.source == "PURCHASE") {
+                                                    Column(
+                                                        modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Text("دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
                                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            InfoTileV9("المورد", batch.supplierName ?: "-", Modifier.weight(1f))
-                                                            InfoTileV9("رقم الفاتورة", batch.supplierInvoiceNo ?: "-", Modifier.weight(1f))
+                                                            InfoTileV9("المستلم", "${batch.qtyReceived}", Modifier.weight(1f))
+                                                            InfoTileV9("المتبقي", "${batch.qtyRemaining}", Modifier.weight(1f))
+                                                        }
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            InfoTileV9(
+                                                                "الصلاحية",
+                                                                batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
+                                                                Modifier.weight(1f)
+                                                            )
+                                                            InfoTileV9(
+                                                                if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                                Money.format(batch.unitCost),
+                                                                Modifier.weight(1f)
+                                                            )
+                                                        }
+                                                        if (batch.source == "PURCHASE") {
+                                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                InfoTileV9("المورد", batch.supplierName ?: "-", Modifier.weight(1f))
+                                                                InfoTileV9("فاتورة المورد", batch.supplierInvoiceNo ?: "-", Modifier.weight(1f))
+                                                            }
+                                                            batch.invoiceDate?.let { date ->
+                                                                Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -518,5 +594,77 @@ private fun SummaryCardV9(label: String, value: String, modifier: Modifier = Mod
             Text(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+private enum class InventorySortOptionV9(val label: String) {
+    ALPHABETICAL("أبجدي (أ-ي)"),
+    LOWEST_STOCK("الأقل كمية"),
+    HIGHEST_STOCK("الأكثر كمية"),
+    EXPIRING_SOON("قاربت على الانتهاء"),
+    EXPIRED("منتهية الصلاحية"),
+    LOW_STOCK("نواقص فقط")
+}
+
+@Composable
+private fun InventorySortDropdownV9(
+    selected: InventorySortOptionV9,
+    onSelected: (InventorySortOptionV9) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = selected.label,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("ترتيب") }
+        )
+        Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            InventorySortOptionV9.values().forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSelected(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InventoryStatCardV9(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun InventoryMetricV9(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1)
     }
 }
