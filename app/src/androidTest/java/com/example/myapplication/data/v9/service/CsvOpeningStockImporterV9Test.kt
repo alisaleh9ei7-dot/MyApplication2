@@ -197,6 +197,45 @@ class CsvOpeningStockImporterV9Test {
         assertTrue(preview.errors.any { it.contains("عدد الأعمدة لا يطابق") })
     }
 
+    @Test
+    fun quoteInsideUnquotedFieldIsRejected() {
+        val malformedItems = itemsCsv(price = 100_000L)
+            .replace("Test item", "Test \"item\"")
+        val preview = importer(newDatabase()).preview(
+            malformedItems,
+            batchesCsv(price = 100_000L)
+        )
+
+        assertFalse(preview.canImport)
+        assertTrue(preview.errors.any { it.contains("اقتباساً داخل حقل غير مقتبس") })
+    }
+
+    @Test
+    fun charactersAfterClosingQuoteAreRejected() {
+        val malformedItems = itemsCsv(price = 100_000L)
+            .replace("Test item", "\"Test item\"suffix")
+        val preview = importer(newDatabase()).preview(
+            malformedItems,
+            batchesCsv(price = 100_000L)
+        )
+
+        assertFalse(preview.canImport)
+        assertTrue(preview.errors.any { it.contains("أحرفاً بعد إغلاق") })
+    }
+
+    @Test
+    fun validQuotedFieldsAndEscapedQuotesAreAccepted() {
+        val validItems = itemsCsv(price = 100_000L)
+            .replace("Test item", "\"Test, \"\"quoted\"\" item\"")
+        val preview = importer(newDatabase()).preview(
+            validItems,
+            batchesCsv(price = 100_000L)
+        )
+
+        assertTrue(preview.errors.joinToString(), preview.canImport)
+        assertEquals("Test, \"quoted\" item", preview.items.single().tradeName)
+    }
+
     private fun importer(database: PharmacyDatabaseV9) = CsvOpeningStockImporterV9(
         database,
         FixedAppClock(now, TimeZone.getTimeZone("UTC"))
