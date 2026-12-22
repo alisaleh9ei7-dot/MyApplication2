@@ -23,6 +23,7 @@ data class CsvOpeningStockPreviewV9 internal constructor(
     val itemCount: Int,
     val batchCount: Int,
     val totalQtyBoxes: Long,
+    val totalCostRemaining: Long,
     val errors: List<String>,
     val warnings: List<String>,
     internal val items: List<CsvItemV9>,
@@ -34,7 +35,8 @@ data class CsvOpeningStockPreviewV9 internal constructor(
 data class CsvOpeningStockImportResultV9(
     val importedItems: Int,
     val importedBatches: Int,
-    val totalQtyBoxes: Long
+    val totalQtyBoxes: Long,
+    val totalCostRemaining: Long
 )
 
 internal data class CsvItemV9(
@@ -122,6 +124,12 @@ class CsvOpeningStockImporterV9(
             errors += "الدفعة ${it.sourceId}: لا يمكن ربطها بصنف."
         }
 
+        val totalCost = try {
+            batches.fold(0L) { sum, batch -> Math.addExact(sum, batch.remainingCost) }
+        } catch (_: ArithmeticException) {
+            errors += "إجمالي التكلفة المتبقية يتجاوز الحد المسموح."
+            0L
+        }
         val now = clock.nowMillis()
         if (now < 0L) {
             errors += "ساعة الجهاز غير صالحة."
@@ -142,11 +150,12 @@ class CsvOpeningStockImporterV9(
         warnings += "ستُنشأ الدفعات كمخزون افتتاحي؛ لن تُنشأ فواتير شراء أو مبيعات تاريخية."
         warnings += "التكلفة المتبقية هي القيمة المحاسبية المعتمدة؛ تكلفة العلبة المعروضة تُشتق منها بقسمة صحيحة على الكمية."
         warnings += "تُحفظ أسعار البيع كما وردت في الملف دون تقريب تلقائي."
-        warnings += "يجب تشغيل الاستيراد على قاعدة اختبار منفصلة وفارغة، وليس على قاعدة Daily."
+        warnings += "تُجرى تجربة أولاً على قاعدة اختبار منفصلة؛ ولا يُنفّذ الاستيراد التشغيلي إلا على قاعدة V9 الفارغة وبعد إنشاء نسخة احتياطية."
         return CsvOpeningStockPreviewV9(
             itemCount = items.size,
             batchCount = batches.size,
             totalQtyBoxes = total,
+            totalCostRemaining = totalCost,
             errors = errors.distinct(),
             warnings = warnings,
             items = items,
@@ -221,10 +230,15 @@ class CsvOpeningStockImporterV9(
             CsvOpeningStockImportResultV9(
                 importedItems = preview.items.size,
                 importedBatches = preview.batches.size,
-                totalQtyBoxes = preview.totalQtyBoxes
+                totalQtyBoxes = preview.totalQtyBoxes,
+                totalCostRemaining = preview.totalCostRemaining
             )
         }
     }
+
+    /** Returns null only when every application table is empty. */
+    fun emptyDatabaseError(): String? = runCatching { ensureEmptyDatabase() }
+        .exceptionOrNull()?.message
 
     /** Refuse import if any application table already contains data, not only stock tables. */
     private fun ensureEmptyDatabase() {
