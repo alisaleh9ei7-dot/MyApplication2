@@ -411,6 +411,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     val expanded = expandedItemId == item.itemId
                     val itemThreshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
                     val isExpired = item.earliestExpiryDate != null && item.earliestExpiryDate < todayEpochDay
+                    val statusLabel = when {
+                        item.qtyRemaining == 0L -> "نفد المخزون"
+                        isExpired -> "توجد دفعة منتهية الصلاحية"
+                        item.qtyRemaining <= itemThreshold -> "مخزون منخفض"
+                        else -> "متوفر"
+                    }
                     val statusColor = when {
                         item.qtyRemaining == 0L || isExpired -> Color(0xFFD65353)
                         item.qtyRemaining <= itemThreshold -> Color(0xFFE8A23A)
@@ -473,9 +479,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     InventoryMetricV9("البيع", fullItem?.boxSalePrice?.let { Money.format(it) } ?: "-", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                                     Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
                                 }
-                                if (item.qtyRemaining <= itemThreshold) {
-                                    Text("وصل إلى حد إعادة الطلب", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                                }
+                                Text(
+                                    statusLabel,
+                                    color = statusColor,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                                 if (expanded && fullItem != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
