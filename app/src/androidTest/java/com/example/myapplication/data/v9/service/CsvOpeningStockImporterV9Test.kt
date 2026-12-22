@@ -153,6 +153,32 @@ class CsvOpeningStockImporterV9Test {
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
     }
 
+    @Test
+    fun duplicateColumnNamesAreRejected() {
+        val malformedItems = itemsCsv(price = 100_000L)
+            .replace("tradeName,dosageForm", "tradeName,tradeName,dosageForm")
+        val preview = importer(newDatabase()).preview(
+            malformedItems,
+            batchesCsv(price = 100_000L)
+        )
+
+        assertFalse(preview.canImport)
+        assertTrue(preview.errors.any { it.contains("أسماء أعمدة مكررة") })
+    }
+
+    @Test
+    fun rowsWithExtraColumnsAreRejected() {
+        val malformedItems = itemsCsv(price = 100_000L)
+            .replace("false,2", "false,2,UNEXPECTED")
+        val preview = importer(newDatabase()).preview(
+            malformedItems,
+            batchesCsv(price = 100_000L)
+        )
+
+        assertFalse(preview.canImport)
+        assertTrue(preview.errors.any { it.contains("عدد الأعمدة لا يطابق") })
+    }
+
     private fun importer(database: PharmacyDatabaseV9) = CsvOpeningStockImporterV9(
         database,
         FixedAppClock(now, TimeZone.getTimeZone("UTC"))
