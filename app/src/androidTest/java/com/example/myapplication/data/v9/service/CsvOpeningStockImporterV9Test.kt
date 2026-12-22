@@ -55,11 +55,13 @@ class CsvOpeningStockImporterV9Test {
         assertEquals(1, preview.itemCount)
         assertEquals(1, preview.batchCount)
         assertEquals(2L, preview.totalQtyBoxes)
+        assertEquals(100_000L, preview.totalCostRemaining)
 
         val result = importer.apply(preview)
         assertEquals(1, result.importedItems)
         assertEquals(1, result.importedBatches)
         assertEquals(2L, result.totalQtyBoxes)
+        assertEquals(100_000L, result.totalCostRemaining)
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM items"))
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM batches WHERE source = 'OPENING'"))
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'OPENING'"))
@@ -81,6 +83,7 @@ class CsvOpeningStockImporterV9Test {
         assertEquals(5, preview.itemCount)
         assertEquals(8, preview.batchCount)
         assertEquals(18L, preview.totalQtyBoxes)
+        assertEquals(2_595_000L, preview.totalCostRemaining)
         assertTrue(preview.errors.joinToString(), preview.canImport)
         assertTrue(preview.errors.isEmpty())
         assertEquals(
@@ -99,6 +102,8 @@ class CsvOpeningStockImporterV9Test {
         assertEquals(5, result.importedItems)
         assertEquals(8, result.importedBatches)
         assertEquals(18L, result.totalQtyBoxes)
+        assertEquals(2_595_000L, result.totalCostRemaining)
+        assertEquals(2_595_000L, scalar(database, "SELECT SUM(costRemaining) FROM batches"))
         assertEquals(5L, scalar(database, "SELECT COUNT(*) FROM items"))
         assertEquals(8L, scalar(database, "SELECT COUNT(*) FROM batches WHERE source = 'OPENING'"))
         assertEquals(8L, scalar(database, "SELECT COUNT(*) FROM stock_movements WHERE type = 'OPENING'"))
@@ -138,6 +143,7 @@ class CsvOpeningStockImporterV9Test {
         database.openHelper.writableDatabase.execSQL(
             "INSERT INTO settings (\"key\", value, description) VALUES ('pilot-test', 'present', 'must block import')"
         )
+        assertTrue(importer.emptyDatabaseError()?.contains("settings") == true)
 
         var rejected = false
         try {

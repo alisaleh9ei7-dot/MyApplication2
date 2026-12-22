@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.screens
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,11 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.SettingEntity
+import com.example.myapplication.data.v9.service.CsvOpeningStockImporterV9
+import com.example.myapplication.data.v9.service.CsvOpeningStockPreviewV9
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
 import com.example.myapplication.data.v9.service.SettingsServiceV9
 import com.example.myapplication.utils.BackupManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 
 @Composable
 fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = null) {
@@ -60,6 +68,46 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
     var saving by rememberSaveable { mutableStateOf(false) }
     var backingUp by rememberSaveable { mutableStateOf(false) }
     var restoring by rememberSaveable { mutableStateOf(false) }
+
+    var itemsCsvText by remember { mutableStateOf("") }
+    var batchesCsvText by remember { mutableStateOf("") }
+    var csvPreview by remember { mutableStateOf<CsvOpeningStockPreviewV9?>(null) }
+    var csvBusy by remember { mutableStateOf(false) }
+    var csvImporting by remember { mutableStateOf(false) }
+    var csvConfirming by remember { mutableStateOf(false) }
+    var csvError by remember { mutableStateOf<String?>(null) }
+    var csvResult by remember { mutableStateOf<String?>(null) }
+
+    fun loadCsv(uri: Uri, onLoaded: (String) -> Unit) {
+        csvBusy = true
+        csvError = null
+        scope.launch {
+            try {
+                val content = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                        ?: error("تعذر فتح ملف CSV.")
+                }
+                onLoaded(content)
+                csvPreview = null
+                csvResult = null
+            } catch (failure: Exception) {
+                csvError = failure.message ?: "تعذر قراءة ملف CSV."
+            } finally {
+                csvBusy = false
+            }
+        }
+    }
+
+    val itemsCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) loadCsv(uri) { itemsCsvText = it } }
+
+    val batchesCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) loadCsv(uri) { batchesCsvText = it } }
+
+    fun formatScaledMoney(value: Long): String =
+        BigDecimal.valueOf(value, 3).stripTrailingZeros().toPlainString()
 
     LaunchedEffect(settings) {
         pharmacyName = settings.find { it.key == "pharmacy_name" }?.value.orEmpty()
@@ -87,6 +135,49 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
                 }
             }
         }
+    }
+
+    if (csvConfirming) {
+        AlertDialog(
+            onDismissRequest = { csvConfirming = false },
+            title = { Text("تأكيد استيراد CSV") },
+            text = { Text("سيُنشئ التطبيق نسخة احتياطية من قاعدة V9 أولاً، ثم يستورد الأصناف والدفعات في معاملة واحدة. لن يتم الاستيراد إذا فشل النسخ الاحتياطي أو لم تعد القاعدة فارغة.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !csvImporting,
+                    onClick = {
+                        csvConfirming = false
+                        val activeDatabase = database
+                        val activePreview = csvPreview
+                        if (activeDatabase != null && activePreview != null && activePreview.canImport) {
+                            csvImporting = true
+                            csvError = null
+                            scope.launch {
+                                try {
+                                    val backup = BackupManager.createBackupV9(context)
+                                    check(backup != null) { "فشل إنشاء نسخة V9 الاحتياطية؛ أُلغي الاستيراد." }
+                                    val result = CsvOpeningStockImporterV9(activeDatabase).apply(activePreview)
+                                    check(result.importedItems == activePreview.itemCount &&
+                                        result.importedBatches == activePreview.batchCount &&
+                                        result.totalQtyBoxes == activePreview.totalQtyBoxes &&
+                                        result.totalCostRemaining == activePreview.totalCostRemaining
+                                    ) { "تقرير المطابقة بعد الاستيراد لا يطابق المعاينة." }
+                                    csvResult = "اكتمل الاستيراد والتحقق: ${result.importedItems} أصناف، ${result.importedBatches} دفعات، ${result.totalQtyBoxes} علبة، تكلفة متبقية ${formatScaledMoney(result.totalCostRemaining)}."
+                                    csvPreview = null
+                                    itemsCsvText = ""
+                                    batchesCsvText = ""
+                                } catch (failure: Exception) {
+                                    csvError = failure.message ?: "فشل الاستيراد؛ لم تُقبل العملية."
+                                } finally {
+                                    csvImporting = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text(if (csvImporting) "جارٍ الاستيراد..." else "تأكيد") }
+            },
+            dismissButton = { TextButton(onClick = { csvConfirming = false }) { Text("إلغاء") } }
+        )
     }
 
     Column(
@@ -150,6 +241,58 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
             }
         ) { Text(if (saving) "جارٍ الحفظ..." else "حفظ الإعدادات") }
 
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", fontWeight = FontWeight.Bold)
+                Text("استيراد لمرة واحدة إلى قاعدة V9 الفارغة فقط. اختر ملف الأصناف وملف الدفعات، ثم راجع المعاينة.")
+                Text("وجود أي بيانات محفوظة في V9، حتى إعدادات الصيدلية، يمنع الاستيراد. لا يؤثر هذا على V7 أو V8.")
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = database != null && !csvBusy && !csvImporting,
+                    onClick = { itemsCsvLauncher.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+                ) { Text(if (itemsCsvText.isBlank()) "اختيار ملف الأصناف CSV" else "تم تحميل ملف الأصناف ✓") }
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = database != null && !csvBusy && !csvImporting,
+                    onClick = { batchesCsvLauncher.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
+                ) { Text(if (batchesCsvText.isBlank()) "اختيار ملف الدفعات CSV" else "تم تحميل ملف الدفعات ✓") }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = database != null && !csvBusy && !csvImporting &&
+                        itemsCsvText.isNotBlank() && batchesCsvText.isNotBlank(),
+                    onClick = {
+                        val activeDatabase = database ?: return@Button
+                        val importer = CsvOpeningStockImporterV9(activeDatabase)
+                        val emptyError = importer.emptyDatabaseError()
+                        if (emptyError != null) {
+                            csvPreview = null
+                            csvError = emptyError
+                        } else {
+                            csvError = null
+                            csvPreview = importer.preview(itemsCsvText, batchesCsvText)
+                        }
+                    }
+                ) { Text(if (csvBusy) "جارٍ قراءة الملفات..." else "معاينة والتحقق دون كتابة") }
+                csvError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                csvPreview?.let { preview ->
+                    Text("نتيجة المعاينة", fontWeight = FontWeight.Bold)
+                    Text("الأصناف: ${preview.itemCount}  |  الدفعات: ${preview.batchCount}")
+                    Text("إجمالي الكمية: ${preview.totalQtyBoxes} علبة")
+                    Text("إجمالي التكلفة المتبقية: ${formatScaledMoney(preview.totalCostRemaining)}")
+                    if (preview.errors.isNotEmpty()) {
+                        Text("أخطاء مانعة:", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        preview.errors.forEach { Text("• $it", color = MaterialTheme.colorScheme.error) }
+                    }
+                    preview.warnings.forEach { Text("• $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = preview.canImport && !csvImporting && !csvBusy,
+                        onClick = { csvConfirming = true }
+                    ) { Text("نسخة احتياطية ثم تأكيد الاستيراد") }
+                }
+                csvResult?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("النسخ الاحتياطي والاستعادة", fontWeight = FontWeight.Bold)
