@@ -24,6 +24,16 @@ interface PurchaseDaoV9 {
     @Query("SELECT * FROM purchase_invoices WHERE status = 'DRAFT' ORDER BY invoiceDate DESC, purchaseId DESC")
     fun observeDrafts(): kotlinx.coroutines.flow.Flow<List<PurchaseInvoiceEntity>>
 
+    @Query("""
+        SELECT pl.unitPurchasePrice
+        FROM purchase_lines pl
+        INNER JOIN purchase_invoices pi ON pi.purchaseId = pl.purchaseId
+        WHERE pl.itemId = :itemId AND pi.status = 'CONFIRMED'
+        ORDER BY pi.invoiceDate DESC, pi.purchaseId DESC, pl.lineId DESC
+        LIMIT 1
+    """)
+    suspend fun lastConfirmedUnitPurchasePrice(itemId: Long): Long?
+
     @Query("SELECT * FROM purchase_lines WHERE purchaseId = :purchaseId ORDER BY lineId")
     suspend fun linesFor(purchaseId: Long): List<PurchaseLineEntity>
 
