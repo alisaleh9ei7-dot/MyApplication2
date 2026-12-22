@@ -397,49 +397,54 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 Text(if (expanded) "إخفاء التفاصيل" else "تفاصيل الصنف والدفعات")
                             }
                             if (expanded && fullItem != null) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
-                                    Text("المادة الفعالة: ${fullItem.activeIngredient.ifBlank { "-" }}")
-                                    Text("الشكل الصيدلاني: ${fullItem.dosageForm.ifBlank { "-" }}")
-                                    Text("التصنيف: ${fullItem.category.ifBlank { "-" }}")
-                                    Text("الباركود: ${fullItem.barcode ?: "-"}")
-                                    Text("سعر بيع العلبة: ${fullItem.boxSalePrice?.let { Money.format(it) } ?: "-"}")
-                                    Text("حد إعادة الطلب: ${fullItem.reorderLevel}")
-                                    Text("يتطلب وصفة: ${if (fullItem.requiresPrescription) "نعم" else "لا"}")
-                                    Text("يتطلب صلاحية: ${if (fullItem.requiresExpiry) "نعم" else "لا"}")
-                                    Text("الحالة: ${if (fullItem.isActive) "نشط" else "غير نشط"}")
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("تفاصيل الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("معلومات الصنف", fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        InfoTileV9("المادة الفعالة", fullItem.activeIngredient.ifBlank { "-" }, Modifier.weight(1f))
+                                        InfoTileV9("الشكل", fullItem.dosageForm.ifBlank { "-" }, Modifier.weight(1f))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        InfoTileV9("سعر بيع العلبة", fullItem.boxSalePrice?.let { Money.format(it) } ?: "-", Modifier.weight(1f))
+                                        InfoTileV9("الموقع", fullItem.location?.takeIf { it.isNotBlank() } ?: "-", Modifier.weight(1f))
+                                    }
+                                    Text("الدفعات (${itemBatches.size})", fontWeight = FontWeight.Bold)
                                     if (itemBatches.isEmpty()) {
                                         Text("لا توجد دفعات مسجلة لهذا الصنف.", style = MaterialTheme.typography.bodySmall)
                                     } else {
                                         itemBatches.forEach { batch ->
-                                            Surface(
+                                            Card(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                                shape = MaterialTheme.shapes.medium
+                                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(10.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(7.dp)
                                                 ) {
-                                                    Text("الدفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
-                                                    Text("الاستلام: ${formatMovementDateV9(batch.receivedAt)}")
-                                                    Text("الكمية المستلمة: ${batch.qtyReceived} علبة")
-                                                    Text("المتبقي: ${batch.qtyRemaining} علبة")
-                                                    if (batch.qtySupplierReturned > 0L) Text("المرتجع للمورد: ${batch.qtySupplierReturned} علبة")
-                                                    Text("التكلفة المتبقية: ${Money.format(batch.costRemaining)}")
-                                                    Text("تكلفة العلبة: ${Money.format(batch.unitCost)}${if (batch.costIsEstimated) " (تقديرية)" else ""}")
-                                                    Text("سعر البيع المسجل للدفعة: ${batch.salePrice?.let { Money.format(it) } ?: "-"}")
-                                                    Text("الصلاحية: ${batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-"}")
-                                                    Text("الحالة: ${if (batch.isSellable) "قابلة للبيع" else "غير قابلة للبيع"}")
+                                                    Text(
+                                                        "دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}",
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        InfoTileV9("المستلم", "${batch.qtyReceived} علبة", Modifier.weight(1f))
+                                                        InfoTileV9("المتبقي", "${batch.qtyRemaining} علبة", Modifier.weight(1f))
+                                                    }
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        InfoTileV9(
+                                                            "الصلاحية",
+                                                            batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
+                                                            Modifier.weight(1f)
+                                                        )
+                                                        InfoTileV9(
+                                                            if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                            Money.format(batch.unitCost),
+                                                            Modifier.weight(1f)
+                                                        )
+                                                    }
                                                     if (batch.source == "PURCHASE") {
-                                                        Text("المورد: ${batch.supplierName ?: "-"}")
-                                                        Text("رقم فاتورة المورد: ${batch.supplierInvoiceNo ?: "-"}")
-                                                        Text("تاريخ الفاتورة: ${batch.invoiceDate?.let { formatMovementDateV9(it) } ?: "-"}")
-                                                        Text("الكمية المدفوعة: ${batch.paidBoxes ?: "-"} علبة • المجانية: ${batch.freeBoxes ?: "-"} علبة")
-                                                        Text("سعر الشراء للعلبة: ${batch.unitPurchasePrice?.let { Money.format(it) } ?: "-"}")
-                                                        Text("إجمالي السطر: ${batch.lineTotal?.let { Money.format(it) } ?: "-"}")
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            InfoTileV9("المورد", batch.supplierName ?: "-", Modifier.weight(1f))
+                                                            InfoTileV9("رقم الفاتورة", batch.supplierInvoiceNo ?: "-", Modifier.weight(1f))
+                                                        }
                                                     }
                                                 }
                                             }
@@ -484,6 +489,23 @@ private fun formatMovementDateV9(millis: Long): String = runCatching {
         .withZone(ZoneId.systemDefault())
         .format(Instant.ofEpochMilli(millis))
 }.getOrDefault("-")
+
+
+@Composable
+private fun InfoTileV9(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+    }
+}
 
 @Composable
 private fun SummaryCardV9(label: String, value: String, modifier: Modifier = Modifier) {
