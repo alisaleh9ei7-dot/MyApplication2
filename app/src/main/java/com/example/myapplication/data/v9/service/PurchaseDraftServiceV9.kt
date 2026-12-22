@@ -170,8 +170,7 @@ class PurchaseDraftServiceV9(
         draft.itemId <= 0L || draft.paidBoxes < 0L || draft.freeBoxes < 0L ||
             (draft.paidBoxes == 0L && draft.freeBoxes == 0L) || draft.unitPurchasePrice < 0L ->
             PurchaseDraftResultV9.InvalidLine
-        draft.boxSalePrice != null &&
-            (draft.boxSalePrice < 0L || draft.boxSalePrice % 25_000L != 0L) ->
+        draft.boxSalePrice != null && draft.boxSalePrice <= 0L ->
             PurchaseDraftResultV9.InvalidSalePrice
         else -> null
     }
