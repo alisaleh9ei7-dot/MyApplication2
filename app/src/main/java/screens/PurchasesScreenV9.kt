@@ -51,6 +51,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
     var showSupplierDialog by remember { mutableStateOf(false) }
     var showLineDialog by remember { mutableStateOf(false) }
+    var editingLine by remember { mutableStateOf<com.example.myapplication.data.v9.entity.PurchaseLineEntity?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
@@ -176,13 +177,26 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${Money.format(line.unitPurchasePrice)} | بيع: ${item?.boxSalePrice?.let { Money.format(it) } ?: "-"} | الإجمالي: ${Money.format(line.lineTotal)}")
                                 },
                                 trailingContent = {
-                                    IconButton(onClick = {
-                                        scope.launch {
-                                            draftService.removeLine(currentDraft.purchaseId, line.lineId)
-                                            lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
-                                            message = "تم حذف الصنف من المسودة"
-                                        }
-                                    }) { Text("حذف") }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            enabled = !busy,
+                                            onClick = { editingLine = line }
+                                        ) { Text("تعديل") }
+                                        TextButton(
+                                            enabled = !busy,
+                                            onClick = {
+                                                scope.launch {
+                                                    val result = draftService.removeLine(currentDraft.purchaseId, line.lineId)
+                                                    if (result is PurchaseDraftResultV9.Updated) {
+                                                        lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
+                                                        message = "تم حذف الصنف من المسودة"
+                                                    } else {
+                                                        message = "تعذر حذف الصنف: $result"
+                                                    }
+                                                }
+                                            }
+                                        ) { Text("حذف") }
+                                    }
                                 }
                                 )
                             }
@@ -254,23 +268,33 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    if (showLineDialog && currentDraft != null) {
+    if ((showLineDialog || editingLine != null) && currentDraft != null) {
+        val lineBeingEdited = editingLine
         PurchaseLineDialog(
             items = items.filter { it.isActive },
             database = database,
-            onDismiss = { showLineDialog = false },
+            initialLine = lineBeingEdited,
+            onDismiss = {
+                showLineDialog = false
+                editingLine = null
+            },
             onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
                 scope.launch {
                     busy = true
-                    val result = draftService.addLine(
-                        currentDraft.purchaseId,
-                        PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
-                    )
+                    val draftLine = PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
+                    val result = if (lineBeingEdited != null) {
+                        draftService.updateLine(currentDraft.purchaseId, lineBeingEdited.lineId, draftLine)
+                    } else {
+                        draftService.addLine(currentDraft.purchaseId, draftLine)
+                    }
                     if (result is PurchaseDraftResultV9.Updated) {
                         lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
-                        message = "تمت إضافة الصنف إلى المسودة"
+                        message = if (lineBeingEdited != null) "تم تحديث الصنف في المسودة" else "تمت إضافة الصنف إلى المسودة"
                         showLineDialog = false
-                    } else message = "تعذرت إضافة الصنف: $result"
+                        editingLine = null
+                    } else {
+                        message = if (lineBeingEdited != null) "تعذر تعديل الصنف: $result" else "تعذرت إضافة الصنف: $result"
+                    }
                     busy = false
                 }
             }
@@ -311,57 +335,72 @@ private fun SupplierCreateDialog(
 private fun PurchaseLineDialog(
     items: List<ItemEntity>,
     database: PharmacyDatabaseV9,
+    initialLine: com.example.myapplication.data.v9.entity.PurchaseLineEntity? = null,
     onDismiss: () -> Unit,
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
 ) {
-    var selectedItemId by remember { mutableStateOf<Long?>(null) }
+    var selectedItemId by remember { mutableStateOf<Long?>(initialLine?.itemId) }
     var expanded by remember { mutableStateOf(false) }
-    var paid by remember { mutableStateOf("1") }
-    var free by remember { mutableStateOf("0") }
-    var purchasePrice by remember { mutableStateOf("") }
+    var paid by remember { mutableStateOf(initialLine?.paidBoxes?.toString() ?: "1") }
+    var free by remember { mutableStateOf(initialLine?.freeBoxes?.toString() ?: "0") }
+    var purchasePrice by remember { mutableStateOf(initialLine?.let { Money.format(it.unitPurchasePrice) }.orEmpty()) }
     var lastPurchasePriceHint by remember { mutableStateOf<String?>(null) }
-    var salePrice by remember { mutableStateOf("") }
+    var salePrice by remember {
+        mutableStateOf(
+            initialLine?.let { line -> items.firstOrNull { it.itemId == line.itemId }?.boxSalePrice?.let { Money.format(it) } }.orEmpty()
+        )
+    }
     val lookupScope = rememberCoroutineScope()
-    var expiryDate by remember { mutableStateOf<Long?>(null) }
+    var expiryDate by remember { mutableStateOf<Long?>(initialLine?.expiryDate) }
     var showExpiryPicker by remember { mutableStateOf(false) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إضافة صنف - بالعلبة") },
+        title = { Text(if (initialLine == null) "إضافة صنف - بالعلبة" else "تعديل صنف في المسودة") },
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                    OutlinedTextField(
-                        value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
-                        label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    )
-                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        items.forEach { item ->
-                            DropdownMenuItem(text = { Text(item.tradeName) }, onClick = {
-                                selectedItemId = item.itemId
-                                salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
-                                purchasePrice = ""
-                                lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
-                                expanded = false
-                                lookupScope.launch {
-                                    val previousPrice = runCatching {
-                                        database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
-                                    }.getOrNull()
-                                    if (selectedItemId == item.itemId) {
-                                        purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
-                                        lastPurchasePriceHint = previousPrice?.let {
-                                            "آخر سعر شراء مسجل: ${Money.format(it)}"
-                                        } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
+                if (initialLine == null) {
+                    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+                        OutlinedTextField(
+                            value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
+                            label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            items.forEach { item ->
+                                DropdownMenuItem(text = { Text(item.tradeName) }, onClick = {
+                                    selectedItemId = item.itemId
+                                    salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
+                                    purchasePrice = ""
+                                    lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
+                                    expanded = false
+                                    lookupScope.launch {
+                                        val previousPrice = runCatching {
+                                            database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
+                                        }.getOrNull()
+                                        if (selectedItemId == item.itemId) {
+                                            purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
+                                            lastPurchasePriceHint = previousPrice?.let {
+                                                "آخر سعر شراء مسجل: ${Money.format(it)}"
+                                            } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
+                                        }
                                     }
-                                }
-                            })
+                                })
+                            }
                         }
                     }
+                } else {
+                    OutlinedTextField(
+                        value = selectedItem?.tradeName.orEmpty(),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("الصنف") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 OutlinedTextField(paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                 OutlinedTextField(free, { free = it }, label = { Text("الكمية المجانية (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
@@ -393,7 +432,7 @@ private fun PurchaseLineDialog(
                 if (item != null && paidQty != null && freeQty != null && purchase != null &&
                     (salePrice.isBlank() || sale != null) && (!item.requiresExpiry || expiryDate != null)
                 ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryDate)
-            }) { Text("إضافة") }
+            }) { Text(if (initialLine == null) "إضافة" else "حفظ التعديل") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
