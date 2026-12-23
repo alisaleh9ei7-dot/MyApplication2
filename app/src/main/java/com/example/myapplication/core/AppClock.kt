@@ -1,8 +1,22 @@
 package com.example.myapplication.core
 
+import java.time.Instant
+import java.time.ZoneId
 import java.util.TimeZone
 
 /** مصدر الوقت الموحد لمنطق الأعمال؛ يُحقن في الخدمات لاختبار حدود اليوم والشهر. */
+data class DayRangeMillis(val startInclusive: Long, val endExclusive: Long)
+
+/** Local calendar-day bounds; the duration naturally follows DST (23, 24 or 25 hours). */
+fun dayRangeContaining(nowMillis: Long, timeZone: TimeZone): DayRangeMillis {
+    val zoneId: ZoneId = timeZone.toZoneId()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+    return DayRangeMillis(
+        startInclusive = today.atStartOfDay(zoneId).toInstant().toEpochMilli(),
+        endExclusive = today.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+    )
+}
+
 interface AppClock {
     fun nowMillis(): Long
     fun timeZone(): TimeZone

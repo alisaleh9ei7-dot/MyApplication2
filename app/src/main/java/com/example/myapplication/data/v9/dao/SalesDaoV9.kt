@@ -31,6 +31,17 @@ interface SalesDaoV9 {
     @Query("SELECT * FROM sales_invoices ORDER BY COALESCE(confirmedAt, saleId) DESC, saleId DESC")
     fun observeInvoices(): kotlinx.coroutines.flow.Flow<List<SalesInvoiceEntity>>
 
+    @Query("""
+        SELECT * FROM sales_invoices
+        WHERE confirmedAt IS NOT NULL
+          AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
+        ORDER BY confirmedAt DESC, saleId DESC
+    """)
+    fun observeInvoicesForConfirmedAtRange(
+        fromMillis: Long,
+        toMillis: Long
+    ): kotlinx.coroutines.flow.Flow<List<SalesInvoiceEntity>>
+
     @Query("SELECT * FROM sales_invoices WHERE saleId = :saleId LIMIT 1")
     suspend fun getInvoice(saleId: Long): SalesInvoiceEntity?
 

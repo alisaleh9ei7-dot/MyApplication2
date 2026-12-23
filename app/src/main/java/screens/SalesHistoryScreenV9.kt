@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.myapplication.core.Money
+import com.example.myapplication.core.SystemAppClock
+import com.example.myapplication.core.dayRangeContaining
 import com.example.myapplication.data.v9.dao.SaleLineDetailV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.SaleStatus
@@ -65,15 +67,23 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     var selectedSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var todayOnly by rememberSaveable { mutableStateOf(false) }
     var selectedDetails by remember { mutableStateOf<List<SaleLineDetailV9>>(emptyList()) }
     var detailsLoading by remember { mutableStateOf(false) }
     var cancelReason by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
 
+    val todayRange = dayRangeContaining(SystemAppClock.nowMillis(), SystemAppClock.timeZone())
+    val todayInvoices by database.salesDao().observeInvoicesForConfirmedAtRange(
+        todayRange.startInclusive,
+        todayRange.endExclusive
+    ).collectAsState(initial = emptyList())
+
     val selected = invoices.firstOrNull { it.saleId == selectedSaleId }
     val detailInvoice = invoices.firstOrNull { it.saleId == detailSaleId }
-    val filteredInvoices = invoices.filter { invoice ->
+    val sourceInvoices = if (todayOnly) todayInvoices else invoices
+    val filteredInvoices = sourceInvoices.filter { invoice ->
         val query = searchQuery.trim()
         query.isEmpty() || invoice.displayNo.contains(query, ignoreCase = true) ||
             (invoice.customerName?.contains(query, ignoreCase = true) == true)
@@ -182,6 +192,18 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("سجل المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (todayOnly) {
+                TextButton(onClick = { todayOnly = false }) { Text("كل المبيعات") }
+                Button(onClick = { todayOnly = true }) { Text("مبيعات اليوم") }
+            } else {
+                Button(onClick = { todayOnly = false }) { Text("كل المبيعات") }
+                TextButton(onClick = { todayOnly = true }) { Text("مبيعات اليوم") }
+            }
+        }
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -190,10 +212,16 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             label = { Text("بحث برقم الفاتورة أو اسم الزبون") }
         )
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        if (invoices.isEmpty()) {
+        if (invoices.isEmpty() && !todayOnly) {
             Text("لا توجد فواتير مبيعات في قاعدة V9.")
         } else if (filteredInvoices.isEmpty()) {
-            Text("لا توجد فواتير مطابقة للبحث.")
+            Text(
+                when {
+                    searchQuery.isNotBlank() -> "لا توجد فواتير مطابقة للبحث."
+                    todayOnly -> "لا توجد فواتير مؤكدة اليوم."
+                    else -> "لا توجد فواتير مبيعات في قاعدة V9."
+                }
+            )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
