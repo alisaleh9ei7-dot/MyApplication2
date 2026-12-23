@@ -568,7 +568,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                                 )
                                                                 InfoTileV9(
                                                                     if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                                    Money.format(batch.unitCost),
+                                                                    formatCurrencyV9(batch.unitCost, currencySymbol),
                                                                     Modifier.weight(1f)
                                                                 )
                                                             }
