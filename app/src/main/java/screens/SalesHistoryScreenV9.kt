@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.dao.SaleLineDetailV9
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.service.SaleCancellationServiceV9
 import com.example.myapplication.data.v9.service.SaleServiceV9
@@ -43,11 +46,52 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     val invoices by database.salesDao().observeInvoices().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var selectedSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var detailSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedDetails by remember { mutableStateOf<List<SaleLineDetailV9>>(emptyList()) }
+    var detailsLoading by remember { mutableStateOf(false) }
     var cancelReason by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
 
     val selected = invoices.firstOrNull { it.saleId == selectedSaleId }
+    val detailInvoice = invoices.firstOrNull { it.saleId == detailSaleId }
+    val filteredInvoices = invoices.filter { invoice ->
+        val query = searchQuery.trim()
+        query.isEmpty() || invoice.displayNo.contains(query, ignoreCase = true) ||
+            (invoice.customerName?.contains(query, ignoreCase = true) == true)
+    }
+
+    if (detailInvoice != null) {
+        AlertDialog(
+            onDismissRequest = { detailSaleId = null },
+            title = { Text("تفاصيل الفاتورة ${detailInvoice.displayNo}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(detailInvoice.customerName?.takeIf { it.isNotBlank() } ?: "زبون نقدي")
+                    Text("الإجمالي: ${Money.format(detailInvoice.netTotal)} ل.س", fontWeight = FontWeight.SemiBold)
+                    when {
+                        detailsLoading -> Text("جارٍ تحميل الأصناف...")
+                        selectedDetails.isEmpty() -> Text("لا توجد بنود مسجلة لهذه الفاتورة.")
+                        else -> LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(selectedDetails, key = { it.lineId }) { line ->
+                                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(line.itemName, fontWeight = FontWeight.Bold)
+                                        Text("الكمية: ${line.qty} علبة")
+                                        Text("سعر العلبة: ${Money.format(line.unitPrice)} ل.س")
+                                        Text("إجمالي البند: ${Money.format(line.lineTotal)} ل.س")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text("اسم الصنف مأخوذ من بياناته الحالية؛ أما الكمية والأسعار فمن بند الفاتورة المحفوظ.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton(onClick = { detailSaleId = null }) { Text("إغلاق") } }
+        )
+    }
     if (selected != null) {
         AlertDialog(
             onDismissRequest = { selectedSaleId = null },
@@ -101,13 +145,39 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("سجل المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("بحث برقم الفاتورة أو اسم الزبون") }
+        )
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         if (invoices.isEmpty()) {
             Text("لا توجد فواتير مبيعات في قاعدة V9.")
+        } else if (filteredInvoices.isEmpty()) {
+            Text("لا توجد فواتير مطابقة للبحث.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(invoices, key = { it.saleId }) { invoice ->
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                items(filteredInvoices, key = { it.saleId }) { invoice ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            detailSaleId = invoice.saleId
+                            selectedDetails = emptyList()
+                            detailsLoading = true
+                            scope.launch {
+                                try {
+                                    selectedDetails = database.salesDao().lineDetailsFor(invoice.saleId)
+                                } catch (failure: Exception) {
+                                    message = failure.message ?: "تعذر تحميل تفاصيل الفاتورة."
+                                    detailSaleId = null
+                                } finally {
+                                    detailsLoading = false
+                                }
+                            }
+                        },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(invoice.displayNo, fontWeight = FontWeight.Bold)
