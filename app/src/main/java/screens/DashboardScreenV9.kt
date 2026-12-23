@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -184,7 +183,7 @@ fun DashboardScreenV9(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text("الرئيسية", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("الرئيسية", style = MaterialTheme.typography.headlineLarge)
                 Text("نظرة عامة على الصيدلية", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = {
@@ -291,8 +290,7 @@ private fun DashboardMetricCardV9(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
