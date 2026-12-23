@@ -48,6 +48,7 @@ import java.util.UUID
 
 @Composable
 fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
+    val currencySymbol = rememberCurrencySymbolV9(database)
     val suppliers by database.supplierDao().observeActiveSuppliers().collectAsState(initial = emptyList())
     val balances = remember { mutableStateMapOf<Long, SupplierBalanceV9>() }
     val scope = rememberCoroutineScope()
@@ -109,7 +110,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                             title = "فاتورة شراء",
                             details = purchase.supplierInvoiceNo?.takeIf { it.isNotBlank() }
                                 ?: "رقم الفاتورة الداخلي: ${purchase.purchaseId}",
-                            amountLabel = "+${Money.format(purchase.netTotal)} ل.س"
+                            amountLabel = "+${formatCurrencyV9(purchase.netTotal, currencySymbol)}"
                         )
                     )
                 }
@@ -125,9 +126,9 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         entry.cancelReason?.takeIf { it.isNotBlank() }?.let { "سبب الإلغاء: $it" }
                     ).joinToString(" • ").ifBlank { null }
                     val amountLabel = when (entry.type) {
-                        SupplierEntryType.OPENING -> "${Money.format(entry.amount)} ل.س"
+                        SupplierEntryType.OPENING -> "${formatCurrencyV9(entry.amount, currencySymbol)}"
                         SupplierEntryType.PAYMENT -> if (entry.status == RecordStatus.ACTIVE) {
-                            "-${Money.format(entry.amount)} ل.س"
+                            "-${formatCurrencyV9(entry.amount, currencySymbol)}"
                         } else {
                             "${Money.format(entry.amount)} ل.س"
                         }
@@ -153,8 +154,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         else -> "تصحيح دون أثر مالي"
                     }
                     val amount = when {
-                        delta > 0L -> "+${Money.format(delta)} ل.س"
-                        else -> "${Money.format(delta)} ل.س"
+                        delta > 0L -> "+${formatCurrencyV9(delta, currencySymbol)}"
+                        else -> "${formatCurrencyV9(delta, currencySymbol)}"
                     }
                     add(
                         SupplierHistoryDisplayItem(
@@ -338,19 +339,19 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             )
             SupplierSummaryCard(
                 title = "إجمالي المشتريات",
-                value = if (balancesReady) "${formatSupplierAggregate(totalPurchases)} ل.س" else "جارٍ الحساب...",
+                value = if (balancesReady) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPurchases), currencySymbol)}" else "جارٍ الحساب...",
                 modifier = Modifier.weight(1f)
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SupplierSummaryCard(
                 title = "إجمالي الدفعات",
-                value = if (balancesReady || suppliers.isEmpty()) "${formatSupplierAggregate(totalPayments)} ل.س" else "جارٍ الحساب...",
+                value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPayments), currencySymbol)}" else "جارٍ الحساب...",
                 modifier = Modifier.weight(1f)
             )
             SupplierSummaryCard(
                 title = "صافي الأرصدة",
-                value = if (balancesReady || suppliers.isEmpty()) "${formatSupplierAggregate(netBalance)} ل.س" else "جارٍ الحساب...",
+                value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(netBalance), currencySymbol)}" else "جارٍ الحساب...",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -370,7 +371,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("الرصيد", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    balance?.let { "${Money.format(it.balance)} ل.س" } ?: "جارٍ الحساب...",
+                                    balance?.let { "${formatCurrencyV9(it.balance, currencySymbol)}" } ?: "جارٍ الحساب...",
                                     fontWeight = FontWeight.Bold,
                                     color = if ((balance?.balance ?: 0L) > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
