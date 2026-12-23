@@ -227,7 +227,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("المبيعات", style = MaterialTheme.typography.headlineLarge)
 
             Button(
                 onClick = {
