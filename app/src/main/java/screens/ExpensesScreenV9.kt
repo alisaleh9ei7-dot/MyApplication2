@@ -59,15 +59,78 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filterStartDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterEndDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showFilterStartPicker by remember { mutableStateOf(false) }
+    var showFilterEndPicker by remember { mutableStateOf(false) }
 
     val zone = ZoneId.systemDefault()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
+    val filterStartPickerState = rememberDatePickerState(
+        initialSelectedDateMillis = (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+    )
+    val filterEndPickerState = rememberDatePickerState(
+        initialSelectedDateMillis = (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+    )
+    val filterStartLocalDate = filterStartDate?.let {
+        Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+    }
+    val filterEndLocalDate = filterEndDate?.let {
+        Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
+    }
+    val invalidFilterDateRange = filterStartLocalDate != null &&
+        filterEndLocalDate != null && filterStartLocalDate.isAfter(filterEndLocalDate)
+    val normalizedSearch = searchQuery.trim().lowercase()
+    val filteredExpenses = if (invalidFilterDateRange) {
+        emptyList()
+    } else {
+        expenses.filter { expense ->
+            val expenseDate = Instant.ofEpochMilli(expense.expenseDate).atZone(zone).toLocalDate()
+            val matchesSearch = normalizedSearch.isEmpty() ||
+                expense.category.lowercase().contains(normalizedSearch) ||
+                expense.description.orEmpty().lowercase().contains(normalizedSearch)
+            val matchesStart = filterStartLocalDate == null || !expenseDate.isBefore(filterStartLocalDate)
+            val matchesEnd = filterEndLocalDate == null || !expenseDate.isAfter(filterEndLocalDate)
+            matchesSearch && matchesStart && matchesEnd
+        }
+    }
     val currentMonth = YearMonth.now(zone)
     val monthTotal = expenses.filter {
         it.status == RecordStatus.ACTIVE &&
             YearMonth.from(Instant.ofEpochMilli(it.expenseDate).atZone(zone)) == currentMonth
     }.fold(java.math.BigInteger.ZERO) { acc, expense ->
         acc.add(java.math.BigInteger.valueOf(expense.amount))
+    }
+
+    if (showFilterStartPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showFilterStartPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    filterStartPickerState.selectedDateMillis?.let {
+                        filterStartDate = it.toLocalExpenseDateMillis(zone)
+                    }
+                    showFilterStartPicker = false
+                }) { Text("اختيار") }
+            },
+            dismissButton = { TextButton(onClick = { showFilterStartPicker = false }) { Text("إلغاء") } }
+        ) { DatePicker(state = filterStartPickerState) }
+    }
+
+    if (showFilterEndPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showFilterEndPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    filterEndPickerState.selectedDateMillis?.let {
+                        filterEndDate = it.toLocalExpenseDateMillis(zone)
+                    }
+                    showFilterEndPicker = false
+                }) { Text("اختيار") }
+            },
+            dismissButton = { TextButton(onClick = { showFilterEndPicker = false }) { Text("إلغاء") } }
+        ) { DatePicker(state = filterEndPickerState) }
     }
 
     if (showExpenseDatePicker) {
@@ -187,9 +250,76 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             }
         ) { Text("حفظ المصروف") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        Text("سجل المصاريف (${expenses.size})", fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("بحث في التصنيف أو الوصف") }
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    filterStartPickerState.selectedDateMillis =
+                        (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                    showFilterStartPicker = true
+                }
+            ) {
+                Text(
+                    filterStartDate?.let {
+                        "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                            .withZone(zone).format(Instant.ofEpochMilli(it))
+                    } ?: "من تاريخ"
+                )
+            }
+            OutlinedButton(
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    filterEndPickerState.selectedDateMillis =
+                        (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                    showFilterEndPicker = true
+                }
+            ) {
+                Text(
+                    filterEndDate?.let {
+                        "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                            .withZone(zone).format(Instant.ofEpochMilli(it))
+                    } ?: "إلى تاريخ"
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
+                else "النتائج: ${expenses.size}".replace("${expenses.size}", filteredExpenses.size.toString()) + " من ${expenses.size}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(
+                onClick = {
+                    searchQuery = ""
+                    filterStartDate = null
+                    filterEndDate = null
+                },
+                enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null
+            ) { Text("مسح الفلاتر") }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(expenses, key = { it.expenseId }) { expense ->
+            if (filteredExpenses.isEmpty()) {
+                item {
+                    Text(
+                        "لا توجد مصاريف مطابقة للفلاتر.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
+            }
+            items(filteredExpenses, key = { it.expenseId }) { expense ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
