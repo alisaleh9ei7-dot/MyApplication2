@@ -65,9 +65,11 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var editingLine by remember { mutableStateOf<com.example.myapplication.data.v9.entity.PurchaseLineEntity?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var paidAmountText by remember { mutableStateOf("0") }
 
     LaunchedEffect(selectedDraftId) {
         lines = selectedDraftId?.let { database.purchaseDao().linesFor(it) }.orEmpty()
+        paidAmountText = "0"
     }
     LaunchedEffect(drafts, selectedDraftId) {
         if (selectedDraftId == null && drafts.isNotEmpty()) selectedDraftId = drafts.first().purchaseId
@@ -238,19 +240,38 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 Text(totalLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             }
                         }
+                        OutlinedTextField(
+                            value = paidAmountText,
+                            onValueChange = { paidAmountText = it },
+                            label = { Text("المبلغ المدفوع الآن (اختياري)") },
+                            supportingText = { Text("اتركه 0 إذا لم تدفع الآن. يمكن أن يزيد عن إجمالي الفاتورة ويُسجّل الفرق رصيداً دائناً لك لدى المورد.") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy
+                        )
                         Button(
                             enabled = !busy && lines.isNotEmpty(),
                             onClick = {
-                                busy = true
-                                scope.launch {
-                                    when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId)) {
-                                        is PurchaseConfirmationResultV9.Confirmed -> {
-                                            message = "تم تأكيد الشراء. الإجمالي: ${Money.format(result.netTotal)}"
-                                            selectedDraftId = null
+                                val paidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
+                                if (paidAmount == null || paidAmount < 0L) {
+                                    message = "أدخل مبلغاً مدفوعاً صحيحاً يساوي صفراً أو أكثر."
+                                } else {
+                                    busy = true
+                                    scope.launch {
+                                        when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId, paidAmount)) {
+                                            is PurchaseConfirmationResultV9.Confirmed -> {
+                                                message = "تم تأكيد الشراء. الإجمالي: ${Money.format(result.netTotal)} • المدفوع: ${Money.format(paidAmount)}"
+                                                selectedDraftId = null
+                                            }
+                                            PurchaseConfirmationResultV9.InvalidPaidAmount ->
+                                                message = "مبلغ الدفع غير صحيح."
+                                            PurchaseConfirmationResultV9.ExistingPaymentArtifact ->
+                                                message = "توجد دفعة مرتبطة بهذه الفاتورة مسبقاً؛ أوقفنا التأكيد لتجنب التكرار."
+                                            else -> message = "لم يتم تأكيد الشراء: $result"
                                         }
-                                        else -> message = "لم يتم تأكيد الشراء: $result"
+                                        busy = false
                                     }
-                                    busy = false
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
