@@ -58,6 +58,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val allItems by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
+    val currencySymbol = currencySymbolFromSettingsV9(settings)
     val pharmacyPdfHeader = remember(settings) {
         PharmacyPdfHeaderV9(
             name = settings.firstOrNull { it.key == "pharmacy_name" }?.value.orEmpty(),
@@ -301,7 +302,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                     val lineTotal = line.total()
                                     Text(
                                         if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
-                                            "إجمالي البند: " + Money.format(lineTotal.toLong()) + " ل.س"
+                                            "إجمالي البند: " + formatCurrencyV9(lineTotal.toLong(), currencySymbol)
                                         else "أدخل كمية وسعر شراء صحيحين ضمن المجال المسموح.",
                                         color = if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
                                             MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
@@ -313,7 +314,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                     }
                     Text(
                         "الإجمالي التقديري: " +
-                            (if (totalFitsLong) Money.format(cartTotal.toLong()) else "تجاوز الحد المسموح") + " ل.س",
+                            if (totalFitsLong) formatCurrencyV9(cartTotal.toLong(), currencySymbol) else "تجاوز الحد المسموح",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -324,7 +325,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         },
                         onClick = {
                             try {
-                                sharePurchaseOrderPdfV9(context, cart.toList(), cartTotal.longValueExact(), pharmacyPdfHeader)
+                                sharePurchaseOrderPdfV9(context, cart.toList(), cartTotal.longValueExact(), pharmacyPdfHeader, currencySymbol)
                                 showCartSheet = false
                             } catch (failure: Exception) {
                                 message = failure.message ?: "تعذر إنشاء ملف PDF أو مشاركته."
@@ -342,7 +343,8 @@ private fun sharePurchaseOrderPdfV9(
     context: Context,
     lines: List<PurchaseOrderLineV9>,
     total: Long,
-    pharmacyHeader: PharmacyPdfHeaderV9
+    pharmacyHeader: PharmacyPdfHeaderV9,
+    currencySymbol: String
 ) {
     require(lines.isNotEmpty()) { "الطلبية فارغة." }
     val document = PdfDocument()
@@ -400,8 +402,8 @@ private fun sharePurchaseOrderPdfV9(
                 append((index + 1).toString() + ". " + line.tradeName)
                 if (line.company.isNotBlank()) append(" - " + line.company)
                 append("\nالكمية: " + quantity + " علبة")
-                append(" | سعر العلبة: " + Money.format(price) + " ل.س")
-                append("\nإجمالي البند: " + Money.format(lineTotal.longValueExact()) + " ل.س")
+                append(" | سعر العلبة: " + formatCurrencyV9(price, currencySymbol))
+                append("\nإجمالي البند: " + formatCurrencyV9(lineTotal.longValueExact(), currencySymbol))
             }
             val blockLayout = StaticLayout.Builder.obtain(
                 block, 0, block.length, bodyPaint, (pageWidth - margin * 2).toInt()
@@ -420,7 +422,7 @@ private fun sharePurchaseOrderPdfV9(
             startPage()
         }
         y += 8f
-        y += drawRtl("الإجمالي الكلي: " + Money.format(total) + " ل.س", titlePaint, y)
+        y += drawRtl("الإجمالي الكلي: " + formatCurrencyV9(total, currencySymbol), titlePaint, y)
         document.finishPage(page!!)
 
         val file = File(context.cacheDir, "PurchaseOrderV9_" + System.currentTimeMillis() + ".pdf")
