@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigInteger
+import java.text.DateFormat
+import java.util.Date
 import java.time.Instant
 import java.time.YearMonth
 import java.util.TimeZone
@@ -70,6 +72,7 @@ fun DashboardScreenV9(
     var showDetailsDialog by remember { mutableStateOf(false) }
     var summary by remember { mutableStateOf<DashboardSummaryV9?>(null) }
     var summaryError by remember { mutableStateOf<String?>(null) }
+    var lastUpdatedAt by remember { mutableStateOf<Long?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(database, refresh) {
@@ -118,6 +121,7 @@ fun DashboardScreenV9(
                 )
             }
             summary = loaded
+            lastUpdatedAt = System.currentTimeMillis()
             summaryError = null
         } catch (failure: Exception) {
             summaryError = failure.message ?: "تعذر تحميل ملخص لوحة التحكم."
@@ -258,6 +262,18 @@ fun DashboardScreenV9(
                 )
                 DashboardMetricCardV9("عدد المصاريف", data.monthlyExpensesCount.toString(), Modifier.weight(1f))
             }
+        }
+
+        lastUpdatedAt?.let { timestamp ->
+            val formattedTime = remember(timestamp) {
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(timestamp))
+            }
+            Text(
+                "آخر تحديث: $formattedTime",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Text("الوصول السريع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
