@@ -39,6 +39,17 @@ data class ItemMovementReportRowV9(
     val batchCount: Int
 )
 
+data class MonthlySummaryReportV9(
+    val salesTotal: Long,
+    val salesCount: Int,
+    val purchasesTotal: Long,
+    val purchasesCount: Int,
+    val correctionDelta: Long,
+    val correctionCount: Int,
+    val expensesTotal: Long,
+    val expensesCount: Int
+)
+
 @Dao
 interface ReportDaoV9 {
     @Query("""
@@ -121,6 +132,39 @@ interface ReportDaoV9 {
         fromMillis: Long,
         toMillis: Long
     ): List<ItemMovementReportRowV9>
+
+    /**
+     * Monthly operational totals. Purchase corrections are counted by their own confirmation
+     * timestamp and signed supplier delta; expenses come only from expenses, never cash_entries.
+     */
+    @Query("""
+        SELECT
+            COALESCE((SELECT SUM(netTotal) FROM sales_invoices
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
+                AS salesTotal,
+            (SELECT COUNT(*) FROM sales_invoices
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis)
+                AS salesCount,
+            COALESCE((SELECT SUM(netTotal) FROM purchase_invoices
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
+                AS purchasesTotal,
+            (SELECT COUNT(*) FROM purchase_invoices
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis)
+                AS purchasesCount,
+            COALESCE((SELECT SUM(supplierAmountDelta) FROM purchase_corrections
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
+                AS correctionDelta,
+            (SELECT COUNT(*) FROM purchase_corrections
+                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis)
+                AS correctionCount,
+            COALESCE((SELECT SUM(amount) FROM expenses
+                WHERE status = 'ACTIVE' AND expenseDate >= :fromMillis AND expenseDate < :toMillis), 0)
+                AS expensesTotal,
+            (SELECT COUNT(*) FROM expenses
+                WHERE status = 'ACTIVE' AND expenseDate >= :fromMillis AND expenseDate < :toMillis)
+                AS expensesCount
+    """)
+    suspend fun monthlySummary(fromMillis: Long, toMillis: Long): MonthlySummaryReportV9
 
     @Query("""
         SELECT COUNT(*) FROM items i
