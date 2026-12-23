@@ -116,6 +116,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                     items(visibleItems, key = { it.itemId }) { item ->
                         ItemCard(
                             item = item,
+                            currencySymbol = currencySymbol,
                             onEdit = {
                                 editingItem = item
                                 feedback = null
@@ -174,6 +175,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
 @Composable
 private fun ItemCard(
     item: ItemEntity,
+    currencySymbol: String,
     onEdit: () -> Unit,
     onToggleActive: (Boolean) -> Unit
 ) {
