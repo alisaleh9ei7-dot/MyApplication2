@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -201,7 +200,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("سجل المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("سجل المبيعات", style = MaterialTheme.typography.headlineLarge)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -251,11 +250,10 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                         },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(invoice.displayNo, fontWeight = FontWeight.Bold)
+                                Text(invoice.displayNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     when (invoice.status) {
                                         SaleStatus.PENDING -> "معلقة"
