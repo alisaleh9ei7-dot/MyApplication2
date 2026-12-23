@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -125,7 +124,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         enabled = !pending && !busy,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.small,
                         label = { Text("اسم الزبون (اختياري)") }
                     )
                     Row(
@@ -315,7 +314,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !pending && !busy,
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 label = { Text("ابحث بالاسم أو المادة الفعالة أو التركيز أو الشكل أو الشركة أو الباركود") }
             )
 
@@ -418,7 +417,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
