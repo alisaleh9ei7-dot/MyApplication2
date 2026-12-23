@@ -191,7 +191,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("التقارير", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("التقارير", style = MaterialTheme.typography.headlineLarge)
             TextButton(onClick = { refresh++ }) { Text("تحديث") }
         }
         val reportTitles = listOf(
@@ -311,19 +311,19 @@ private fun MonthlySummaryReportV9Screen(
         else if (summary != null && error == null) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { ReportCardV9 {
-                    Text("المبيعات", fontWeight = FontWeight.Bold)
+                    Text("المبيعات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(money(BigInteger.valueOf(summary.salesTotal)), style = MaterialTheme.typography.titleLarge)
                     Text("عدد الفواتير: ${summary.salesCount}", style = MaterialTheme.typography.bodySmall)
                 } }
                 item { ReportCardV9 {
-                    Text("المشتريات بعد التصحيحات", fontWeight = FontWeight.Bold)
+                    Text("المشتريات بعد التصحيحات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(money(purchaseTotal), style = MaterialTheme.typography.titleLarge)
                     Text("فواتير الشراء: ${summary.purchasesCount}", style = MaterialTheme.typography.bodySmall)
                     Text("أثر التصحيحات: ${formatCurrencyV9(summary.correctionDelta, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
                     Text("عدد التصحيحات المؤكدة: ${summary.correctionCount}", style = MaterialTheme.typography.bodySmall)
                 } }
                 item { ReportCardV9 {
-                    Text("المصاريف", fontWeight = FontWeight.Bold)
+                    Text("المصاريف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(money(BigInteger.valueOf(summary.expensesTotal)), style = MaterialTheme.typography.titleLarge)
                     Text("عدد المصاريف: ${summary.expensesCount}", style = MaterialTheme.typography.bodySmall)
                 } }
@@ -361,7 +361,7 @@ private fun TopSellingItemsReportV9(
                 }
                 itemsIndexed(rows, key = { _, row -> row.itemId }) { index, row ->
                     ReportCardV9 {
-                        Text(row.tradeName, fontWeight = FontWeight.Bold)
+                        Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         val details = listOf(row.strength, row.company)
                             .filter { it.isNotBlank() }.joinToString(" • ")
                         if (details.isNotBlank()) {
@@ -390,7 +390,7 @@ private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
             item { Text("عدد الأصناف: ${rows.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(rows, key = { it.itemId }) { row ->
                 ReportCardV9 {
-                    Text(row.tradeName, fontWeight = FontWeight.Bold)
+                    Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     val details = listOf(row.strength, row.company).filter { it.isNotBlank() }.joinToString(" • ")
                     if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -418,7 +418,7 @@ private fun ExpiryReportV9(
                 val expiry = LocalDate.ofEpochDay(row.expiryDate)
                 val daysLeft = row.expiryDate - todayEpochDay
                 ReportCardV9 {
-                    Text(row.tradeName, fontWeight = FontWeight.Bold)
+                    Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("الدفعة #${row.batchId} • ${row.qtyRemaining} علبة")
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("الصلاحية: $expiry")
@@ -439,7 +439,7 @@ private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(rows, key = { it.batchId }) { row ->
                 ReportCardV9 {
-                    Text(row.tradeName, fontWeight = FontWeight.Bold)
+                    Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (row.strength.isNotBlank()) {
                         Text(row.strength, style = MaterialTheme.typography.bodySmall)
                     }
@@ -478,7 +478,7 @@ private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>, currencySymbol
 
 @Composable
 private fun ReportCardV9(content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             content()
         }
@@ -560,7 +560,7 @@ private fun ItemMovementReportV9(
                 }
                 items(sortedRows, key = { it.itemId }) { row ->
                     ReportCardV9 {
-                        Text(row.tradeName, fontWeight = FontWeight.Bold)
+                        Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         val details = listOf(row.strength, row.company)
                             .filter { it.isNotBlank() }.joinToString(" • ")
                         if (details.isNotBlank()) {
