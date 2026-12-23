@@ -316,7 +316,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("المخزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("المخزون", style = MaterialTheme.typography.headlineLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
                 TextButton(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
