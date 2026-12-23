@@ -165,6 +165,10 @@ class V9PageServicesTest {
         assertEquals(3L, expiryReport.qtyRemaining)
 
         val stockOut = StockOutServiceV9(database, clock)
+        assertEquals(
+            StockOutResultV9.ExpiryNotConfirmed,
+            stockOut.record(batchId, 1L, StockOutReasonV9.EXPIRED)
+        )
         val firstOut = stockOut.record(batchId, 1L, StockOutReasonV9.DAMAGED)
         assertTrue(firstOut is StockOutResultV9.Recorded)
         assertEquals(333L, (firstOut as StockOutResultV9.Recorded).costOut)

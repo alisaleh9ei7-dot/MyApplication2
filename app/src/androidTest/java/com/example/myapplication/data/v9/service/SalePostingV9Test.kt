@@ -147,6 +147,92 @@ class SalePostingV9Test {
         }
     }
 
+
+    @Test
+    fun saleExcludesExpiredBatchesAndAllocatesByNearestValidExpiry() = runBlocking {
+        val database = newDatabase()
+        val itemId = database.itemDao().insert(
+            ItemEntity(tradeName = "Expiry FEFO medicine", boxSalePrice = 1_000L, createdAt = now)
+        )
+        val clock = FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        val today = java.time.Instant.ofEpochMilli(now)
+            .atZone(java.time.ZoneId.of("UTC")).toLocalDate().toEpochDay()
+        val expiryDays = listOf(today - 1L, today + 5L, today + 20L)
+        val sql = database.openHelper.writableDatabase
+
+        val batchIds = expiryDays.mapIndexed { index, expiryDay ->
+            val receivedAt = now + index
+            sql.execSQL(
+                """INSERT INTO batches (
+                    itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                    qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                    costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+                ) VALUES (?, 1, 'OPENING', NULL, NULL, 1, 1, 0, 100, 100, 0, 1000, ?, ?, 1)""",
+                arrayOf(itemId, expiryDay, receivedAt)
+            )
+            val batchId = sql.query(
+                "SELECT batchId FROM batches WHERE itemId = ? AND receivedAt = ?",
+                arrayOf(itemId.toString(), receivedAt.toString())
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            sql.execSQL(
+                """INSERT INTO stock_movements (
+                    movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                    saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                    purchaseCorrectionLineId
+                ) VALUES (?, 'OPENING', ?, ?, 1, 100, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)""",
+                arrayOf(receivedAt, batchId, itemId)
+            )
+            batchId
+        }
+
+        val draftService = SaleDraftServiceV9(database, clock)
+        assertEquals(
+            SaleDraftResultV9.InsufficientStock(itemId, 3L, 2L),
+            draftService.createPendingSale(
+                "11111111-1111-4111-8111-111111111111",
+                null,
+                listOf(SaleLineDraftV9(itemId, 3L, 1_000L))
+            )
+        )
+
+        val created = draftService.createPendingSale(
+            "22222222-2222-4222-8222-222222222222",
+            null,
+            listOf(SaleLineDraftV9(itemId, 2L, 1_000L))
+        )
+        assertTrue(created is SaleDraftResultV9.Created)
+        val saleId = (created as SaleDraftResultV9.Created).saleId
+        assertTrue(SaleServiceV9(database, clock).confirmPendingSale(saleId)
+            is SaleConfirmationResultV9.Confirmed)
+
+        sql.query(
+            """SELECT b.expiryDate FROM sale_allocations a
+               INNER JOIN batches b ON b.batchId = a.batchId
+               INNER JOIN sales_lines l ON l.lineId = a.lineId
+               WHERE l.saleId = ? ORDER BY b.expiryDate ASC""",
+            arrayOf(saleId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(today + 5L, cursor.getLong(0))
+            assertTrue(cursor.moveToNext())
+            assertEquals(today + 20L, cursor.getLong(0))
+            assertTrue(!cursor.moveToNext())
+        }
+
+        assertBatchBalance(database, batchIds[0], expectedQty = 1L, expectedCost = 100L)
+        assertBatchBalance(database, batchIds[1], expectedQty = 0L, expectedCost = 0L)
+        assertBatchBalance(database, batchIds[2], expectedQty = 0L, expectedCost = 0L)
+
+        val expiredStockOut = StockOutServiceV9(database, clock)
+            .record(batchIds[0], 1L, StockOutReasonV9.EXPIRED)
+        assertTrue(expiredStockOut is StockOutResultV9.Recorded)
+        assertBatchBalance(database, batchIds[0], expectedQty = 0L, expectedCost = 0L)
+        assertTrue(DatabaseVerifierV9.verify(sql).errors.joinToString(), DatabaseVerifierV9.verify(sql).isValid)
+    }
+
     private suspend fun insertPendingSale(
         database: PharmacyDatabaseV9,
         itemId: Long,
