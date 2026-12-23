@@ -3,7 +3,6 @@ package com.example.myapplication.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -104,7 +103,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         }
 
         Card(
-            shape = RoundedCornerShape(14.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
@@ -155,7 +154,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
         if (drafts.isNotEmpty()) {
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
@@ -202,7 +201,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         lines.forEach { line ->
                             val item = items.firstOrNull { it.itemId == line.itemId }
                             Card(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = MaterialTheme.shapes.small,
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 ListItem(
@@ -236,7 +235,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                         Card(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             Column(
@@ -269,7 +268,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                         Card(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                         ) {
                             Row(
