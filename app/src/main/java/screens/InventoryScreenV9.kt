@@ -66,6 +66,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val batchDetails by remember(database) { database.batchDao().observeBatchDetails() }.collectAsState(initial = emptyList())
     val catalog by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
+    val currencySymbol = currencySymbolFromSettingsV9(settings)
     val movementHistory by remember(database) { database.stockMovementDao().observeHistory() }.collectAsState(initial = emptyList())
     val activeItems = remember(catalog) { catalog.filter { it.isActive } }
     val scope = rememberCoroutineScope()
@@ -313,7 +314,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             InventoryStatCardV9("الكميات", totalBoxes.toString(), Modifier.weight(1f))
-            InventoryStatCardV9("قيمة المخزون", Money.format(inventoryValue), Modifier.weight(1f))
+            InventoryStatCardV9("قيمة المخزون", formatCurrencyV9(inventoryValue, currencySymbol), Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -475,8 +476,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 ) {
                                     InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                                     InventoryMetricV9("الطلب", "${itemThreshold}", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                                    InventoryMetricV9("النت", latestBatch?.let { Money.format(it.unitCost) } ?: "-", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                                    InventoryMetricV9("البيع", fullItem?.boxSalePrice?.let { Money.format(it) } ?: "-", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                    InventoryMetricV9("النت", latestBatch?.let { formatCurrencyV9(it.unitCost, currencySymbol) } ?: "-", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
+                                    InventoryMetricV9("البيع", fullItem?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                                     Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
                                 }
                                 Text(
@@ -522,7 +523,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                             )
                                                             InfoTileV9(
                                                                 if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                                Money.format(batch.unitCost),
+                                                                formatCurrencyV9(batch.unitCost, currencySymbol),
                                                                 Modifier.weight(1f)
                                                             )
                                                         }
