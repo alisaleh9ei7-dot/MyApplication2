@@ -108,7 +108,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     val saleId = pendingSaleId ?: run {
                                         when (val created = SaleDraftServiceV9(database).createPendingSale(
                                             cartUuid = cartUuid,
-                                            customerName = customerName,
+                                            customerName = customerName.trim().takeIf { it.isNotEmpty() },
                                             lines = cart
                                         )) {
                                             is SaleDraftResultV9.Created -> {
