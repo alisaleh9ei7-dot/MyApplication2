@@ -217,7 +217,7 @@ fun AppMainShell() {
                     }
                     "items" -> {
                         when {
-                            itemsViewModel != null -> ItemsScreen(viewModel = itemsViewModel!!)
+                            itemsViewModel != null && v9Database != null -> ItemsScreen(viewModel = itemsViewModel!!, database = v9Database!!)
                             itemsLoadError != null -> Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 verticalArrangement = Arrangement.Center,
