@@ -10,8 +10,8 @@ data class PharmacyPdfHeaderV9(
     val address: String = ""
 ) {
     fun displayLines(): List<String> = buildList {
-        name.trim().takeIf(String::isNotEmpty)?.let(::add)
-        phone.trim().takeIf(String::isNotEmpty)?.let { add("الهاتف: $it") }
-        address.trim().takeIf(String::isNotEmpty)?.let { add("العنوان: $it") }
+        name.trim().takeIf { it.isNotEmpty() }?.let(::add)
+        phone.trim().takeIf { it.isNotEmpty() }?.let { add("الهاتف: $it") }
+        address.trim().takeIf { it.isNotEmpty() }?.let { add("العنوان: $it") }
     }
 }
