@@ -8,6 +8,12 @@ import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
+import com.example.myapplication.data.v9.entity.PurchaseStatus
+import com.example.myapplication.data.v9.entity.PurchaseCorrectionEntity
+import com.example.myapplication.data.v9.entity.ExpenseEntity
+import com.example.myapplication.data.v9.entity.RecordStatus
+import com.example.myapplication.data.v9.entity.SupplierEntity
 import com.example.myapplication.data.v9.entity.SaleAllocationEntity
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
@@ -153,6 +159,59 @@ class ReportDaoV9Test {
         assertEquals(1, rows[1].batchCount)
     }
 
+    @Test
+    fun monthlySummaryUsesConfirmationDatesSignedCorrectionsAndActiveExpensesOnly() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, PharmacyDatabaseV9::class.java)
+            .allowMainThreadQueries().build().also { database = it }
+        val supplierId = db.supplierDao().insertSupplier(SupplierEntity(name = "مورد اختبار", createdAt = 1L))
+        db.salesDao().insertInvoice(invoice("sale-in-range", SaleStatus.CONFIRMED, 1_000L, 500L))
+        db.salesDao().insertInvoice(invoice("sale-cancelled", SaleStatus.CANCELLED, 1_500L, 900L))
+        db.salesDao().insertInvoice(invoice("sale-at-end", SaleStatus.CONFIRMED, 2_000L, 700L))
+        db.purchaseDao().insertInvoice(PurchaseInvoiceEntity(
+            supplierId = supplierId, status = PurchaseStatus.CONFIRMED, invoiceDate = 500L,
+            netTotal = 300L, requestUuid = "purchase-in", createdAt = 1L, confirmedAt = 1_999L
+        ))
+        db.purchaseDao().insertInvoice(PurchaseInvoiceEntity(
+            supplierId = supplierId, status = PurchaseStatus.CONFIRMED, invoiceDate = 1_200L,
+            netTotal = 800L, requestUuid = "purchase-out", createdAt = 1L, confirmedAt = 2_000L
+        ))
+        db.purchaseDao().insertInvoice(PurchaseInvoiceEntity(
+            supplierId = supplierId, status = PurchaseStatus.DRAFT, invoiceDate = 1_200L,
+            netTotal = 700L, requestUuid = "purchase-draft", createdAt = 1L, confirmedAt = null
+        ))
+        val correctionDao = db.purchaseCorrectionDao()
+        correctionDao.insertCorrection(PurchaseCorrectionEntity(
+            purchaseId = 1L, requestUuid = "corr-plus", correctionDate = 400L, reason = "test",
+            status = "CONFIRMED", supplierAmountDelta = 50L, createdAt = 1L, confirmedAt = 1_000L
+        ))
+        correctionDao.insertCorrection(PurchaseCorrectionEntity(
+            purchaseId = 1L, requestUuid = "corr-minus", correctionDate = 2_500L, reason = "test",
+            status = "CONFIRMED", supplierAmountDelta = -10L, createdAt = 1L, confirmedAt = 1_999L
+        ))
+        correctionDao.insertCorrection(PurchaseCorrectionEntity(
+            purchaseId = 1L, requestUuid = "corr-cancelled", correctionDate = 1_200L, reason = "test",
+            status = "CANCELLED", supplierAmountDelta = 900L, createdAt = 1L, confirmedAt = 1_500L
+        ))
+        correctionDao.insertCorrection(PurchaseCorrectionEntity(
+            purchaseId = 1L, requestUuid = "corr-at-end", correctionDate = 1_200L, reason = "test",
+            status = "CONFIRMED", supplierAmountDelta = 1_000L, createdAt = 1L, confirmedAt = 2_000L
+        ))
+        db.expenseDao().insert(ExpenseEntity(expenseDate = 1_000L, category = "نقل", amount = 40L))
+        db.expenseDao().insert(ExpenseEntity(expenseDate = 1_500L, category = "كهرباء", amount = 60L))
+        db.expenseDao().insert(ExpenseEntity(expenseDate = 1_600L, category = "ملغى", amount = 700L, status = RecordStatus.CANCELLED))
+        db.expenseDao().insert(ExpenseEntity(expenseDate = 2_000L, category = "خارج الفترة", amount = 800L))
+
+        val result = db.reportDao().monthlySummary(fromMillis = 1_000L, toMillis = 2_000L)
+
+        assertEquals(500L, result.salesTotal)
+        assertEquals(1, result.salesCount)
+        assertEquals(300L, result.purchasesTotal)
+        assertEquals(1, result.purchasesCount)
+        assertEquals(40L, result.correctionDelta)
+        assertEquals(2, result.correctionCount)
+        assertEquals(100L, result.expensesTotal)
+        assertEquals(2, result.expensesCount)
+    }
     private suspend fun insertMovementSale(
         db: PharmacyDatabaseV9,
         displayNo: String,
