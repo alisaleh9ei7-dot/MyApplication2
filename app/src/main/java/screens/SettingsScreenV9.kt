@@ -77,6 +77,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
     var csvConfirming by remember { mutableStateOf(false) }
     var csvError by remember { mutableStateOf<String?>(null) }
     var csvResult by remember { mutableStateOf<String?>(null) }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
 
     fun loadCsv(uri: Uri, onLoaded: (String) -> Unit) {
         csvBusy = true
@@ -121,20 +122,45 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            restoring = true
-            scope.launch {
-                val success = runCatching { BackupManager.restoreBackupV9(context, uri) }.getOrDefault(false)
-                restoring = false
-                if (success) {
-                    Toast.makeText(context, "تمت استعادة قاعدة V9. سيُعاد تشغيل التطبيق.", Toast.LENGTH_LONG).show()
-                    delay(1200)
-                    BackupManager.restartApp(context)
-                } else {
-                    Toast.makeText(context, "فشلت استعادة V9؛ لم تُقبل النسخة.", Toast.LENGTH_LONG).show()
-                }
+        if (uri != null) pendingRestoreUri = uri
+    }
+
+    pendingRestoreUri?.let { restoreUri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            title = { Text("تأكيد استعادة نسخة V9") },
+            text = {
+                Text(
+                    "ستُستبدل بيانات قاعدة V9 الحالية بمحتوى النسخة الاحتياطية التي اخترتها، ثم سيُعاد تشغيل التطبيق. " +
+                        "تأكد من اختيار النسخة الصحيحة، وأنشئ نسخة احتياطية من البيانات الحالية إذا كنت تحتاج إلى الاحتفاظ بها."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !restoring && !backingUp,
+                    onClick = {
+                        pendingRestoreUri = null
+                        restoring = true
+                        scope.launch {
+                            val success = runCatching {
+                                BackupManager.restoreBackupV9(context, restoreUri)
+                            }.getOrDefault(false)
+                            restoring = false
+                            if (success) {
+                                Toast.makeText(context, "تمت استعادة قاعدة V9. سيُعاد تشغيل التطبيق.", Toast.LENGTH_LONG).show()
+                                delay(1200)
+                                BackupManager.restartApp(context)
+                            } else {
+                                Toast.makeText(context, "فشلت استعادة V9؛ لم تُقبل النسخة.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                ) { Text("تأكيد الاستعادة") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }) { Text("إلغاء") }
             }
-        }
+        )
     }
 
     if (csvConfirming) {
@@ -189,6 +215,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
             Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
+        Text("الإعدادات اليومية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("بيانات الصيدلية", fontWeight = FontWeight.Bold)
@@ -241,6 +268,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
             }
         ) { Text(if (saving) "جارٍ الحفظ..." else "حفظ الإعدادات") }
 
+        Text("إدارة البيانات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", fontWeight = FontWeight.Bold)
@@ -297,6 +325,11 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("النسخ الاحتياطي والاستعادة", fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
+                Text(
+                    "الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة، وتتطلب تأكيداً قبل البدء.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !backingUp && !restoring && database != null,
