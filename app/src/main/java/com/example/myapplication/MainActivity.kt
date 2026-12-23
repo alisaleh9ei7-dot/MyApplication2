@@ -124,18 +124,18 @@ fun AppMainShell() {
                 ) {
                     Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("My Pharmacy", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("إدارة المبيعات والمخزون", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("My Pharmacy", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("إدارة المبيعات والمخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("الرئيسية", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("الرئيسية", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DrawerItem("لوحة التحكم", Icons.Default.Home, currentScreen == "dashboard") { currentScreen = "dashboard"; scope.launch { drawerState.close() } }
                 DrawerItem("المبيعات", Icons.Default.ShoppingCart, currentScreen == "sales") { currentScreen = "sales"; scope.launch { drawerState.close() } }
                 DrawerItem("سجل المبيعات", Icons.Default.List, currentScreen == "sales_log") { currentScreen = "sales_log"; scope.launch { drawerState.close() } }
 
-                Text("الإدارة", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("الإدارة", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DrawerItem("الأصناف", Icons.Default.List, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
                 DrawerItem("المخزون", Icons.Default.List, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
                 DrawerItem("نواقص المخزون", Icons.Default.Warning, currentScreen == "shortages") { currentScreen = "shortages"; scope.launch { drawerState.close() } }
@@ -156,7 +156,7 @@ fun AppMainShell() {
                     bottomNavItems.forEach { item ->
                         NavigationBarItem(
                             icon = { Icon(item.icon, contentDescription = item.title) },
-                            label = { Text(item.title, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                            label = { Text(item.title, style = MaterialTheme.typography.labelMedium) },
                             selected = currentScreen == item.route,
                             onClick = {
                                 if (item.route == "more") scope.launch { drawerState.open() }
