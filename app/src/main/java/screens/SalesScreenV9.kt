@@ -55,6 +55,7 @@ import java.util.UUID
 @Composable
 fun SalesScreenV9(database: PharmacyDatabaseV9) {
     val catalogItems by database.itemDao().observeAll().collectAsState(initial = emptyList())
+    val currencySymbol = rememberCurrencySymbolV9(database)
     val activeItems = remember(catalogItems) { catalogItems.filter { it.isActive } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -96,7 +97,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             acc.add(BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice)))
         }
     }
-    val totalText = if (total <= BigInteger.valueOf(Long.MAX_VALUE)) "${Money.format(total.toLong())} ل.س" else "تجاوز الحد"
+    val totalText = if (total <= BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(total.toLong(), currencySymbol) else "تجاوز الحد"
 
     Scaffold(
         bottomBar = {
@@ -328,7 +329,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         Text(item.tradeName, fontWeight = FontWeight.Bold)
                                         Text(
-                                            "سعر العلبة: ${item.boxSalePrice?.let(Money::format) ?: "غير محدد"}",
+                                            "سعر العلبة: ${item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد"}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -413,7 +414,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
                                     Text(
-                                        "${line.qty} علبة × ${Money.format(line.unitPrice)} = ${runCatching { Money.format(Math.multiplyExact(line.qty, line.unitPrice)) }.getOrDefault("—")}",
+                                        "${line.qty} علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)} = ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
