@@ -1,59 +1,426 @@
 package com.example.myapplication.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.ItemEntity
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
+import java.math.BigInteger
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+private data class PurchaseOrderLineV9(
+    val itemId: Long,
+    val tradeName: String,
+    val company: String,
+    val quantityText: String = "1",
+    val priceText: String = ""
+) {
+    fun quantity(): Long? = quantityText.toLongOrNull()?.takeIf { it > 0L }
+    fun unitPrice(): Long? = Money.parse(priceText)?.takeIf { it > 0L }
+    fun total(): BigInteger? {
+        val qty = quantity() ?: return null
+        val price = unitPrice() ?: return null
+        return BigInteger.valueOf(qty).multiply(BigInteger.valueOf(price))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
+    val context = LocalContext.current
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
+    val allItems by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
-    val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
-    val shortages = remember(inventory, defaultThreshold) {
-        inventory.filter { item ->
-            val threshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
-            item.qtyRemaining <= threshold
+    val scope = rememberCoroutineScope()
+    val cart = remember { mutableStateListOf<PurchaseOrderLineV9>() }
+
+    val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value
+        ?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+    val activeItems = remember(allItems) { allItems.filter { it.isActive } }
+    val companyNames = remember(activeItems) {
+        activeItems.map { it.company.trim() }.filter { it.isNotEmpty() }
+            .distinct().sortedBy { it.lowercase(Locale.ROOT) }
+    }
+    var selectedCompany by rememberSaveable { mutableStateOf("كل الشركات") }
+    var companyMenuExpanded by remember { mutableStateOf(false) }
+    var showAddItemDialog by remember { mutableStateOf(false) }
+    var showCartSheet by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    var addingItemId by remember { mutableStateOf<Long?>(null) }
+
+    val shortages = remember(inventory, defaultThreshold, selectedCompany) {
+        inventory.filter { row ->
+            val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
+            row.qtyRemaining <= threshold &&
+                (selectedCompany == "كل الشركات" || row.company.equals(selectedCompany, ignoreCase = true))
+        }
+    }
+    val filteredAddItems = remember(activeItems, searchQuery) {
+        if (searchQuery.isBlank()) activeItems else activeItems.filter { item ->
+            item.tradeName.contains(searchQuery.trim(), ignoreCase = true) ||
+                item.activeIngredient.contains(searchQuery.trim(), ignoreCase = true) ||
+                item.company.contains(searchQuery.trim(), ignoreCase = true)
+        }
+    }
+    val cartTotal = cart.fold(BigInteger.ZERO) { sum, line -> sum.add(line.total() ?: BigInteger.ZERO) }
+    val cartValid = cart.isNotEmpty() && cart.all { it.quantity() != null && it.unitPrice() != null }
+    val totalFitsLong = cartTotal <= BigInteger.valueOf(Long.MAX_VALUE)
+
+    fun addItem(item: ItemEntity) {
+        if (cart.any { it.itemId == item.itemId }) {
+            message = "الصنف موجود بالفعل في الطلبية."
+            return
+        }
+        addingItemId = item.itemId
+        scope.launch {
+            try {
+                val lastPrice = database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
+                cart.add(
+                    PurchaseOrderLineV9(
+                        itemId = item.itemId,
+                        tradeName = item.tradeName,
+                        company = item.company,
+                        priceText = lastPrice?.takeIf { it > 0L }?.let(Money::format) ?: ""
+                    )
+                )
+                message = if (lastPrice != null && lastPrice > 0L) {
+                    "أضيف الصنف مع آخر سعر شراء مؤكد."
+                } else {
+                    "أضيف الصنف؛ لا يوجد سعر شراء سابق، أدخله يدوياً."
+                }
+            } catch (failure: Exception) {
+                message = failure.message ?: "تعذرت قراءة آخر سعر شراء."
+            } finally {
+                addingItemId = null
+            }
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("نواقص المخزون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("حد النقص الافتراضي: $defaultThreshold علبة", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("طلبية النواقص", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            "جهّز قائمة طلب للمورد دون تسجيل شراء أو تغيير المخزون.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text("حد النقص الافتراضي: " + defaultThreshold + " علبة", color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("الشركة:")
+            OutlinedButton(onClick = { companyMenuExpanded = true }) { Text(selectedCompany) }
+            DropdownMenu(expanded = companyMenuExpanded, onDismissRequest = { companyMenuExpanded = false }) {
+                DropdownMenuItem(text = { Text("كل الشركات") }, onClick = {
+                    selectedCompany = "كل الشركات"
+                    companyMenuExpanded = false
+                })
+                companyNames.forEach { company ->
+                    DropdownMenuItem(text = { Text(company) }, onClick = {
+                        selectedCompany = company
+                        companyMenuExpanded = false
+                    })
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = { showAddItemDialog = true }) { Text("إضافة صنف") }
+        }
+
+        Text("الأصناف الناقصة: " + shortages.size, fontWeight = FontWeight.Bold)
         if (shortages.isEmpty()) {
-            Text("لا توجد أصناف عند حد إعادة الطلب.")
+            Text("لا توجد أصناف عند حد إعادة الطلب لهذه الشركة.")
+            Spacer(Modifier.weight(1f))
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(shortages, key = { it.itemId }) { item ->
-                    val threshold = if (item.reorderLevel > 0L) item.reorderLevel else defaultThreshold
-                    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.tradeName, fontWeight = FontWeight.Bold)
-                                Text(item.company, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("حد إعادة الطلب: $threshold علبة", style = MaterialTheme.typography.bodySmall)
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(shortages, key = { it.itemId }) { row ->
+                    val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
+                    val canAdd = activeItems.any { it.itemId == row.itemId }
+                    val alreadyAdded = cart.any { it.itemId == row.itemId }
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(row.tradeName, fontWeight = FontWeight.Bold)
+                                Text(row.company, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "المخزون: " + row.qtyRemaining + " | حد الطلب: " + threshold + " علبة",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Text("${item.qtyRemaining} علبة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                            Button(
+                                enabled = canAdd && !alreadyAdded && addingItemId != row.itemId,
+                                onClick = { activeItems.firstOrNull { it.itemId == row.itemId }?.let(::addItem) }
+                            ) { Text(if (alreadyAdded) "مضاف" else "إضافة") }
                         }
                     }
                 }
             }
         }
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("أصناف الطلبية: " + cart.size, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Button(onClick = { showCartSheet = true }) { Text("عرض الطلبية") }
+        }
+        message?.let {
+            Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    if (showAddItemDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddItemDialog = false; searchQuery = "" },
+            title = { Text("إضافة صنف محفوظ إلى الطلبية") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("ابحث بالاسم أو المادة الفعالة أو الشركة") }
+                    )
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(filteredAddItems, key = { it.itemId }) { item ->
+                            val alreadyAdded = cart.any { it.itemId == item.itemId }
+                            TextButton(
+                                enabled = !alreadyAdded && addingItemId != item.itemId,
+                                onClick = {
+                                    addItem(item)
+                                    showAddItemDialog = false
+                                    searchQuery = ""
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.tradeName, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        item.company.ifBlank { "الشركة غير محددة" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(if (alreadyAdded) "مضاف" else "إضافة")
+                            }
+                        }
+                    }
+                    if (filteredAddItems.isEmpty()) Text("لا توجد أصناف مطابقة.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAddItemDialog = false; searchQuery = "" }) { Text("إغلاق") }
+            }
+        )
+    }
+
+    if (showCartSheet) {
+        ModalBottomSheet(onDismissRequest = { showCartSheet = false }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("الطلبية", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (cart.isEmpty()) {
+                    Text("لم تضف أصنافاً إلى الطلبية بعد.")
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(cart, key = { it.itemId }) { line ->
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(line.tradeName, fontWeight = FontWeight.Bold)
+                                            Text(line.company, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        TextButton(onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = line.quantityText,
+                                            onValueChange = { value ->
+                                                val index = cart.indexOfFirst { it.itemId == line.itemId }
+                                                if (index >= 0) cart[index] = cart[index].copy(quantityText = value)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                            label = { Text("الكمية بالعلبة") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                        )
+                                        OutlinedTextField(
+                                            value = line.priceText,
+                                            onValueChange = { value ->
+                                                val index = cart.indexOfFirst { it.itemId == line.itemId }
+                                                if (index >= 0) cart[index] = cart[index].copy(priceText = value)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                            label = { Text("سعر شراء العلبة") },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                        )
+                                    }
+                                    val lineTotal = line.total()
+                                    Text(
+                                        if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
+                                            "إجمالي البند: " + Money.format(lineTotal.toLong()) + " ل.س"
+                                        else "أدخل كمية وسعر شراء صحيحين ضمن المجال المسموح.",
+                                        color = if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
+                                            MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        "الإجمالي التقديري: " +
+                            (if (totalFitsLong) Money.format(cartTotal.toLong()) else "تجاوز الحد المسموح") + " ل.س",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Button(
+                        enabled = cartValid && totalFitsLong && cart.all {
+                            val value = it.total()
+                            value != null && value <= BigInteger.valueOf(Long.MAX_VALUE)
+                        },
+                        onClick = {
+                            try {
+                                sharePurchaseOrderPdfV9(context, cart.toList(), cartTotal.longValueExact())
+                                showCartSheet = false
+                            } catch (failure: Exception) {
+                                message = failure.message ?: "تعذر إنشاء ملف PDF أو مشاركته."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("تصدير الطلبية PDF ومشاركتها") }
+                }
+            }
+        }
+    }
+}
+
+private fun sharePurchaseOrderPdfV9(
+    context: Context,
+    lines: List<PurchaseOrderLineV9>,
+    total: Long
+) {
+    require(lines.isNotEmpty()) { "الطلبية فارغة." }
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 38f
+    val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12f
+        color = android.graphics.Color.BLACK
+    }
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 19f
+        color = android.graphics.Color.BLACK
+        isFakeBoldText = true
+    }
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var y = 0f
+
+    fun drawRtl(text: String, paint: TextPaint, top: Float): Int {
+        val width = (pageWidth - margin * 2).toInt()
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setIncludePad(false)
+            .build()
+        page!!.canvas.save()
+        page!!.canvas.translate(margin, top)
+        layout.draw(page!!.canvas)
+        page!!.canvas.restore()
+        return layout.height
+    }
+
+    fun startPage() {
+        pageNumber += 1
+        val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        page = document.startPage(info)
+        y = 36f
+        y += drawRtl("طلبية مشتريات - صيدلية", titlePaint, y) + 8f
+        y += drawRtl("التاريخ: " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date()), bodyPaint, y) + 8f
+        y += drawRtl("الصفحة: " + pageNumber, bodyPaint, y) + 12f
+    }
+
+    try {
+        startPage()
+        lines.forEachIndexed { index, line ->
+            val quantity = line.quantity() ?: error("كمية غير صالحة في الطلبية.")
+            val price = line.unitPrice() ?: error("سعر شراء غير صالح في الطلبية.")
+            val lineTotal = line.total() ?: error("تعذر حساب إجمالي البند.")
+            val block = buildString {
+                append((index + 1).toString() + ". " + line.tradeName)
+                if (line.company.isNotBlank()) append(" - " + line.company)
+                append("\nالكمية: " + quantity + " علبة")
+                append(" | سعر العلبة: " + Money.format(price) + " ل.س")
+                append("\nإجمالي البند: " + Money.format(lineTotal.longValueExact()) + " ل.س")
+            }
+            val blockLayout = StaticLayout.Builder.obtain(
+                block, 0, block.length, bodyPaint, (pageWidth - margin * 2).toInt()
+            ).setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setIncludePad(false)
+                .build()
+            if (y + blockLayout.height + 18f > pageHeight - margin) {
+                document.finishPage(page!!)
+                startPage()
+            }
+            y += drawRtl(block, bodyPaint, y) + 18f
+        }
+        if (y + 50f > pageHeight - margin) {
+            document.finishPage(page!!)
+            startPage()
+        }
+        y += 8f
+        y += drawRtl("الإجمالي الكلي: " + Money.format(total) + " ل.س", titlePaint, y)
+        document.finishPage(page!!)
+
+        val file = File(context.cacheDir, "PurchaseOrderV9_" + System.currentTimeMillis() + ".pdf")
+        FileOutputStream(file).use { output -> document.writeTo(output) }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "مشاركة طلبية الشراء"))
+        Toast.makeText(context, "تم تجهيز ملف الطلبية PDF.", Toast.LENGTH_SHORT).show()
+    } finally {
+        document.close()
     }
 }
