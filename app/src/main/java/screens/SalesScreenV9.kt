@@ -70,7 +70,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var scannerOpen by remember { mutableStateOf(false) }
-    var scannerReady by remember { mutableStateOf(true) }
     var cameraGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -82,7 +81,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
         cameraGranted = granted
         if (granted) {
             scannerOpen = true
-            scannerReady = true
         } else {
             message = "يلزم السماح بالكاميرا لاستخدام ماسح الباركود."
         }
@@ -224,7 +222,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         scannerOpen = false
                     } else if (cameraGranted) {
                         scannerOpen = true
-                        scannerReady = true
                     } else {
                         cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                     }
@@ -245,10 +242,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("وجّه الكاميرا نحو باركود الصنف.")
-                        if (scannerReady) {
-                            Box(modifier = Modifier.fillMaxWidth().height(180.dp)) {
-                                SalesBarcodeScannerV9 { barcode ->
-                                    scannerReady = false
+                        Box(modifier = Modifier.fillMaxWidth().height(180.dp)) {
+                            SalesBarcodeScannerV9 { barcode ->
                                     scope.launch {
                                         try {
                                             val item = database.itemDao().getActiveByBarcode(barcode)
@@ -289,27 +284,13 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         }
                                     }
                                 }
-                            }
-                        } else {
-                            Text(
-                                "تمت قراءة باركود واحد. اضغط متابعة المسح بعد إبعاد الباركود السابق لتجنب تكرار الإضافة.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    scannerReady = true
-                                    message = null
-                                },
-                                enabled = !scannerReady
-                            ) { Text("متابعة المسح") }
-                            TextButton(onClick = { scannerOpen = false }) { Text("إغلاق") }
-                        }
+                        Text(
+                            "المسح مستمر تلقائياً. أبعد كل صنف عن الكاميرا قبل توجيهها إلى الصنف التالي.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { scannerOpen = false }) { Text("إغلاق") }
                     }
                 }
             }
