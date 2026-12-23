@@ -10,12 +10,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,10 +40,12 @@ import com.example.myapplication.data.v9.service.ExpenseServiceV9
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
@@ -47,17 +53,33 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var selectedExpenseDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    var showExpenseDatePicker by remember { mutableStateOf(false) }
     var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
 
     val zone = ZoneId.systemDefault()
+    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
     val currentMonth = YearMonth.now(zone)
     val monthTotal = expenses.filter {
         it.status == RecordStatus.ACTIVE &&
             YearMonth.from(Instant.ofEpochMilli(it.expenseDate).atZone(zone)) == currentMonth
     }.fold(java.math.BigInteger.ZERO) { acc, expense ->
         acc.add(java.math.BigInteger.valueOf(expense.amount))
+    }
+
+    if (showExpenseDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showExpenseDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { selectedExpenseDate = it.toLocalExpenseDateMillis(zone) }
+                    showExpenseDatePicker = false
+                }) { Text("اختيار") }
+            },
+            dismissButton = { TextButton(onClick = { showExpenseDatePicker = false }) { Text("إلغاء") } }
+        ) { DatePicker(state = datePickerState) }
     }
 
     if (selectedForCancel != null) {
@@ -115,13 +137,24 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxWidth(),
             label = { Text("الوصف (اختياري)") }
         )
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = { amountText = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("المبلغ") }
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("المبلغ") }
+            )
+            OutlinedButton(
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    datePickerState.selectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone)
+                    showExpenseDatePicker = true
+                }
+            ) {
+                Text("التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)))
+            }
+        }
         Button(
             modifier = Modifier.fillMaxWidth(),
             enabled = !busy,
@@ -133,11 +166,12 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     busy = true
                     scope.launch {
                         try {
-                            when (ExpenseServiceV9(database).add(amount, category, description)) {
+                            when (ExpenseServiceV9(database).add(amount, category, description, selectedExpenseDate)) {
                                 is ExpenseResultV9.Saved -> {
                                     amountText = ""
                                     category = ""
                                     description = ""
+                                    selectedExpenseDate = System.currentTimeMillis()
                                     message = "تم حفظ المصروف."
                                 }
                                 else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
@@ -182,3 +216,12 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 }
+
+
+private fun Long.toDatePickerMillis(zone: ZoneId): Long =
+    Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun Long.toLocalExpenseDateMillis(zone: ZoneId): Long =
+    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
+        .atStartOfDay(zone).toInstant().toEpochMilli()
