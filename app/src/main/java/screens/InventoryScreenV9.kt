@@ -160,7 +160,12 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(openingQty, { openingQty = it.filter(Char::isDigit).take(9) }, label = { Text("الكمية بالعلب") }, singleLine = true)
-                    OutlinedTextField(openingCost, { openingCost = it }, label = { Text("التكلفة المتبقية") }, singleLine = true)
+                    OutlinedTextField(openingCost, { openingCost = it }, label = { Text("إجمالي تكلفة الكمية") }, singleLine = true)
+                    Text(
+                        "أدخل تكلفة جميع العلب في هذا الرصيد، وليس تكلفة العلبة الواحدة.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية YYYY-MM-DD (إن وجدت)") }, singleLine = true)
                     OutlinedTextField(openingNote, { openingNote = it }, label = { Text("ملاحظة (اختيارية)") })
                     if (openingItem!!.requiresExpiry) {
