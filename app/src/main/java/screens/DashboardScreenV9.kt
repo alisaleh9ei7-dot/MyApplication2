@@ -5,16 +5,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.core.dayRangeContaining
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.journeyapps.barcodescanner.ScanContract
@@ -31,6 +40,17 @@ import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.math.BigInteger
+import java.time.Instant
+import java.time.ZoneId
+import java.util.TimeZone
+
+private data class DashboardSummaryV9(
+    val todaySalesTotal: BigInteger,
+    val todayInvoiceCount: Int,
+    val lowStockItemCount: Int,
+    val expiredBatchCount: Int
+)
 
 @Composable
 fun DashboardScreenV9(
@@ -39,9 +59,45 @@ fun DashboardScreenV9(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val currencySymbol = rememberCurrencySymbolV9(database)
     var scannedItem by remember { mutableStateOf<ItemEntity?>(null) }
     var scannedQuantity by remember { mutableStateOf(0L) }
     var showDetailsDialog by remember { mutableStateOf(false) }
+    var summary by remember { mutableStateOf<DashboardSummaryV9?>(null) }
+    var summaryError by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(database, refresh) {
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val zone = TimeZone.getDefault()
+                val dayRange = dayRangeContaining(now, zone)
+                val todayEpochDay = Instant.ofEpochMilli(now)
+                    .atZone(zone.toZoneId())
+                    .toLocalDate()
+                    .toEpochDay()
+                val reportDao = database.reportDao()
+                val todaySales = reportDao.todaySalesRows(
+                    dayRange.startInclusive,
+                    dayRange.endExclusive
+                )
+                DashboardSummaryV9(
+                    todaySalesTotal = todaySales.fold(BigInteger.ZERO) { total, invoice ->
+                        total.add(BigInteger.valueOf(invoice.netTotal))
+                    },
+                    todayInvoiceCount = todaySales.size,
+                    // A zero reorder level means no low-stock threshold is configured.
+                    lowStockItemCount = reportDao.lowStockCount(defaultThreshold = 0L),
+                    expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size
+                )
+            }
+            summary = loaded
+            summaryError = null
+        } catch (failure: Exception) {
+            summaryError = failure.message ?: "تعذر تحميل ملخص لوحة التحكم."
+        }
+    }
 
     val barcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         val barcode = result.contents?.trim().orEmpty()
@@ -90,7 +146,7 @@ fun DashboardScreenV9(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -100,7 +156,7 @@ fun DashboardScreenV9(
         ) {
             Column {
                 Text("الرئيسية", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("اختر العملية التي تريد تنفيذها.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("نظرة عامة على الصيدلية", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = {
                 val options = ScanOptions().apply {
@@ -114,11 +170,71 @@ fun DashboardScreenV9(
                 Text("مسح باركود")
             }
         }
-        Button(onClick = { onNavigate("sales") }, modifier = Modifier.fillMaxWidth()) { Text("بيع جديد") }
-        Button(onClick = { onNavigate("purchases") }, modifier = Modifier.fillMaxWidth()) { Text("شراء جديد") }
-        Button(onClick = { onNavigate("inventory") }, modifier = Modifier.fillMaxWidth()) { Text("المخزون") }
-        Button(onClick = { onNavigate("items") }, modifier = Modifier.fillMaxWidth()) { Text("الأصناف") }
-        Button(onClick = { onNavigate("suppliers") }, modifier = Modifier.fillMaxWidth()) { Text("الموردون") }
-        Button(onClick = { onNavigate("reports") }, modifier = Modifier.fillMaxWidth()) { Text("التقارير الثلاثة") }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onNavigate("sales") }, modifier = Modifier.weight(1f)) { Text("بيع جديد") }
+            Button(onClick = { onNavigate("purchases") }, modifier = Modifier.weight(1f)) { Text("شراء جديد") }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onNavigate("inventory") }, modifier = Modifier.weight(1f)) { Text("المخزون") }
+            Button(onClick = { onNavigate("items") }, modifier = Modifier.weight(1f)) { Text("الأصناف") }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("ملخص اليوم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            TextButton(onClick = { refresh++ }) { Text("تحديث") }
+        }
+
+        summaryError?.let {
+            Text(it, color = MaterialTheme.colorScheme.error)
+        }
+        val data = summary
+        if (data == null && summaryError == null) {
+            Text("جارٍ تحميل الملخص…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (data != null) {
+            val salesText = if (data.todaySalesTotal <= BigInteger.valueOf(Long.MAX_VALUE)) {
+                formatCurrencyV9(data.todaySalesTotal.toLong(), currencySymbol)
+            } else {
+                "—"
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9("إجمالي المبيعات اليوم", salesText, Modifier.weight(1f))
+                DashboardMetricCardV9("فواتير اليوم", data.todayInvoiceCount.toString(), Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9("أصناف منخفضة المخزون", data.lowStockItemCount.toString(), Modifier.weight(1f))
+                DashboardMetricCardV9("دفعات منتهية", data.expiredBatchCount.toString(), Modifier.weight(1f))
+            }
+        }
+
+        Text("الوصول السريع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onNavigate("suppliers") }, modifier = Modifier.weight(1f)) { Text("الموردون") }
+            Button(onClick = { onNavigate("reports") }, modifier = Modifier.weight(1f)) { Text("التقارير") }
+        }
+    }
+}
+
+@Composable
+private fun DashboardMetricCardV9(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
     }
 }
