@@ -106,6 +106,16 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
     var movementError by remember { mutableStateOf<String?>(null) }
     var movementMessage by remember { mutableStateOf<String?>(null) }
     var movementSortBySales by rememberSaveable { mutableStateOf(false) }
+    var selectedTopSellingMonthText by rememberSaveable {
+        mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString())
+    }
+    val selectedTopSellingMonth = remember(selectedTopSellingMonthText) {
+        runCatching { YearMonth.parse(selectedTopSellingMonthText) }
+            .getOrElse { YearMonth.now(ZoneId.systemDefault()) }
+    }
+    var topSellingRows by remember { mutableStateOf<List<ItemMovementReportRowV9>>(emptyList()) }
+    var topSellingLoading by remember { mutableStateOf(false) }
+    var topSellingError by remember { mutableStateOf<String?>(null) }
     var selectedSummaryMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
     val selectedSummaryMonth = remember(selectedSummaryMonthText) {
         runCatching { YearMonth.parse(selectedSummaryMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) }
@@ -157,6 +167,27 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
+    LaunchedEffect(database, selectedTopSellingMonthText, refresh) {
+        topSellingLoading = true
+        try {
+            val zone = ZoneId.systemDefault()
+            val from = selectedTopSellingMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val to = selectedTopSellingMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            topSellingRows = database.reportDao().itemMovementRows(from, to)
+                .filter { it.quantity > 0L }
+                .sortedWith(
+                    compareByDescending<ItemMovementReportRowV9> { it.quantity }
+                        .thenBy { it.tradeName.lowercase() }
+                        .thenBy { it.itemId }
+                )
+            topSellingError = null
+        } catch (failure: Exception) {
+            topSellingError = failure.message ?: "تعذر تحميل تقرير الأكثر مبيعاً."
+        } finally {
+            topSellingLoading = false
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("التقارير", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -169,6 +200,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
             Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("حركة الأصناف") })
             Tab(selected = selectedTab == 5, onClick = { selectedTab = 5 }, text = { Text("الملخص الشهري") })
+            Tab(selected = selectedTab == 6, onClick = { selectedTab = 6 }, text = { Text("الأكثر مبيعاً") })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
@@ -208,7 +240,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                 )
-                else -> MonthlySummaryReportV9Screen(
+                5 -> MonthlySummaryReportV9Screen(
                     month = selectedSummaryMonth,
                     summary = monthlySummary,
                     loading = summaryLoading,
@@ -216,6 +248,18 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     currencySymbol = currencySymbol,
                     onPreviousMonth = { selectedSummaryMonthText = selectedSummaryMonth.minusMonths(1).toString() },
                     onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() }
+                )
+                else -> TopSellingItemsReportV9(
+                    rows = topSellingRows,
+                    month = selectedTopSellingMonth,
+                    loading = topSellingLoading,
+                    error = topSellingError,
+                    onPreviousMonth = {
+                        selectedTopSellingMonthText = selectedTopSellingMonth.minusMonths(1).toString()
+                    },
+                    onNextMonth = {
+                        selectedTopSellingMonthText = selectedTopSellingMonth.plusMonths(1).toString()
+                    }
                 )
             }
         }
@@ -268,6 +312,56 @@ private fun MonthlySummaryReportV9Screen(
         }
     }
 }
+@Composable
+private fun TopSellingItemsReportV9(
+    rows: List<ItemMovementReportRowV9>,
+    month: YearMonth,
+    loading: Boolean,
+    error: String?,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            Text(month.toString(), fontWeight = FontWeight.Bold)
+            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (loading) {
+            androidx.compose.material3.CircularProgressIndicator()
+        } else if (error == null && rows.isEmpty()) {
+            Text("لا توجد أصناف حققت مبيعاً خلال هذا الشهر.")
+        } else if (error == null) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                item {
+                    Text("عدد الأصناف التي حققت مبيعاً: ${rows.size}", fontWeight = FontWeight.Bold)
+                }
+                items(rows, key = { it.itemId }) { row ->
+                    ReportCardV9 {
+                        Text(row.tradeName, fontWeight = FontWeight.Bold)
+                        val details = listOf(row.strength, row.company)
+                            .filter { it.isNotBlank() }.joinToString(" • ")
+                        if (details.isNotBlank()) {
+                            Text(details, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("الترتيب: ${rows.indexOf(row) + 1}")
+                            Text("الكمية المباعة: ${row.quantity} علبة", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
     if (rows.isEmpty()) {
