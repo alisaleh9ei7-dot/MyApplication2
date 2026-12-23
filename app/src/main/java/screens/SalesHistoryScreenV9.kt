@@ -65,6 +65,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     val context = LocalContext.current
     val invoices by database.salesDao().observeInvoices().collectAsState(initial = emptyList())
     val settings by database.settingDao().observeAll().collectAsState(initial = emptyList())
+    val currencySymbol = currencySymbolFromSettingsV9(settings)
     val pharmacyPdfHeader = remember(settings) {
         PharmacyPdfHeaderV9(
             name = settings.firstOrNull { it.key == "pharmacy_name" }?.value.orEmpty(),
@@ -110,7 +111,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                         SaleStatus.CONFIRMED -> "مؤكدة"
                         SaleStatus.CANCELLED -> "ملغاة"
                     })
-                    Text("الإجمالي: ${Money.format(detailInvoice.netTotal)} ل.س", fontWeight = FontWeight.SemiBold)
+                    Text("الإجمالي: ${formatCurrencyV9(detailInvoice.netTotal, currencySymbol)}", fontWeight = FontWeight.SemiBold)
                     when {
                         detailsLoading -> Text("جارٍ تحميل الأصناف...")
                         selectedDetails.isEmpty() -> Text("لا توجد بنود مسجلة لهذه الفاتورة.")
@@ -120,8 +121,8 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(line.itemName, fontWeight = FontWeight.Bold)
                                         Text("الكمية: ${line.qty} علبة")
-                                        Text("سعر العلبة: ${Money.format(line.unitPrice)} ل.س")
-                                        Text("إجمالي البند: ${Money.format(line.lineTotal)} ل.س")
+                                        Text("سعر العلبة: ${formatCurrencyV9(line.unitPrice, currencySymbol)}")
+                                        Text("إجمالي البند: ${formatCurrencyV9(line.lineTotal, currencySymbol)}")
                                     }
                                 }
                             }
@@ -136,7 +137,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                         enabled = !detailsLoading && selectedDetails.isNotEmpty(),
                         onClick = {
                             try {
-                                shareSalesInvoicePdfV9(context, detailInvoice, selectedDetails, pharmacyPdfHeader)
+                                shareSalesInvoicePdfV9(context, detailInvoice, selectedDetails, pharmacyPdfHeader, currencySymbol)
                                 message = "تم تجهيز ملف الفاتورة PDF للمشاركة."
                             } catch (failure: Exception) {
                                 message = failure.message ?: "تعذر إنشاء ملف الفاتورة PDF."
@@ -269,7 +270,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                 )
                             }
                             Text(invoice.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
-                            Text("الإجمالي: ${Money.format(invoice.netTotal)} ل.س", fontWeight = FontWeight.SemiBold)
+                            Text("الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}", fontWeight = FontWeight.SemiBold)
                             val timestamp = invoice.confirmedAt ?: invoice.cancelledAt
                             if (timestamp != null) {
                                 Text(
@@ -316,7 +317,8 @@ private fun shareSalesInvoicePdfV9(
     context: Context,
     invoice: SalesInvoiceEntity,
     lines: List<SaleLineDetailV9>,
-    pharmacyHeader: PharmacyPdfHeaderV9
+    pharmacyHeader: PharmacyPdfHeaderV9,
+    currencySymbol: String
 ) {
     require(lines.isNotEmpty()) { "لا يمكن إنشاء فاتورة PDF بلا أصناف." }
 
@@ -397,8 +399,8 @@ private fun shareSalesInvoicePdfV9(
                 append(". ")
                 append(line.itemName)
                 append("\nالكمية: ${line.qty} علبة")
-                append(" | سعر العلبة: ${Money.format(line.unitPrice)} ل.س")
-                append("\nإجمالي البند: ${Money.format(line.lineTotal)} ل.س")
+                append(" | سعر العلبة: ${formatCurrencyV9(line.unitPrice, currencySymbol)}")
+                append("\nإجمالي البند: ${formatCurrencyV9(line.lineTotal, currencySymbol)}")
             }
             val blockLayout = layoutFor(block, bodyPaint)
             if (y + blockLayout.height + 16f > pageHeight - margin) {
@@ -410,11 +412,11 @@ private fun shareSalesInvoicePdfV9(
         }
 
         val totalsText = buildString {
-            append("الإجمالي قبل الخصم: ${Money.format(invoice.grossTotal)} ل.س\n")
+            append("الإجمالي قبل الخصم: ${formatCurrencyV9(invoice.grossTotal, currencySymbol)}\n")
             if (invoice.discountTotal > 0L) {
-                append("الخصم: ${Money.format(invoice.discountTotal)} ل.س\n")
+                append("الخصم: ${formatCurrencyV9(invoice.discountTotal, currencySymbol)}\n")
             }
-            append("الإجمالي النهائي: ${Money.format(invoice.netTotal)} ل.س")
+            append("الإجمالي النهائي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}")
         }
         val totalsLayout = layoutFor(totalsText, headingPaint)
         if (y + totalsLayout.height + margin > pageHeight - 24f) {
