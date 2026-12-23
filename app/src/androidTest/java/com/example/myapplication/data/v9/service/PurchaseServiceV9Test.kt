@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 import java.util.TimeZone
 import java.util.UUID
 
@@ -45,7 +46,7 @@ class PurchaseServiceV9Test {
                 freeQty = 0,
                 lineTotal = 0,
                 lineDiscount = 0,
-                expiryDate = 2_000_000L,
+                expiryDate = LocalDate.of(2030, 1, 15).toEpochDay(),
                 paidBoxes = 2,
                 freeBoxes = 1,
                 unitPurchasePrice = 1_000
