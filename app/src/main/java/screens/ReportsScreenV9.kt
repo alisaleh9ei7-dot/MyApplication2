@@ -14,7 +14,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
 import com.example.myapplication.data.v9.dao.ExpiringBatchReportRowV9
+import com.example.myapplication.data.v9.dao.ExpiredBatchReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
@@ -87,10 +88,10 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             Text("التقارير", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             TextButton(onClick = { refresh++ }) { Text("تحديث") }
         }
-        TabRow(selectedTabIndex = selectedTab) {
+        ScrollableTabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("المخزون الحالي") })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("قرب الانتهاء") })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("منتهية الصلاحية") })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("المنتهية") })
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
