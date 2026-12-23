@@ -41,6 +41,9 @@ interface ItemDaoV9 {
     @Query("SELECT * FROM items WHERE itemId = :itemId LIMIT 1")
     suspend fun getById(itemId: Long): ItemEntity?
 
+    @Query("SELECT * FROM items WHERE barcode = :barcode AND isActive = 1 LIMIT 1")
+    suspend fun getActiveByBarcode(barcode: String): ItemEntity?
+
     @Query("SELECT * FROM items ORDER BY isActive DESC, tradeName COLLATE NOCASE, itemId")
     fun observeAll(): Flow<List<ItemEntity>>
 
