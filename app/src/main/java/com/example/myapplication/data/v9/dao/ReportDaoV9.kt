@@ -12,16 +12,7 @@ data class CurrentInventoryReportRowV9(
     val batchCount: Int
 )
 
-data class ExpiringBatchReportRowV9(
-    val batchId: Long,
-    val itemId: Long,
-    val tradeName: String,
-    val strength: String,
-    val expiryDate: Long,
-    val qtyRemaining: Long
-)
-
-data class ExpiredBatchReportRowV9(
+data class BatchExpiryReportRowV9(
     val batchId: Long,
     val itemId: Long,
     val tradeName: String,
@@ -67,7 +58,7 @@ interface ReportDaoV9 {
     suspend fun expiringBatchRows(
         todayEpochDay: Long,
         cutoffEpochDay: Long
-    ): List<ExpiringBatchReportRowV9>
+    ): List<BatchExpiryReportRowV9>
 
     @Query("""
         SELECT b.batchId AS batchId, b.itemId AS itemId, i.tradeName AS tradeName,
@@ -78,7 +69,7 @@ interface ReportDaoV9 {
             AND b.expiryDate < :todayEpochDay
         ORDER BY b.expiryDate ASC, i.tradeName COLLATE NOCASE, b.batchId
     """)
-    suspend fun expiredBatchRows(todayEpochDay: Long): List<ExpiredBatchReportRowV9>
+    suspend fun expiredBatchRows(todayEpochDay: Long): List<BatchExpiryReportRowV9>
 
     @Query("""
         SELECT saleId AS saleId, displayNo AS displayNo, confirmedAt AS confirmedAt,

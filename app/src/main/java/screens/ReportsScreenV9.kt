@@ -30,8 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
-import com.example.myapplication.data.v9.dao.ExpiringBatchReportRowV9
-import com.example.myapplication.data.v9.dao.ExpiredBatchReportRowV9
+import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
+import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
@@ -41,8 +41,8 @@ import java.time.format.DateTimeFormatter
 
 data class V9ReportsData(
     val inventory: List<CurrentInventoryReportRowV9>,
-    val expiring: List<ExpiringBatchReportRowV9>,
-    val expired: List<ExpiredBatchReportRowV9>,
+    val expiring: List<BatchExpiryReportRowV9>,
+    val expired: List<BatchExpiryReportRowV9>,
     val todaySales: List<TodaySalesReportRowV9>,
     val expiryAlertDays: Long,
     val todayEpochDay: Long
@@ -133,7 +133,7 @@ private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
 
 @Composable
 private fun ExpiryReportV9(
-    rows: List<ExpiringBatchReportRowV9>,
+    rows: List<BatchExpiryReportRowV9>,
     todayEpochDay: Long,
     expiryAlertDays: Long
 ) {
@@ -159,7 +159,7 @@ private fun ExpiryReportV9(
 }
 
 @Composable
-private fun ExpiredReportV9(rows: List<ExpiredBatchReportRowV9>) {
+private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
     if (rows.isEmpty()) {
         Text("لا توجد دفعات منتهية الصلاحية ولديها رصيد متبقٍ.")
     } else {
