@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,12 +33,17 @@ import com.example.myapplication.core.Money
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.domain.SupplierBalanceV9
+import com.example.myapplication.data.v9.entity.RecordStatus
+import com.example.myapplication.data.v9.entity.SupplierEntryType
 import com.example.myapplication.data.v9.entity.SupplierEntity
 import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
 import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.BigInteger
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 @Composable
@@ -53,6 +59,10 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var historySupplier by remember { mutableStateOf<SupplierEntity?>(null) }
+    var historyItems by remember { mutableStateOf<List<SupplierHistoryDisplayItem>>(emptyList()) }
+    var historyLoading by remember { mutableStateOf(false) }
+    var historyError by remember { mutableStateOf<String?>(null) }
 
     val filteredSuppliers = suppliers.filter {
         it.name.contains(searchQuery.trim(), ignoreCase = true)
@@ -76,6 +86,95 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 is SupplierPaymentResultV9.Balance -> balances[supplier.supplierId] = result.value
                 else -> Unit
             }
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(historySupplier?.supplierId) {
+        val supplierId = historySupplier?.supplierId ?: return@LaunchedEffect
+        historyLoading = true
+        historyError = null
+        historyItems = emptyList()
+        try {
+            val dao = database.supplierDao()
+            val purchases = dao.confirmedPurchaseHistory(supplierId)
+            val entries = dao.entriesHistory(supplierId)
+            val corrections = dao.confirmedCorrectionHistory(supplierId)
+
+            historyItems = buildList {
+                purchases.forEach { purchase ->
+                    add(
+                        SupplierHistoryDisplayItem(
+                            key = "purchase-${purchase.purchaseId}",
+                            date = purchase.invoiceDate,
+                            title = "فاتورة شراء",
+                            details = purchase.supplierInvoiceNo?.takeIf { it.isNotBlank() }
+                                ?: "رقم الفاتورة الداخلي: ${purchase.purchaseId}",
+                            amountLabel = "+${Money.format(purchase.netTotal)} ل.س"
+                        )
+                    )
+                }
+                entries.forEach { entry ->
+                    val title = when (entry.type) {
+                        SupplierEntryType.OPENING -> "رصيد افتتاحي"
+                        SupplierEntryType.PAYMENT -> "دفعة"
+                        SupplierEntryType.RECEIPT -> "إيصال"
+                    }
+                    val details = listOfNotNull(
+                        entry.reference?.takeIf { it.isNotBlank() }?.let { "المرجع: $it" },
+                        entry.note?.takeIf { it.isNotBlank() },
+                        entry.cancelReason?.takeIf { it.isNotBlank() }?.let { "سبب الإلغاء: $it" }
+                    ).joinToString(" • ").ifBlank { null }
+                    val amountLabel = when (entry.type) {
+                        SupplierEntryType.OPENING -> "${Money.format(entry.amount)} ل.س"
+                        SupplierEntryType.PAYMENT -> if (entry.status == RecordStatus.ACTIVE) {
+                            "-${Money.format(entry.amount)} ل.س"
+                        } else {
+                            "${Money.format(entry.amount)} ل.س"
+                        }
+                        SupplierEntryType.RECEIPT -> "${Money.format(entry.amount)} ل.س"
+                    }
+                    add(
+                        SupplierHistoryDisplayItem(
+                            key = "entry-${entry.entryId}",
+                            date = entry.entryDate,
+                            title = title,
+                            details = details,
+                            amountLabel = amountLabel,
+                            statusLabel = if (entry.status == RecordStatus.CANCELLED) "ملغاة" else null,
+                            isCancelled = entry.status == RecordStatus.CANCELLED
+                        )
+                    )
+                }
+                corrections.forEach { correction ->
+                    val delta = correction.supplierAmountDelta
+                    val title = when {
+                        delta > 0L -> "زيادة مستحقات المورد"
+                        delta < 0L -> "تخفيض مستحقات المورد"
+                        else -> "تصحيح دون أثر مالي"
+                    }
+                    val amount = when {
+                        delta > 0L -> "+${Money.format(delta)} ل.س"
+                        else -> "${Money.format(delta)} ل.س"
+                    }
+                    add(
+                        SupplierHistoryDisplayItem(
+                            key = "correction-${correction.correctionId}",
+                            date = correction.correctionDate,
+                            title = title,
+                            details = "فاتورة الشراء #${correction.purchaseId} • ${correction.reason}",
+                            amountLabel = amount,
+                            statusLabel = "مؤكدة"
+                        )
+                    )
+                }
+            }.sortedWith(
+                compareByDescending<SupplierHistoryDisplayItem> { it.date }
+                    .thenByDescending { it.key }
+            )
+        } catch (failure: Exception) {
+            historyError = failure.message ?: "تعذر تحميل سجل حركات المورد."
+        } finally {
+            historyLoading = false
         }
     }
 
@@ -154,6 +253,71 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
+    if (historySupplier != null) {
+        AlertDialog(
+            onDismissRequest = { historySupplier = null },
+            title = { Text("سجل حركات ${historySupplier!!.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when {
+                        historyLoading -> Text("جارٍ تحميل سجل الحركات...")
+                        historyError != null -> Text(historyError!!, color = MaterialTheme.colorScheme.error)
+                        historyItems.isEmpty() -> Text("لا توجد حركات مسجلة لهذا المورد.")
+                        else -> LazyColumn(
+                            modifier = Modifier.heightIn(max = 420.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(historyItems, key = { it.key }) { item ->
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(item.title, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                item.amountLabel,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (item.isCancelled) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary
+                                                }
+                                            )
+                                        }
+                                        Text(
+                                            formatSupplierHistoryDate(item.date),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        item.details?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                        item.statusLabel?.let {
+                                            Text(
+                                                it,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { historySupplier = null }) { Text("إغلاق") }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("الموردون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -211,14 +375,26 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     color = if ((balance?.balance ?: 0L) > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Button(onClick = {
-                                selectedSupplier = supplier
-                                paymentRequestUuid = UUID.randomUUID().toString()
-                                amountText = ""
-                                referenceText = ""
-                                noteText = ""
-                                message = null
-                            }) { Text("تسجيل دفعة") }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        selectedSupplier = supplier
+                                        paymentRequestUuid = UUID.randomUUID().toString()
+                                        amountText = ""
+                                        referenceText = ""
+                                        noteText = ""
+                                        message = null
+                                    }
+                                ) { Text("تسجيل دفعة") }
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { historySupplier = supplier }
+                                ) { Text("سجل الحركات") }
+                            }
                         }
                     }
                 }
@@ -246,3 +422,19 @@ private fun SupplierSummaryCard(title: String, value: String, modifier: Modifier
 
 private fun formatSupplierAggregate(amount: BigInteger): String =
     BigDecimal(amount).movePointLeft(3).stripTrailingZeros().toPlainString()
+
+
+private data class SupplierHistoryDisplayItem(
+    val key: String,
+    val date: Long,
+    val title: String,
+    val details: String?,
+    val amountLabel: String,
+    val statusLabel: String? = null,
+    val isCancelled: Boolean = false
+)
+
+private fun formatSupplierHistoryDate(timestamp: Long): String =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        .withZone(ZoneId.systemDefault())
+        .format(Instant.ofEpochMilli(timestamp))
