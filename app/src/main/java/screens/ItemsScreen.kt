@@ -42,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
@@ -186,7 +185,7 @@ private fun ItemCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(item.tradeName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(item.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     val details = listOf(item.activeIngredient, item.strength, item.dosageForm, item.company)
                         .filter { it.isNotBlank() }.joinToString(" • ")
                     if (details.isNotBlank()) {
