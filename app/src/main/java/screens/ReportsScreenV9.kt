@@ -44,6 +44,7 @@ import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
 import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
+import com.example.myapplication.data.v9.dao.MonthlySummaryReportV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
 import java.time.LocalDate
@@ -105,6 +106,13 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
     var movementError by remember { mutableStateOf<String?>(null) }
     var movementMessage by remember { mutableStateOf<String?>(null) }
     var movementSortBySales by rememberSaveable { mutableStateOf(false) }
+    var selectedSummaryMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
+    val selectedSummaryMonth = remember(selectedSummaryMonthText) {
+        runCatching { YearMonth.parse(selectedSummaryMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) }
+    }
+    var monthlySummary by remember { mutableStateOf<MonthlySummaryReportV9?>(null) }
+    var summaryLoading by remember { mutableStateOf(false) }
+    var summaryError by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<V9ReportsData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -116,6 +124,21 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             error = null
         } catch (failure: Exception) {
             error = failure.message ?: "تعذر تحميل تقارير V9."
+        }
+    }
+
+    LaunchedEffect(database, selectedSummaryMonthText, refresh) {
+        summaryLoading = true
+        try {
+            val zone = ZoneId.systemDefault()
+            val from = selectedSummaryMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val to = selectedSummaryMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            monthlySummary = database.reportDao().monthlySummary(from, to)
+            summaryError = null
+        } catch (failure: Exception) {
+            summaryError = failure.message ?: "تعذر تحميل الملخص الشهري."
+        } finally {
+            summaryLoading = false
         }
     }
 
@@ -145,6 +168,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("المنتهية") })
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
             Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("حركة الأصناف") })
+            Tab(selected = selectedTab == 5, onClick = { selectedTab = 5 }, text = { Text("الملخص الشهري") })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
@@ -156,7 +180,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 1 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
                 2 -> ExpiredReportV9(report.expired)
                 3 -> TodaySalesReportV9(report.todaySales, currencySymbol)
-                else -> ItemMovementReportV9(
+                4 -> ItemMovementReportV9(
                     rows = movementRows,
                     month = selectedMovementMonth,
                     loading = movementLoading,
@@ -184,11 +208,66 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                 )
+                else -> MonthlySummaryReportV9Screen(
+                    month = selectedSummaryMonth,
+                    summary = monthlySummary,
+                    loading = summaryLoading,
+                    error = summaryError,
+                    currencySymbol = currencySymbol,
+                    onPreviousMonth = { selectedSummaryMonthText = selectedSummaryMonth.minusMonths(1).toString() },
+                    onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() }
+                )
             }
         }
     }
 }
 
+@Composable
+private fun MonthlySummaryReportV9Screen(
+    month: YearMonth,
+    summary: MonthlySummaryReportV9?,
+    loading: Boolean,
+    error: String?,
+    currencySymbol: String,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit
+) {
+    val purchaseTotal = remember(summary) {
+        summary?.let { BigInteger.valueOf(it.purchasesTotal).add(BigInteger.valueOf(it.correctionDelta)) } ?: BigInteger.ZERO
+    }
+    fun money(value: BigInteger): String =
+        if (value >= BigInteger.valueOf(Long.MIN_VALUE) && value <= BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(value.toLong(), currencySymbol) else "—"
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            Text(month.toString(), fontWeight = FontWeight.Bold)
+            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (loading) { androidx.compose.material3.CircularProgressIndicator() }
+        else if (summary != null && error == null) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { ReportCardV9 {
+                    Text("المبيعات", fontWeight = FontWeight.Bold)
+                    Text(money(BigInteger.valueOf(summary.salesTotal)), style = MaterialTheme.typography.titleLarge)
+                    Text("عدد الفواتير: ${summary.salesCount}", style = MaterialTheme.typography.bodySmall)
+                } }
+                item { ReportCardV9 {
+                    Text("المشتريات بعد التصحيحات", fontWeight = FontWeight.Bold)
+                    Text(money(purchaseTotal), style = MaterialTheme.typography.titleLarge)
+                    Text("فواتير الشراء: ${summary.purchasesCount}", style = MaterialTheme.typography.bodySmall)
+                    Text("أثر التصحيحات: ${formatCurrencyV9(summary.correctionDelta, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
+                    Text("عدد التصحيحات المؤكدة: ${summary.correctionCount}", style = MaterialTheme.typography.bodySmall)
+                } }
+                item { ReportCardV9 {
+                    Text("المصاريف", fontWeight = FontWeight.Bold)
+                    Text(money(BigInteger.valueOf(summary.expensesTotal)), style = MaterialTheme.typography.titleLarge)
+                    Text("عدد المصاريف: ${summary.expensesCount}", style = MaterialTheme.typography.bodySmall)
+                } }
+            }
+        }
+    }
+}
 @Composable
 private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
     if (rows.isEmpty()) {
