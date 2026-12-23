@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.myapplication.core.Money
+import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.core.dayRangeContaining
 import com.example.myapplication.data.v9.dao.SaleLineDetailV9
@@ -63,6 +64,14 @@ import java.util.Locale
 fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     val context = LocalContext.current
     val invoices by database.salesDao().observeInvoices().collectAsState(initial = emptyList())
+    val settings by database.settingDao().observeAll().collectAsState(initial = emptyList())
+    val pharmacyPdfHeader = remember(settings) {
+        PharmacyPdfHeaderV9(
+            name = settings.firstOrNull { it.key == "pharmacy_name" }?.value.orEmpty(),
+            phone = settings.firstOrNull { it.key == "pharmacy_phone" }?.value.orEmpty(),
+            address = settings.firstOrNull { it.key == "pharmacy_address" }?.value.orEmpty()
+        )
+    }
     val scope = rememberCoroutineScope()
     var selectedSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -127,7 +136,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                         enabled = !detailsLoading && selectedDetails.isNotEmpty(),
                         onClick = {
                             try {
-                                shareSalesInvoicePdfV9(context, detailInvoice, selectedDetails)
+                                shareSalesInvoicePdfV9(context, detailInvoice, selectedDetails, pharmacyPdfHeader)
                                 message = "تم تجهيز ملف الفاتورة PDF للمشاركة."
                             } catch (failure: Exception) {
                                 message = failure.message ?: "تعذر إنشاء ملف الفاتورة PDF."
@@ -306,7 +315,8 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 private fun shareSalesInvoicePdfV9(
     context: Context,
     invoice: SalesInvoiceEntity,
-    lines: List<SaleLineDetailV9>
+    lines: List<SaleLineDetailV9>,
+    pharmacyHeader: PharmacyPdfHeaderV9
 ) {
     require(lines.isNotEmpty()) { "لا يمكن إنشاء فاتورة PDF بلا أصناف." }
 
@@ -356,6 +366,8 @@ private fun shareSalesInvoicePdfV9(
         val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
         page = document.startPage(info)
         y = 34f
+        pharmacyHeader.displayLines().forEach { drawText(it, bodyPaint) }
+        if (pharmacyHeader.displayLines().isNotEmpty()) y += 6f
         drawText("فاتورة مبيعات", titlePaint)
         y += 8f
         drawText("رقم الفاتورة: ${invoice.displayNo}", bodyPaint)
