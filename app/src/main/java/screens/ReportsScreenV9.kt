@@ -176,7 +176,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     onSharePdf = {
                         try {
                             shareItemMovementReportPdfV9(
-                                context, movementRows, selectedMovementMonth, pharmacyPdfHeader, currencySymbol
+                                context, movementRows, selectedMovementMonth, pharmacyPdfHeader, currencySymbol, movementSortBySales
                             )
                             movementMessage = "تم تجهيز تقرير حركة الأصناف PDF للمشاركة."
                         } catch (failure: Exception) {
@@ -394,14 +394,23 @@ private fun shareItemMovementReportPdfV9(
     rows: List<ItemMovementReportRowV9>,
     month: YearMonth,
     pharmacyHeader: PharmacyPdfHeaderV9,
-    currencySymbol: String
+    currencySymbol: String,
+    sortBySales: Boolean
 ) {
     require(rows.isNotEmpty()) { "لا توجد بيانات لتصديرها." }
-    val sortedRows = rows.sortedWith(
-        compareByDescending<ItemMovementReportRowV9> { it.quantity }
-            .thenByDescending { it.sales }
-            .thenBy { it.tradeName.lowercase() }
-    )
+    val sortedRows = if (sortBySales) {
+        rows.sortedWith(
+            compareByDescending<ItemMovementReportRowV9> { it.sales }
+                .thenByDescending { it.quantity }
+                .thenBy { it.tradeName.lowercase() }
+        )
+    } else {
+        rows.sortedWith(
+            compareByDescending<ItemMovementReportRowV9> { it.quantity }
+                .thenByDescending { it.sales }
+                .thenBy { it.tradeName.lowercase() }
+        )
+    }
     val totalSales = rows.fold(BigInteger.ZERO) { total, row ->
         total.add(BigInteger.valueOf(row.sales))
     }
