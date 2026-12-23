@@ -26,6 +26,9 @@ import com.example.myapplication.data.v9.service.PurchaseConfirmationResultV9
 import com.example.myapplication.data.v9.service.SupplierSetupDraftV9
 import com.example.myapplication.data.v9.service.SupplierSetupServiceV9
 import com.example.myapplication.data.v9.service.SupplierSetupResultV9
+import com.example.myapplication.data.v9.service.ItemDraftV9
+import com.example.myapplication.data.v9.service.ItemSaveResultV9
+import com.example.myapplication.data.v9.service.ItemServiceV9
 import kotlinx.coroutines.launch
 import java.math.BigInteger
 import java.text.SimpleDateFormat
@@ -44,6 +47,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val draftService = remember(database) { PurchaseDraftServiceV9(database) }
     val purchaseService = remember(database) { PurchaseServiceV9(database) }
     val supplierService = remember(database) { SupplierSetupServiceV9(database) }
+    val itemService = remember(database) { ItemServiceV9(database) }
 
     var selectedSupplierId by remember { mutableStateOf<Long?>(null) }
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
@@ -51,6 +55,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
     var showSupplierDialog by remember { mutableStateOf(false) }
     var showLineDialog by remember { mutableStateOf(false) }
+    var showNewItemDialog by remember { mutableStateOf(false) }
+    var newItemError by remember { mutableStateOf<String?>(null) }
     var editingLine by remember { mutableStateOf<com.example.myapplication.data.v9.entity.PurchaseLineEntity?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -158,11 +164,24 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                     if (currentDraft != null) {
-                        Button(
-                            onClick = { showLineDialog = true },
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("إضافة صنف إلى المسودة") }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { showLineDialog = true },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("إضافة صنف للمسودة") }
+                            OutlinedButton(
+                                onClick = {
+                                    newItemError = null
+                                    showNewItemDialog = true
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("صنف جديد") }
+                        }
 
                         if (lines.isEmpty()) Text("لا توجد أصناف في هذه المسودة بعد.")
                         lines.forEach { line ->
@@ -250,6 +269,52 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
     }
 
+
+    if (showNewItemDialog) {
+        NewPurchaseItemDialog(
+            busy = busy,
+            error = newItemError,
+            onDismiss = {
+                if (!busy) {
+                    showNewItemDialog = false
+                    newItemError = null
+                }
+            },
+            onSave = { draft ->
+                busy = true
+                newItemError = null
+                scope.launch {
+                    try {
+                        when (val result = itemService.create(draft)) {
+                            is ItemSaveResultV9.Saved -> {
+                                message = "تم حفظ الصنف بنجاح. يمكنك اختياره الآن من قائمة الأصناف."
+                                showNewItemDialog = false
+                            }
+                            ItemSaveResultV9.InvalidName ->
+                                newItemError = "اسم الصنف مطلوب."
+                            ItemSaveResultV9.InvalidReorderLevel ->
+                                newItemError = "حد إعادة الطلب غير صحيح."
+                            ItemSaveResultV9.InvalidSalePrice ->
+                                newItemError = "سعر البيع يجب أن يكون أكبر من صفر."
+                            ItemSaveResultV9.DuplicateNaturalKey ->
+                                newItemError = "يوجد صنف مطابق بالاسم والمادة والتركيز والشكل والشركة."
+                            ItemSaveResultV9.DuplicateBarcode ->
+                                newItemError = "هذا الباركود مستخدم لصنف آخر."
+                            ItemSaveResultV9.InvalidClock ->
+                                newItemError = "تعذر قراءة وقت الجهاز."
+                            ItemSaveResultV9.ItemNotFound ->
+                                newItemError = "تعذر العثور على الصنف."
+                        }
+                    } catch (_: Exception) {
+                        newItemError = "تعذر حفظ الصنف. حاول مرة أخرى."
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+        )
+    }
+
     if (showSupplierDialog) {
         SupplierCreateDialog(
             onDismiss = { showSupplierDialog = false },
@@ -300,6 +365,101 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             }
         )
     }
+}
+
+
+@Composable
+private fun NewPurchaseItemDialog(
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (ItemDraftV9) -> Unit
+) {
+    var tradeName by remember { mutableStateOf("") }
+    var activeIngredient by remember { mutableStateOf("") }
+    var strength by remember { mutableStateOf("") }
+    var dosageForm by remember { mutableStateOf("") }
+    var company by remember { mutableStateOf("") }
+    var barcode by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("إضافة صنف جديد") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = tradeName,
+                    onValueChange = { tradeName = it },
+                    label = { Text("الاسم التجاري *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = activeIngredient,
+                    onValueChange = { activeIngredient = it },
+                    label = { Text("المادة الفعالة") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = strength,
+                    onValueChange = { strength = it },
+                    label = { Text("التركيز") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = dosageForm,
+                    onValueChange = { dosageForm = it },
+                    label = { Text("الشكل الدوائي") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = company,
+                    onValueChange = { company = it },
+                    label = { Text("الشركة") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = barcode,
+                    onValueChange = { barcode = it },
+                    label = { Text("الباركود (اختياري)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && tradeName.isNotBlank(),
+                onClick = {
+                    onSave(
+                        ItemDraftV9(
+                            tradeName = tradeName,
+                            activeIngredient = activeIngredient,
+                            strength = strength,
+                            dosageForm = dosageForm,
+                            company = company,
+                            barcode = barcode.ifBlank { null }
+                        )
+                    )
+                }
+            ) { Text(if (busy) "جارٍ الحفظ..." else "حفظ الصنف") }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") }
+        }
+    )
 }
 
 @Composable
