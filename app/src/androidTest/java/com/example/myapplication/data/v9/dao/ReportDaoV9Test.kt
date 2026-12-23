@@ -52,6 +52,33 @@ class ReportDaoV9Test {
         assertEquals(listOf(today - 10L, today - 1L), result.map { it.expiryDate })
     }
 
+    @Test
+    fun lowStockCountUsesOnlyActiveItemsWithConfiguredPositiveThreshold() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+        val itemDao = db.itemDao()
+        val batchDao = db.batchDao()
+
+        val lowItemId = itemDao.insert(
+            ItemEntity(tradeName = "صنف منخفض", reorderLevel = 5L, createdAt = 1L)
+        )
+        val adequateItemId = itemDao.insert(
+            ItemEntity(tradeName = "صنف كاف", reorderLevel = 5L, createdAt = 1L)
+        )
+        itemDao.insert(
+            ItemEntity(tradeName = "بلا حد إعادة طلب", reorderLevel = 0L, createdAt = 1L)
+        )
+        itemDao.insert(
+            ItemEntity(tradeName = "صنف غير نشط", reorderLevel = 5L, isActive = false, createdAt = 1L)
+        )
+        batchDao.insert(batch(lowItemId, null, 3L))
+        batchDao.insert(batch(adequateItemId, null, 6L))
+
+        assertEquals(1, db.reportDao().lowStockCount(defaultThreshold = 0L))
+    }
+
     private fun batch(itemId: Long, expiryDate: Long?, qtyRemaining: Long) = BatchEntity(
         itemId = itemId,
         source = BatchSource.OPENING,
