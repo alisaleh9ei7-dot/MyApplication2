@@ -57,14 +57,15 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     val filteredSuppliers = suppliers.filter {
         it.name.contains(searchQuery.trim(), ignoreCase = true)
     }
-    val balancesReady = suppliers.isNotEmpty() && balances.size >= suppliers.size
-    val totalPurchases = balances.values.fold(BigInteger.ZERO) { total, value ->
+    val balancesReady = suppliers.isNotEmpty() && suppliers.all { balances.containsKey(it.supplierId) }
+    val activeBalances = suppliers.mapNotNull { balances[it.supplierId] }
+    val totalPurchases = activeBalances.fold(BigInteger.ZERO) { total, value ->
         total.add(BigInteger.valueOf(value.confirmedPurchases))
     }
-    val totalPayments = balances.values.fold(BigInteger.ZERO) { total, value ->
+    val totalPayments = activeBalances.fold(BigInteger.ZERO) { total, value ->
         total.add(BigInteger.valueOf(value.activePayments))
     }
-    val netBalance = balances.values.fold(BigInteger.ZERO) { total, value ->
+    val netBalance = activeBalances.fold(BigInteger.ZERO) { total, value ->
         total.add(BigInteger.valueOf(value.balance))
     }
 
