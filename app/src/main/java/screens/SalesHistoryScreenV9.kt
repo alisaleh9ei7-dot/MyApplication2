@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,22 +35,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.example.myapplication.core.Money
-import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.dao.SaleLineDetailV9
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.SaleStatus
+import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
 import com.example.myapplication.data.v9.service.SaleCancellationServiceV9
-import com.example.myapplication.data.v9.service.SaleServiceV9
 import com.example.myapplication.data.v9.service.SaleConfirmationResultV9
+import com.example.myapplication.data.v9.service.SaleServiceV9
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
+    val context = LocalContext.current
     val invoices by database.salesDao().observeInvoices().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var selectedSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -69,6 +86,11 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(detailInvoice.customerName?.takeIf { it.isNotBlank() } ?: "زبون نقدي")
+                    Text("الحالة: " + when (detailInvoice.status) {
+                        SaleStatus.PENDING -> "معلقة"
+                        SaleStatus.CONFIRMED -> "مؤكدة"
+                        SaleStatus.CANCELLED -> "ملغاة"
+                    })
                     Text("الإجمالي: ${Money.format(detailInvoice.netTotal)} ل.س", fontWeight = FontWeight.SemiBold)
                     when {
                         detailsLoading -> Text("جارٍ تحميل الأصناف...")
@@ -89,7 +111,22 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                     Text("اسم الصنف مأخوذ من بياناته الحالية؛ أما الكمية والأسعار فمن بند الفاتورة المحفوظ.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton(onClick = { detailSaleId = null }) { Text("إغلاق") } }
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        enabled = !detailsLoading && selectedDetails.isNotEmpty(),
+                        onClick = {
+                            try {
+                                shareSalesInvoicePdfV9(context, detailInvoice, selectedDetails)
+                                message = "تم تجهيز ملف الفاتورة PDF للمشاركة."
+                            } catch (failure: Exception) {
+                                message = failure.message ?: "تعذر إنشاء ملف الفاتورة PDF."
+                            }
+                        }
+                    ) { Text("مشاركة PDF") }
+                    Button(onClick = { detailSaleId = null }) { Text("إغلاق") }
+                }
+            }
         )
     }
     if (selected != null) {
@@ -235,5 +272,131 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
         }
+    }
+}
+
+private fun shareSalesInvoicePdfV9(
+    context: Context,
+    invoice: SalesInvoiceEntity,
+    lines: List<SaleLineDetailV9>
+) {
+    require(lines.isNotEmpty()) { "لا يمكن إنشاء فاتورة PDF بلا أصناف." }
+
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 38f
+    val contentWidth = (pageWidth - margin * 2).toInt()
+    val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12f
+        color = android.graphics.Color.BLACK
+    }
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 20f
+        color = android.graphics.Color.BLACK
+        isFakeBoldText = true
+    }
+    val headingPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 14f
+        color = android.graphics.Color.BLACK
+        isFakeBoldText = true
+    }
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var y = 0f
+
+    fun layoutFor(text: String, paint: TextPaint): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setIncludePad(false)
+            .build()
+
+    fun drawText(text: String, paint: TextPaint): Int {
+        val layout = layoutFor(text, paint)
+        val activePage = page ?: error("صفحة PDF غير جاهزة.")
+        activePage.canvas.save()
+        activePage.canvas.translate(margin, y)
+        layout.draw(activePage.canvas)
+        activePage.canvas.restore()
+        y += layout.height
+        return layout.height
+    }
+
+    fun startPage() {
+        pageNumber += 1
+        val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        page = document.startPage(info)
+        y = 34f
+        drawText("فاتورة مبيعات", titlePaint)
+        y += 8f
+        drawText("رقم الفاتورة: ${invoice.displayNo}", bodyPaint)
+        val timestamp = invoice.confirmedAt ?: invoice.cancelledAt
+        val dateText = timestamp?.let {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(it))
+        } ?: "غير محدد"
+        drawText("التاريخ: $dateText", bodyPaint)
+        drawText("الزبون: ${invoice.customerName?.takeIf { it.isNotBlank() } ?: "زبون نقدي"}", bodyPaint)
+        val statusText = when (invoice.status) {
+            SaleStatus.PENDING -> "معلقة"
+            SaleStatus.CONFIRMED -> "مؤكدة"
+            SaleStatus.CANCELLED -> "ملغاة"
+        }
+        drawText("الحالة: $statusText", bodyPaint)
+        drawText("الصفحة: $pageNumber", bodyPaint)
+        y += 12f
+        drawText("الأصناف:", headingPaint)
+        y += 8f
+    }
+
+    try {
+        startPage()
+        lines.forEachIndexed { index, line ->
+            val block = buildString {
+                append((index + 1).toString())
+                append(". ")
+                append(line.itemName)
+                append("\nالكمية: ${line.qty} علبة")
+                append(" | سعر العلبة: ${Money.format(line.unitPrice)} ل.س")
+                append("\nإجمالي البند: ${Money.format(line.lineTotal)} ل.س")
+            }
+            val blockLayout = layoutFor(block, bodyPaint)
+            if (y + blockLayout.height + 16f > pageHeight - margin) {
+                document.finishPage(page ?: error("صفحة PDF غير جاهزة."))
+                startPage()
+            }
+            drawText(block, bodyPaint)
+            y += 16f
+        }
+
+        val totalsText = buildString {
+            append("الإجمالي قبل الخصم: ${Money.format(invoice.grossTotal)} ل.س\n")
+            if (invoice.discountTotal > 0L) {
+                append("الخصم: ${Money.format(invoice.discountTotal)} ل.س\n")
+            }
+            append("الإجمالي النهائي: ${Money.format(invoice.netTotal)} ل.س")
+        }
+        val totalsLayout = layoutFor(totalsText, headingPaint)
+        if (y + totalsLayout.height + margin > pageHeight - 24f) {
+            document.finishPage(page ?: error("صفحة PDF غير جاهزة."))
+            startPage()
+        }
+        y += 8f
+        drawText(totalsText, headingPaint)
+        document.finishPage(page ?: error("صفحة PDF غير جاهزة."))
+
+        val safeInvoiceNo = invoice.displayNo.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(context.cacheDir, "InvoiceV9_${safeInvoiceNo}_${System.currentTimeMillis()}.pdf")
+        FileOutputStream(file).use { output -> document.writeTo(output) }
+
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "مشاركة فاتورة المبيعات"))
+    } finally {
+        document.close()
     }
 }
