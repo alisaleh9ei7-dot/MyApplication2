@@ -295,7 +295,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         ) {
             Text(
                 if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
-                else "النتائج: ${expenses.size}".replace("${expenses.size}", filteredExpenses.size.toString()) + " من ${expenses.size}",
+                else "النتائج: ${filteredExpenses.size} من ${expenses.size}",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
