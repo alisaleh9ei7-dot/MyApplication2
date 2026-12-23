@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -210,24 +209,24 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
         modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("الإعدادات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("الإعدادات", style = MaterialTheme.typography.headlineLarge)
         safeModeMessage?.let {
             Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Text("الإعدادات اليومية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("بيانات الصيدلية", fontWeight = FontWeight.Bold)
+                Text("بيانات الصيدلية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(pharmacyName, { pharmacyName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم الصيدلية") }, singleLine = true)
                 OutlinedTextField(pharmacyPhone, { pharmacyPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("الهاتف") }, singleLine = true)
                 OutlinedTextField(pharmacyAddress, { pharmacyAddress = it }, modifier = Modifier.fillMaxWidth(), label = { Text("العنوان") })
                 OutlinedTextField(currencySymbol, { currencySymbol = it }, modifier = Modifier.fillMaxWidth(), label = { Text("رمز العملة") }, singleLine = true)
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("التنبيهات", fontWeight = FontWeight.Bold)
+                Text("التنبيهات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(lowStockThreshold, { lowStockThreshold = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(), label = { Text("حد النواقص الافتراضي") }, singleLine = true)
                 OutlinedTextField(expiryAlertDays, { expiryAlertDays = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(), label = { Text("تنبيه الصلاحية بالأيام") }, singleLine = true)
             }
@@ -269,9 +268,9 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
         ) { Text(if (saving) "جارٍ الحفظ..." else "حفظ الإعدادات") }
 
         Text("إدارة البيانات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", fontWeight = FontWeight.Bold)
+                Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("استيراد لمرة واحدة إلى قاعدة V9 الفارغة فقط. اختر ملف الأصناف وملف الدفعات، ثم راجع المعاينة.")
                 Text("وجود أي بيانات محفوظة في V9، حتى إعدادات الصيدلية، يمنع الاستيراد. لا يؤثر هذا على V7 أو V8.")
                 OutlinedButton(
@@ -321,9 +320,9 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
                 csvResult?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("النسخ الاحتياطي والاستعادة", fontWeight = FontWeight.Bold)
+                Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
                 Text(
                     "الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة، وتتطلب تأكيداً قبل البدء.",
