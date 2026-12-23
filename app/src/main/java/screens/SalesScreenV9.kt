@@ -208,7 +208,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         enabled = cart.isNotEmpty() && !busy,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = MaterialTheme.shapes.small
                     ) {
                         Text(
                             when {
@@ -370,7 +370,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             enabled = !pending && !busy,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                             label = { Text("عدد العلب") }
                         )
                         Button(
