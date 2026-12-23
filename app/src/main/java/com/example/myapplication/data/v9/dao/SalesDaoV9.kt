@@ -37,6 +37,11 @@ interface SalesDaoV9 {
     @Query("SELECT * FROM sales_lines WHERE saleId = :saleId ORDER BY lineId")
     suspend fun linesFor(saleId: Long): List<SalesLineEntity>
 
+    @Query("""SELECT l.lineId, l.itemId, i.tradeName AS itemName, l.qty, l.unitPrice, l.lineTotal
+        FROM sales_lines l INNER JOIN items i ON i.itemId = l.itemId
+        WHERE l.saleId = :saleId ORDER BY l.lineId""")
+    suspend fun lineDetailsFor(saleId: Long): List<SaleLineDetailV9>
+
     @Query("""SELECT a.* FROM sale_allocations a
         INNER JOIN sales_lines l ON l.lineId = a.lineId
         WHERE l.saleId = :saleId ORDER BY a.allocId""")
@@ -67,3 +72,13 @@ interface SalesDaoV9 {
         AND cancelledAt IS NULL AND cancelReason IS NULL""")
     suspend fun markCancelled(saleId: Long, cancelledAt: Long, cancelReason: String?): Int
 }
+
+
+data class SaleLineDetailV9(
+    val lineId: Long,
+    val itemId: Long,
+    val itemName: String,
+    val qty: Long,
+    val unitPrice: Long,
+    val lineTotal: Long
+)
