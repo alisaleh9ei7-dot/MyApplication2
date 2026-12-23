@@ -33,20 +33,28 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.dayRangeContaining
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
+import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigInteger
 import java.time.Instant
+import java.time.YearMonth
 import java.util.TimeZone
 
 private data class DashboardSummaryV9(
     val todaySalesTotal: BigInteger,
     val todayInvoiceCount: Int,
     val lowStockItemCount: Int,
-    val expiredBatchCount: Int
+    val expiredBatchCount: Int,
+    val activeSupplierCount: Int,
+    val suppliersNetBalance: BigInteger,
+    val monthlyExpensesTotal: Long,
+    val monthlyExpensesCount: Int
 )
 
 @Composable
@@ -74,11 +82,27 @@ fun DashboardScreenV9(
                     .atZone(zone.toZoneId())
                     .toLocalDate()
                     .toEpochDay()
+                val zoneId = zone.toZoneId()
+                val currentMonth = YearMonth.from(Instant.ofEpochMilli(now).atZone(zoneId))
+                val monthStart = currentMonth.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+                val nextMonthStart = currentMonth.plusMonths(1).atDay(1)
+                    .atStartOfDay(zoneId).toInstant().toEpochMilli()
+
                 val reportDao = database.reportDao()
                 val todaySales = reportDao.todaySalesRows(
                     dayRange.startInclusive,
                     dayRange.endExclusive
                 )
+                val activeSuppliers = database.supplierDao().observeActiveSuppliers().first()
+                val supplierBalanceService = SupplierPaymentServiceV9(database)
+                val suppliersNetBalance = activeSuppliers.fold(BigInteger.ZERO) { total, supplier ->
+                    val result = supplierBalanceService.getBalance(supplier.supplierId)
+                    val balance = (result as? SupplierPaymentResultV9.Balance)?.value
+                        ?: throw IllegalStateException("تعذر حساب أرصدة الموردين.")
+                    total.add(BigInteger.valueOf(balance.balance))
+                }
+                val monthlySummary = reportDao.monthlySummary(monthStart, nextMonthStart)
+
                 DashboardSummaryV9(
                     todaySalesTotal = todaySales.fold(BigInteger.ZERO) { total, invoice ->
                         total.add(BigInteger.valueOf(invoice.netTotal))
@@ -86,7 +110,11 @@ fun DashboardScreenV9(
                     todayInvoiceCount = todaySales.size,
                     // A zero reorder level means no low-stock threshold is configured.
                     lowStockItemCount = reportDao.lowStockCount(defaultThreshold = 0L),
-                    expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size
+                    expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size,
+                    activeSupplierCount = activeSuppliers.size,
+                    suppliersNetBalance = suppliersNetBalance,
+                    monthlyExpensesTotal = monthlySummary.expensesTotal,
+                    monthlyExpensesCount = monthlySummary.expensesCount
                 )
             }
             summary = loaded
@@ -205,6 +233,30 @@ fun DashboardScreenV9(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9("أصناف منخفضة المخزون", data.lowStockItemCount.toString(), Modifier.weight(1f))
                 DashboardMetricCardV9("دفعات منتهية", data.expiredBatchCount.toString(), Modifier.weight(1f))
+            }
+
+            val supplierBalanceText = if (
+                data.suppliersNetBalance >= BigInteger.valueOf(Long.MIN_VALUE) &&
+                data.suppliersNetBalance <= BigInteger.valueOf(Long.MAX_VALUE)
+            ) {
+                formatCurrencyV9(data.suppliersNetBalance.toLong(), currencySymbol)
+            } else {
+                "—"
+            }
+            Text("ملخص الموردين", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f))
+                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f))
+            }
+
+            Text("مصاريف الشهر الحالي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9(
+                    "إجمالي المصاريف",
+                    formatCurrencyV9(data.monthlyExpensesTotal, currencySymbol),
+                    Modifier.weight(1f)
+                )
+                DashboardMetricCardV9("عدد المصاريف", data.monthlyExpensesCount.toString(), Modifier.weight(1f))
             }
         }
 
