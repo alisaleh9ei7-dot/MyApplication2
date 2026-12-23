@@ -430,11 +430,16 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.weight(1f)
             )
             SupplierSummaryCard(
-                title = "صافي الأرصدة",
+                title = "صافي أرصدة الموردين",
                 value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(netBalance), currencySymbol)}" else "جارٍ الحساب...",
                 modifier = Modifier.weight(1f)
             )
         }
+        Text(
+            "الرصيد الموجب: مبلغ مستحق للمورد على الصيدلية • الرصيد السالب: رصيد دائن للصيدلية.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         if (suppliers.isEmpty()) {
             Text("لا يوجد موردون نشطون. يمكنك إضافة مورد من صفحة المشتريات.")
@@ -448,12 +453,27 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(supplier.name, fontWeight = FontWeight.Bold)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("الرصيد", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     balance?.let { "${formatCurrencyV9(it.balance, currencySymbol)}" } ?: "جارٍ الحساب...",
                                     fontWeight = FontWeight.Bold,
-                                    color = if ((balance?.balance ?: 0L) > 0L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                    color = when {
+                                        balance == null -> MaterialTheme.colorScheme.onSurface
+                                        balance.balance > 0L -> MaterialTheme.colorScheme.error
+                                        balance.balance < 0L -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                                Text(
+                                    when {
+                                        balance == null -> "جارٍ حساب الرصيد..."
+                                        balance.balance > 0L -> "مستحق للمورد على الصيدلية"
+                                        balance.balance < 0L -> "رصيد دائن للصيدلية"
+                                        else -> "لا يوجد رصيد مستحق"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Row(
