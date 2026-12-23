@@ -49,6 +49,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val suppliers by database.supplierDao().observeActiveSuppliers().collectAsState(initial = emptyList())
     val items by database.itemDao().observeAll().collectAsState(initial = emptyList())
     val drafts by database.purchaseDao().observeDrafts().collectAsState(initial = emptyList())
+    val currencySymbol = rememberCurrencySymbolV9(database)
     val draftService = remember(database) { PurchaseDraftServiceV9(database) }
     val purchaseService = remember(database) { PurchaseServiceV9(database) }
     val supplierService = remember(database) { SupplierSetupServiceV9(database) }
@@ -80,7 +81,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
     val currentDraft: PurchaseInvoiceEntity? = drafts.firstOrNull { it.purchaseId == selectedDraftId }
     val total = lines.fold(BigInteger.ZERO) { acc, line -> acc + BigInteger.valueOf(line.lineTotal) }
-    val totalLabel = runCatching { Money.format(total.longValueExact()) }.getOrElse { "تجاوز الحد المسموح" }
+    val totalLabel = runCatching { formatCurrencyV9(total.longValueExact(), currencySymbol) }.getOrElse { "تجاوز الحد المسموح" }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -200,7 +201,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 ListItem(
                                 headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}") },
                                 supportingContent = {
-                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${Money.format(line.unitPurchasePrice)} | بيع: ${item?.boxSalePrice?.let { Money.format(it) } ?: "-"} | الإجمالي: ${Money.format(line.lineTotal)}")
+                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)} | بيع: ${item?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"} | الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}")
                                 },
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +262,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     scope.launch {
                                         when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId, paidAmount)) {
                                             is PurchaseConfirmationResultV9.Confirmed -> {
-                                                message = "تم تأكيد الشراء. الإجمالي: ${Money.format(result.netTotal)} • المدفوع: ${Money.format(paidAmount)}"
+                                                message = "تم تأكيد الشراء. الإجمالي: ${formatCurrencyV9(result.netTotal, currencySymbol)} • المدفوع: ${formatCurrencyV9(paidAmount, currencySymbol)}"
                                                 selectedDraftId = null
                                             }
                                             PurchaseConfirmationResultV9.InvalidPaidAmount ->
@@ -364,6 +365,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         PurchaseLineDialog(
             items = items.filter { it.isActive },
             database = database,
+            currencySymbol = currencySymbol,
             initialLine = lineBeingEdited,
             onDismiss = {
                 showLineDialog = false
@@ -521,6 +523,7 @@ private fun SupplierCreateDialog(
 private fun PurchaseLineDialog(
     items: List<ItemEntity>,
     database: PharmacyDatabaseV9,
+    currencySymbol: String,
     initialLine: com.example.myapplication.data.v9.entity.PurchaseLineEntity? = null,
     onDismiss: () -> Unit,
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
@@ -557,7 +560,7 @@ private fun PurchaseLineDialog(
             if (selectedItemId == item.itemId) {
                 purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
                 lastPurchasePriceHint = previousPrice?.let {
-                    "آخر سعر شراء مسجل: ${Money.format(it)}"
+                    "آخر سعر شراء مسجل: ${formatCurrencyV9(it, currencySymbol)}"
                 } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
             }
         }
