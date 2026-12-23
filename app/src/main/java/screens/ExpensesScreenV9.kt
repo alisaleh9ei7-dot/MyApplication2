@@ -48,6 +48,7 @@ import java.util.Date
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
+    val currencySymbol = rememberCurrencySymbolV9(database)
     val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var amountText by rememberSaveable { mutableStateOf("") }
@@ -118,7 +119,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("إجمالي مصاريف الشهر", style = MaterialTheme.typography.bodySmall)
                 Text(
-                    if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) "${Money.format(monthTotal.toLong())} ل.س" else "تجاوز الحد",
+                    if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(monthTotal.toLong(), currencySymbol) else "تجاوز الحد",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -205,7 +206,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                         Column {
-                            Text("${Money.format(expense.amount)} ل.س", fontWeight = FontWeight.Bold)
+                            Text(formatCurrencyV9(expense.amount, currencySymbol), fontWeight = FontWeight.Bold)
                             if (expense.status == RecordStatus.ACTIVE) {
                                 TextButton(onClick = { selectedForCancel = expense }) { Text("إلغاء") }
                             }
