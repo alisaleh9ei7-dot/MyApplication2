@@ -82,6 +82,9 @@ interface BatchDaoV9 {
     """)
     fun observeBatchDetails(): Flow<List<InventoryBatchDetailRowV9>>
 
+    @Query("SELECT COALESCE(SUM(CASE WHEN qtyRemaining > 0 THEN qtyRemaining ELSE 0 END), 0) FROM batches WHERE itemId = :itemId")
+    suspend fun totalRemainingForItem(itemId: Long): Long
+
     @Query("SELECT * FROM batches WHERE batchId = :batchId LIMIT 1")
     suspend fun getById(batchId: Long): BatchEntity?
 
