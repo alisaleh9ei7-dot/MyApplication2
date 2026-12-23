@@ -91,6 +91,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            Text("الأصناف", style = MaterialTheme.typography.headlineLarge)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
