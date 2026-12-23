@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +39,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import com.example.myapplication.utils.ExpiryDatePolicy
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -511,9 +516,43 @@ private fun PurchaseLineDialog(
         )
     }
     val lookupScope = rememberCoroutineScope()
+    val context = LocalContext.current
     var expiryDate by remember { mutableStateOf<Long?>(initialLine?.expiryDate) }
     var showExpiryPicker by remember { mutableStateOf(false) }
+    var barcodeScanMessage by remember { mutableStateOf<String?>(null) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
+
+    val selectItem: (ItemEntity) -> Unit = { item ->
+        selectedItemId = item.itemId
+        salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
+        purchasePrice = ""
+        lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
+        barcodeScanMessage = null
+        expanded = false
+        lookupScope.launch {
+            val previousPrice = runCatching {
+                database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
+            }.getOrNull()
+            if (selectedItemId == item.itemId) {
+                purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
+                lastPurchasePriceHint = previousPrice?.let {
+                    "آخر سعر شراء مسجل: ${Money.format(it)}"
+                } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
+            }
+        }
+    }
+
+    val barcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val scannedBarcode = result.contents?.trim()
+        if (!scannedBarcode.isNullOrEmpty()) {
+            val match = items.firstOrNull { it.barcode?.trim() == scannedBarcode }
+            if (match == null) {
+                barcodeScanMessage = "لا يوجد صنف نشط محفوظ بهذا الباركود."
+            } else {
+                selectItem(match)
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -524,34 +563,48 @@ private fun PurchaseLineDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (initialLine == null) {
-                    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                        OutlinedTextField(
-                            value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
-                            label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            items.forEach { item ->
-                                DropdownMenuItem(text = { Text(item.tradeName) }, onClick = {
-                                    selectedItemId = item.itemId
-                                    salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
-                                    purchasePrice = ""
-                                    lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
-                                    expanded = false
-                                    lookupScope.launch {
-                                        val previousPrice = runCatching {
-                                            database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
-                                        }.getOrNull()
-                                        if (selectedItemId == item.itemId) {
-                                            purchasePrice = previousPrice?.let { Money.format(it) }.orEmpty()
-                                            lastPurchasePriceHint = previousPrice?.let {
-                                                "آخر سعر شراء مسجل: ${Money.format(it)}"
-                                            } ?: "لا توجد فاتورة شراء مؤكدة سابقة لهذا الصنف."
-                                        }
-                                    }
-                                })
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ExposedDropdownMenuBox(
+                            expanded = expanded,
+                            onExpandedChange = { expanded = it },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            OutlinedTextField(
+                                value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
+                                label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            )
+                            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                items.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.tradeName) },
+                                        onClick = { selectItem(item) }
+                                    )
+                                }
                             }
                         }
+                        OutlinedButton(
+                            onClick = {
+                                barcodeScanMessage = null
+                                barcodeLauncher.launch(
+                                    ScanOptions().apply {
+                                        setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                                        setPrompt("امسح باركود الصنف")
+                                        setBeepEnabled(false)
+                                        setOrientationLocked(true)
+                                    }
+                                )
+                            }
+                        ) {
+                            Text("مسح")
+                        }
+                    }
+                    barcodeScanMessage?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     OutlinedTextField(
