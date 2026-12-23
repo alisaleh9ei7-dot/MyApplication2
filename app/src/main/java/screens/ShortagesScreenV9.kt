@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.myapplication.core.Money
+import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import kotlinx.coroutines.launch
@@ -57,6 +58,13 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val allItems by remember(database) { database.itemDao().observeAll() }.collectAsState(initial = emptyList())
     val settings by remember(database) { database.settingDao().observeAll() }.collectAsState(initial = emptyList())
+    val pharmacyPdfHeader = remember(settings) {
+        PharmacyPdfHeaderV9(
+            name = settings.firstOrNull { it.key == "pharmacy_name" }?.value.orEmpty(),
+            phone = settings.firstOrNull { it.key == "pharmacy_phone" }?.value.orEmpty(),
+            address = settings.firstOrNull { it.key == "pharmacy_address" }?.value.orEmpty()
+        )
+    }
     val scope = rememberCoroutineScope()
     val cart = remember { mutableStateListOf<PurchaseOrderLineV9>() }
 
@@ -316,7 +324,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         },
                         onClick = {
                             try {
-                                sharePurchaseOrderPdfV9(context, cart.toList(), cartTotal.longValueExact())
+                                sharePurchaseOrderPdfV9(context, cart.toList(), cartTotal.longValueExact(), pharmacyPdfHeader)
                                 showCartSheet = false
                             } catch (failure: Exception) {
                                 message = failure.message ?: "تعذر إنشاء ملف PDF أو مشاركته."
@@ -333,7 +341,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
 private fun sharePurchaseOrderPdfV9(
     context: Context,
     lines: List<PurchaseOrderLineV9>,
-    total: Long
+    total: Long,
+    pharmacyHeader: PharmacyPdfHeaderV9
 ) {
     require(lines.isNotEmpty()) { "الطلبية فارغة." }
     val document = PdfDocument()
@@ -372,7 +381,11 @@ private fun sharePurchaseOrderPdfV9(
         val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
         page = document.startPage(info)
         y = 36f
-        y += drawRtl("طلبية مشتريات - صيدلية", titlePaint, y) + 8f
+        pharmacyHeader.displayLines().forEach { line ->
+            y += drawRtl(line, bodyPaint, y) + 4f
+        }
+        if (pharmacyHeader.displayLines().isNotEmpty()) y += 4f
+        y += drawRtl("طلبية مشتريات", titlePaint, y) + 8f
         y += drawRtl("التاريخ: " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date()), bodyPaint, y) + 8f
         y += drawRtl("الصفحة: " + pageNumber, bodyPaint, y) + 12f
     }
