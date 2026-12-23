@@ -96,6 +96,80 @@ class PurchaseServiceV9Test {
     }
 
     @Test
+    fun recordsPurchasePaymentAndAllowsSupplierCreditWithoutDuplicates() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = false)
+        val purchaseId = insertDraft(database, supplierId, listOf(purchaseLine(0, itemId)))
+        val service = PurchaseServiceV9(database, FixedAppClock(1_800_000_000_000L))
+
+        val result = service.confirmDraftPurchase(purchaseId, paidAmount = 150L)
+        assertTrue(result is PurchaseConfirmationResultV9.Confirmed)
+
+        val sql = database.openHelper.writableDatabase
+        sql.query("SELECT amount, type, status, reference, requestUuid FROM supplier_entries WHERE supplierId = $supplierId").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(150L, c.getLong(0))
+            assertEquals("PAYMENT", c.getString(1))
+            assertEquals("ACTIVE", c.getString(2))
+            assertEquals("PUR-$purchaseId", c.getString(3))
+            assertTrue(c.getString(4).isNotBlank())
+            assertTrue(!c.moveToNext())
+        }
+
+        val balance = SupplierPaymentServiceV9(database).getBalance(supplierId)
+        assertTrue(balance is SupplierPaymentResultV9.Balance)
+        assertEquals(-50L, (balance as SupplierPaymentResultV9.Balance).value.balance)
+
+        assertEquals(PurchaseConfirmationResultV9.AlreadyConfirmed, service.confirmDraftPurchase(purchaseId, 150L))
+        sql.query("SELECT COUNT(*) FROM supplier_entries WHERE supplierId = $supplierId AND type = 'PAYMENT'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(1, c.getInt(0))
+        }
+    }
+
+    @Test
+    fun paymentInsertFailure_rollsBackPurchaseStockAndInvoiceConfirmation() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = false)
+        val purchaseId = insertDraft(database, supplierId, listOf(purchaseLine(0, itemId)))
+        database.openHelper.writableDatabase.execSQL(
+            """CREATE TRIGGER test_fail_purchase_payment
+               BEFORE INSERT ON supplier_entries WHEN NEW.type = 'PAYMENT'
+               BEGIN SELECT RAISE(ABORT, 'intentional purchase payment rollback test'); END"""
+        )
+
+        var failed = false
+        try {
+            PurchaseServiceV9(database, FixedAppClock(1_800_000_000_000L))
+                .confirmDraftPurchase(purchaseId, paidAmount = 50L)
+        } catch (_: Throwable) {
+            failed = true
+        }
+        assertTrue("Expected injected payment failure", failed)
+
+        val sql = database.openHelper.writableDatabase
+        sql.query("SELECT COUNT(*) FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT COUNT(*) FROM stock_movements WHERE invoiceRef = 'PUR-$purchaseId'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT COUNT(*) FROM supplier_entries WHERE supplierId = $supplierId AND type = 'PAYMENT'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT status, confirmedAt FROM purchase_invoices WHERE purchaseId = $purchaseId").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("DRAFT", c.getString(0))
+            assertTrue(c.isNull(1))
+        }
+    }
+
+    @Test
     fun databaseFailureMidPosting_rollsBackBatchesMovementsAndInvoiceState() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
