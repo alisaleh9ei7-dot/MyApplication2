@@ -68,6 +68,7 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreenV9(database: PharmacyDatabaseV9) {
+    val currencySymbol = rememberCurrencySymbolV9(database)
     var data by remember { mutableStateOf<V9ReportsData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -102,7 +103,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 0 -> InventoryReportV9(report.inventory)
                 1 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
                 2 -> ExpiredReportV9(report.expired)
-                else -> TodaySalesReportV9(report.todaySales)
+                else -> TodaySalesReportV9(report.todaySales, currencySymbol)
             }
         }
     }
@@ -182,9 +183,9 @@ private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
 }
 
 @Composable
-private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>) {
+private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>, currencySymbol: String) {
     val total = rows.fold(java.math.BigInteger.ZERO) { acc, row -> acc.add(java.math.BigInteger.valueOf(row.netTotal)) }
-    Text("الفواتير: ${rows.size} • إجمالي المبيعات: ${if (total <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) Money.format(total.toLong()) else "—"} ل.س", fontWeight = FontWeight.Bold)
+    Text("الفواتير: ${rows.size} • إجمالي المبيعات: ${if (total <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(total.toLong(), currencySymbol) else "—"}", fontWeight = FontWeight.Bold)
     if (rows.isEmpty()) {
         Text("لا توجد مبيعات مؤكدة اليوم.")
     } else {
@@ -195,7 +196,7 @@ private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>) {
                     Text(row.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(row.confirmedAt)))
-                        Text("${Money.format(row.netTotal)} ل.س", fontWeight = FontWeight.Bold)
+                        Text(formatCurrencyV9(row.netTotal, currencySymbol), fontWeight = FontWeight.Bold)
                     }
                 }
             }
