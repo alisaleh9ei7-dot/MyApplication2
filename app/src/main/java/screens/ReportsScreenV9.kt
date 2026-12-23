@@ -11,6 +11,8 @@ import android.text.TextPaint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,8 +24,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,7 +83,7 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReportsScreenV9(database: PharmacyDatabaseV9) {
     val context = LocalContext.current
@@ -194,15 +194,33 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             Text("التقارير", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             TextButton(onClick = { refresh++ }) { Text("تحديث") }
         }
-        ScrollableTabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("المخزون الحالي") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("قرب الانتهاء") })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("المنتهية") })
-            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
-            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("حركة الأصناف") })
-            Tab(selected = selectedTab == 5, onClick = { selectedTab = 5 }, text = { Text("الملخص الشهري") })
-            Tab(selected = selectedTab == 6, onClick = { selectedTab = 6 }, text = { Text("الأكثر مبيعاً") })
+        val reportTitles = listOf(
+            "المخزون الحالي",
+            "قرب الانتهاء",
+            "المنتهية",
+            "مبيعات اليوم",
+            "حركة الأصناف",
+            "الملخص الشهري",
+            "الأكثر مبيعاً"
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            reportTitles.forEachIndexed { index, title ->
+                androidx.compose.material3.FilterChip(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    label = { Text(title) }
+                )
+            }
         }
+        Text(
+            "التقرير المحدد: ${reportTitles[selectedTab]}",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
         if (report == null && error == null) {
