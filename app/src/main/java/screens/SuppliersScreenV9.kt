@@ -130,9 +130,9 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         SupplierEntryType.PAYMENT -> if (entry.status == RecordStatus.ACTIVE) {
                             "-${formatCurrencyV9(entry.amount, currencySymbol)}"
                         } else {
-                            "${Money.format(entry.amount)} ل.س"
+                            "${formatCurrencyV9(entry.amount, currencySymbol)}"
                         }
-                        SupplierEntryType.RECEIPT -> "${Money.format(entry.amount)} ل.س"
+                        SupplierEntryType.RECEIPT -> "${formatCurrencyV9(entry.amount, currencySymbol)}"
                     }
                     add(
                         SupplierHistoryDisplayItem(
