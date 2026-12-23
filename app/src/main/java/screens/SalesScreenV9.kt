@@ -1,6 +1,11 @@
 package com.example.myapplication.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +57,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     val catalogItems by database.itemDao().observeAll().collectAsState(initial = emptyList())
     val activeItems = remember(catalogItems) { catalogItems.filter { it.isActive } }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -61,6 +69,24 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var pendingInvoiceNo by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
+    var scannerOpen by remember { mutableStateOf(false) }
+    var scannerReady by remember { mutableStateOf(true) }
+    var cameraGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        cameraGranted = granted
+        if (granted) {
+            scannerOpen = true
+            scannerReady = true
+        } else {
+            message = "يلزم السماح بالكاميرا لاستخدام ماسح الباركود."
+        }
+    }
 
     val pending = pendingSaleId != null
     val filteredItems = remember(activeItems, searchQuery) {
@@ -101,6 +127,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     Button(
                         onClick = {
                             if (cart.isEmpty() || busy) return@Button
+                            scannerOpen = false
                             busy = true
                             message = null
                             scope.launch {
@@ -190,6 +217,102 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("المبيعات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
+            Button(
+                onClick = {
+                    if (scannerOpen) {
+                        scannerOpen = false
+                    } else if (cameraGranted) {
+                        scannerOpen = true
+                        scannerReady = true
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                enabled = !pending && !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود")
+            }
+
+            if (scannerOpen && !pending && !busy) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("وجّه الكاميرا نحو باركود الصنف.")
+                        if (scannerReady) {
+                            Box(modifier = Modifier.fillMaxWidth().height(180.dp)) {
+                                SalesBarcodeScannerV9 { barcode ->
+                                    scannerReady = false
+                                    scope.launch {
+                                        try {
+                                            val item = database.itemDao().getActiveByBarcode(barcode)
+                                            if (item == null) {
+                                                message = "لا يوجد صنف نشط محفوظ بهذا الباركود."
+                                            } else {
+                                                val available = database.batchDao().totalRemainingForItem(item.itemId)
+                                                val price = item.boxSalePrice
+                                                when {
+                                                    available <= 0L -> message = "الصنف ${item.tradeName} لا يملك كمية متبقية."
+                                                    price == null || price < 0L -> message = "سعر بيع العلبة غير محدد للصنف ${item.tradeName}."
+                                                    else -> {
+                                                        val existing = cart.firstOrNull { it.itemId == item.itemId }
+                                                        val nextQty = try {
+                                                            Math.addExact(existing?.qty ?: 0L, 1L)
+                                                        } catch (_: ArithmeticException) {
+                                                            null
+                                                        }
+                                                        when {
+                                                            nextQty == null -> message = "تجاوزت كمية الصنف الحد المسموح."
+                                                            nextQty > available -> message = "الكمية المتبقية من ${item.tradeName}: $available علبة."
+                                                            existing == null -> {
+                                                                cart = cart + SaleLineDraftV9(item.itemId, 1L, price)
+                                                                message = "تمت إضافة ${item.tradeName} إلى السلة."
+                                                            }
+                                                            else -> {
+                                                                cart = cart.map {
+                                                                    if (it.itemId == item.itemId) it.copy(qty = nextQty) else it
+                                                                }
+                                                                message = "زادت كمية ${item.tradeName} إلى $nextQty علبة."
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } catch (failure: Exception) {
+                                            message = failure.message ?: "تعذرت قراءة الصنف من قاعدة البيانات."
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                "تمت قراءة باركود واحد. اضغط متابعة المسح بعد إبعاد الباركود السابق لتجنب تكرار الإضافة.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    scannerReady = true
+                                    message = null
+                                },
+                                enabled = !scannerReady
+                            ) { Text("متابعة المسح") }
+                            TextButton(onClick = { scannerOpen = false }) { Text("إغلاق") }
+                        }
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = searchQuery,
