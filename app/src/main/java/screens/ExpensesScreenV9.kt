@@ -177,7 +177,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("المصاريف", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("المصاريف", style = MaterialTheme.typography.headlineLarge)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("إجمالي مصاريف الشهر", style = MaterialTheme.typography.bodySmall)
@@ -320,10 +320,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
             items(filteredExpenses, key = { it.expenseId }) { expense ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(expense.category, fontWeight = FontWeight.Bold)
+                            Text(expense.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             expense.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Text(
                                 DateTimeFormatter.ofPattern("yyyy-MM-dd")
