@@ -36,6 +36,8 @@ import com.example.myapplication.data.v9.entity.SupplierEntity
 import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
 import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.UUID
 
 @Composable
@@ -50,6 +52,21 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var paymentRequestUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+
+    val filteredSuppliers = suppliers.filter {
+        it.name.contains(searchQuery.trim(), ignoreCase = true)
+    }
+    val balancesReady = suppliers.isNotEmpty() && balances.size >= suppliers.size
+    val totalPurchases = balances.values.fold(BigInteger.ZERO) { total, value ->
+        total.add(BigInteger.valueOf(value.confirmedPurchases))
+    }
+    val totalPayments = balances.values.fold(BigInteger.ZERO) { total, value ->
+        total.add(BigInteger.valueOf(value.activePayments))
+    }
+    val netBalance = balances.values.fold(BigInteger.ZERO) { total, value ->
+        total.add(BigInteger.valueOf(value.balance))
+    }
 
     androidx.compose.runtime.LaunchedEffect(suppliers) {
         val service = SupplierPaymentServiceV9(database)
@@ -139,11 +156,47 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("الموردون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("ابحث باسم المورد") }
+        )
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SupplierSummaryCard(
+                title = "عدد الموردين",
+                value = suppliers.size.toString(),
+                modifier = Modifier.weight(1f)
+            )
+            SupplierSummaryCard(
+                title = "إجمالي المشتريات",
+                value = if (balancesReady) "${formatSupplierAggregate(totalPurchases)} ل.س" else "جارٍ الحساب...",
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SupplierSummaryCard(
+                title = "إجمالي الدفعات",
+                value = if (balancesReady || suppliers.isEmpty()) "${formatSupplierAggregate(totalPayments)} ل.س" else "جارٍ الحساب...",
+                modifier = Modifier.weight(1f)
+            )
+            SupplierSummaryCard(
+                title = "صافي الأرصدة",
+                value = if (balancesReady || suppliers.isEmpty()) "${formatSupplierAggregate(netBalance)} ل.س" else "جارٍ الحساب...",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
         if (suppliers.isEmpty()) {
             Text("لا يوجد موردون نشطون. يمكنك إضافة مورد من صفحة المشتريات.")
+        } else if (filteredSuppliers.isEmpty()) {
+            Text("لا توجد نتائج مطابقة لاسم المورد.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(suppliers, key = { it.supplierId }) { supplier ->
+                items(filteredSuppliers, key = { it.supplierId }) { supplier ->
                     val balance = balances[supplier.supplierId]
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -172,3 +225,23 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 }
+
+
+@Composable
+private fun SupplierSummaryCard(title: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+private fun formatSupplierAggregate(amount: BigInteger): String =
+    BigDecimal(amount).movePointLeft(3).stripTrailingZeros().toPlainString()
