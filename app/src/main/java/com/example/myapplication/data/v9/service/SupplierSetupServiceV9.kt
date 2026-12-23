@@ -28,6 +28,28 @@ class SupplierSetupServiceV9(
     private val database: PharmacyDatabaseV9,
     private val clock: AppClock = SystemAppClock
 ) {
+    suspend fun update(supplierId: Long, draft: SupplierUpdateDraftV9): SupplierUpdateResultV9 =
+        database.withTransaction {
+            if (supplierId <= 0L) return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+            val dao = database.supplierDao()
+            if (dao.getSupplier(supplierId) == null) {
+                return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+            }
+            val name = draft.name.trim()
+            if (name.isEmpty()) return@withTransaction SupplierUpdateResultV9.InvalidName
+            if (dao.getSupplierByNameExcluding(name, supplierId) != null) {
+                return@withTransaction SupplierUpdateResultV9.DuplicateName
+            }
+            val updated = dao.updateSupplierDetails(
+                supplierId = supplierId,
+                name = name,
+                phone = draft.phone?.trim()?.takeIf { it.isNotEmpty() },
+                notes = draft.notes?.trim()?.takeIf { it.isNotEmpty() }
+            )
+            if (updated != 1) return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+            SupplierUpdateResultV9.Updated(supplierId)
+        }
+
     suspend fun create(draft: SupplierSetupDraftV9): SupplierSetupResultV9 = database.withTransaction {
         val name = draft.name.trim()
         if (name.isEmpty()) return@withTransaction SupplierSetupResultV9.InvalidName
@@ -66,3 +88,18 @@ class SupplierSetupServiceV9(
         SupplierSetupResultV9.Created(supplierId, openingId)
     }
 }
+
+
+data class SupplierUpdateDraftV9(
+    val name: String,
+    val phone: String? = null,
+    val notes: String? = null
+)
+
+sealed interface SupplierUpdateResultV9 {
+    data class Updated(val supplierId: Long) : SupplierUpdateResultV9
+    data object InvalidName : SupplierUpdateResultV9
+    data object DuplicateName : SupplierUpdateResultV9
+    data object SupplierNotFound : SupplierUpdateResultV9
+}
+

@@ -38,6 +38,9 @@ import com.example.myapplication.data.v9.entity.SupplierEntryType
 import com.example.myapplication.data.v9.entity.SupplierEntity
 import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
 import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
+import com.example.myapplication.data.v9.service.SupplierSetupServiceV9
+import com.example.myapplication.data.v9.service.SupplierUpdateDraftV9
+import com.example.myapplication.data.v9.service.SupplierUpdateResultV9
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -53,6 +56,12 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     val balances = remember { mutableStateMapOf<Long, SupplierBalanceV9>() }
     val scope = rememberCoroutineScope()
     var selectedSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
+    var editingSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
+    var editNameText by rememberSaveable { mutableStateOf("") }
+    var editPhoneText by rememberSaveable { mutableStateOf("") }
+    var editNotesText by rememberSaveable { mutableStateOf("") }
+    var editError by rememberSaveable { mutableStateOf<String?>(null) }
+    var editBusy by rememberSaveable { mutableStateOf(false) }
     var amountText by rememberSaveable { mutableStateOf("") }
     var referenceText by rememberSaveable { mutableStateOf("") }
     var noteText by rememberSaveable { mutableStateOf("") }
@@ -177,6 +186,77 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         } finally {
             historyLoading = false
         }
+    }
+
+    if (editingSupplier != null) {
+        AlertDialog(
+            onDismissRequest = { if (!editBusy) editingSupplier = null },
+            title = { Text("تعديل بيانات المورد") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editNameText,
+                        onValueChange = { editNameText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("اسم المورد") }
+                    )
+                    OutlinedTextField(
+                        value = editPhoneText,
+                        onValueChange = { editPhoneText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("رقم الهاتف (اختياري)") }
+                    )
+                    OutlinedTextField(
+                        value = editNotesText,
+                        onValueChange = { editNotesText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("ملاحظات (اختيارية)") }
+                    )
+                    editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !editBusy, onClick = {
+                    val supplier = editingSupplier ?: return@TextButton
+                    editBusy = true
+                    editError = null
+                    scope.launch {
+                        try {
+                            when (SupplierSetupServiceV9(database).update(
+                                supplierId = supplier.supplierId,
+                                draft = SupplierUpdateDraftV9(
+                                    name = editNameText,
+                                    phone = editPhoneText,
+                                    notes = editNotesText
+                                )
+                            )) {
+                                is SupplierUpdateResultV9.Updated -> {
+                                    editingSupplier = null
+                                    message = "تم تحديث بيانات المورد."
+                                }
+                                SupplierUpdateResultV9.InvalidName ->
+                                    editError = "اسم المورد مطلوب."
+                                SupplierUpdateResultV9.DuplicateName ->
+                                    editError = "يوجد مورد آخر بهذا الاسم."
+                                SupplierUpdateResultV9.SupplierNotFound ->
+                                    editError = "تعذر العثور على المورد."
+                            }
+                        } catch (failure: Exception) {
+                            editError = failure.message ?: "حدث خطأ أثناء تحديث بيانات المورد."
+                        } finally {
+                            editBusy = false
+                        }
+                    }
+                }) { Text(if (editBusy) "جارٍ الحفظ..." else "حفظ التعديلات") }
+            },
+            dismissButton = {
+                TextButton(enabled = !editBusy, onClick = { editingSupplier = null }) {
+                    Text("إلغاء")
+                }
+            }
+        )
     }
 
     if (selectedSupplier != null) {
@@ -396,6 +476,17 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     onClick = { historySupplier = supplier }
                                 ) { Text("سجل الحركات") }
                             }
+
+                            TextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    editingSupplier = supplier
+                                    editNameText = supplier.name
+                                    editPhoneText = supplier.phone.orEmpty()
+                                    editNotesText = supplier.notes.orEmpty()
+                                    editError = null
+                                }
+                            ) { Text("تعديل بيانات المورد") }
                         }
                     }
                 }

@@ -98,6 +98,85 @@ class PurchaseDraftAndSupplierSetupV9Test {
     }
 
     @Test
+    fun supplierUpdateChangesOnlyBasicFieldsAndPreservesLedgerAndBalance() = runBlocking {
+        val database = newDatabase()
+        val setup = SupplierSetupServiceV9(database, FixedAppClock(now))
+        val created = setup.create(
+            SupplierSetupDraftV9(name = "Original Supplier", openingBalance = 5_000L)
+        ) as SupplierSetupResultV9.Created
+        val supplierId = created.supplierId
+        val original = requireNotNull(database.supplierDao().getSupplier(supplierId))
+        val openingEntryId = requireNotNull(created.openingEntryId)
+
+        assertEquals(
+            SupplierUpdateResultV9.Updated(supplierId),
+            setup.update(
+                supplierId,
+                SupplierUpdateDraftV9(
+                    name = "  Updated Supplier  ",
+                    phone = "  098765  ",
+                    notes = "  Updated notes  "
+                )
+            )
+        )
+
+        val updated = requireNotNull(database.supplierDao().getSupplier(supplierId))
+        assertEquals("Updated Supplier", updated.name)
+        assertEquals("098765", updated.phone)
+        assertEquals("Updated notes", updated.notes)
+        assertEquals(original.supplierId, updated.supplierId)
+        assertEquals(original.createdAt, updated.createdAt)
+        assertEquals(original.isActive, updated.isActive)
+
+        val opening = requireNotNull(database.supplierDao().getEntry(openingEntryId))
+        assertEquals(supplierId, opening.supplierId)
+        assertEquals(5_000L, opening.amount)
+        assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM supplier_entries"))
+
+        val balance = SupplierPaymentServiceV9(database).getBalance(supplierId)
+        assertTrue(balance is SupplierPaymentResultV9.Balance)
+        assertEquals(5_000L, (balance as SupplierPaymentResultV9.Balance).value.balance)
+
+        assertEquals(
+            SupplierUpdateResultV9.Updated(supplierId),
+            setup.update(supplierId, SupplierUpdateDraftV9(
+                name = "Updated Supplier",
+                phone = "   ",
+                notes = ""
+            ))
+        )
+        val cleared = requireNotNull(database.supplierDao().getSupplier(supplierId))
+        assertEquals(null, cleared.phone)
+        assertEquals(null, cleared.notes)
+        assertEquals(5_000L, (SupplierPaymentServiceV9(database).getBalance(supplierId)
+            as SupplierPaymentResultV9.Balance).value.balance)
+    }
+
+    @Test
+    fun supplierUpdateRejectsBlankDuplicateAndUnknownSupplierWithoutChangingData() = runBlocking {
+        val database = newDatabase()
+        val setup = SupplierSetupServiceV9(database, FixedAppClock(now))
+        val first = setup.create(SupplierSetupDraftV9(name = "First Supplier")) as SupplierSetupResultV9.Created
+        setup.create(SupplierSetupDraftV9(name = "Second Supplier"))
+
+        assertEquals(
+            SupplierUpdateResultV9.InvalidName,
+            setup.update(first.supplierId, SupplierUpdateDraftV9(name = "   "))
+        )
+        assertEquals(
+            SupplierUpdateResultV9.DuplicateName,
+            setup.update(first.supplierId, SupplierUpdateDraftV9(name = "Second Supplier"))
+        )
+        assertEquals(
+            SupplierUpdateResultV9.SupplierNotFound,
+            setup.update(Long.MAX_VALUE, SupplierUpdateDraftV9(name = "Missing Supplier"))
+        )
+
+        assertEquals("First Supplier", database.supplierDao().getSupplier(first.supplierId)?.name)
+        assertEquals(2L, scalar(database, "SELECT COUNT(*) FROM suppliers"))
+    }
+
+    @Test
     fun purchaseDraftEditsRemainDraftOnly_andCanBeRemoved() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
