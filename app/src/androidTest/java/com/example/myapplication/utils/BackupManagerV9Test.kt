@@ -107,7 +107,7 @@ class BackupManagerV9Test {
     )
 
     @Test
-    fun restoreSchema11Backup_migratesTo12AndPreservesLegacyExpenseAndCashRows() = runBlocking {
+    fun restoreSchema11Backup_migratesTo13AndPreservesLegacyExpenseAndCashRows() = runBlocking {
         val legacyName = "backup_manager_v9_schema11_fixture.db"
         context.deleteDatabase(legacyName)
         val legacy = migrationHelper.createDatabase(legacyName, 11)
@@ -138,12 +138,12 @@ class BackupManagerV9Test {
             }
 
             assertTrue(
-                "Schema 11 backup should restore through the supported migration",
+                "Schema 11 backup should restore through migrations to the current schema",
                 BackupManager.restoreBackupV9(isolatedContext, Uri.fromFile(archive))
             )
             val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
             database = restored
-            assertEquals(12, restored.openHelper.writableDatabase.version)
+            assertEquals(13, restored.openHelper.writableDatabase.version)
             restored.openHelper.writableDatabase.query(
                 "SELECT amount,status FROM expenses WHERE expenseId=1"
             ).use {
