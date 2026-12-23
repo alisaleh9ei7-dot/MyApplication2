@@ -58,10 +58,21 @@ fun SalesBarcodeScannerV9(onBarcodeScanned: (String) -> Unit) {
     }
 
     androidx.compose.runtime.LaunchedEffect(barcodeView) {
-        barcodeView.decodeSingle(object : BarcodeCallback {
+        var lastAcceptedBarcode: String? = null
+        var lastAcceptedAtMs = 0L
+        barcodeView.decodeContinuous(object : BarcodeCallback {
             override fun barcodeResult(result: BarcodeResult?) {
                 val barcode = result?.text?.trim().orEmpty()
-                if (barcode.isNotEmpty()) currentOnBarcodeScanned.value(barcode)
+                if (barcode.isEmpty()) return
+
+                val now = android.os.SystemClock.elapsedRealtime()
+                val isNewBarcode = barcode != lastAcceptedBarcode
+                val cooldownPassed = now - lastAcceptedAtMs >= 1800L
+                if (isNewBarcode || cooldownPassed) {
+                    lastAcceptedBarcode = barcode
+                    lastAcceptedAtMs = now
+                    currentOnBarcodeScanned.value(barcode)
+                }
             }
 
             override fun possibleResultPoints(resultPoints: MutableList<ResultPoint>?) = Unit
