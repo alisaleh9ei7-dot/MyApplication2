@@ -8,8 +8,11 @@ import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.SaleAllocationEntity
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
+import com.example.myapplication.data.v9.entity.SalesLineEntity
+import com.example.myapplication.data.v9.entity.UnitType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -98,6 +101,102 @@ class ReportDaoV9Test {
 
         assertEquals(listOf("confirmed-today"), result.map { it.displayNo })
         assertEquals(listOf(900L), result.map { it.netTotal })
+    }
+
+    @Test
+    fun itemMovementRowsAggregateConfirmedSalesWithoutAllocationMultiplication() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+        val itemDao = db.itemDao()
+        val batchDao = db.batchDao()
+        val salesDao = db.salesDao()
+
+        val itemA = itemDao.insert(ItemEntity(tradeName = "دواء ألف", createdAt = 1L))
+        val itemB = itemDao.insert(ItemEntity(tradeName = "دواء باء", createdAt = 1L))
+        val batchA1 = batchDao.insert(BatchEntity(
+            itemId = itemA, source = BatchSource.OPENING, qtyReceived = 100L,
+            qtyRemaining = 100L, costRemaining = 0L, receivedAt = 1L
+        ))
+        val batchA2 = batchDao.insert(BatchEntity(
+            itemId = itemA, source = BatchSource.OPENING, qtyReceived = 100L,
+            qtyRemaining = 100L, costRemaining = 0L, receivedAt = 2L
+        ))
+        val batchB1 = batchDao.insert(BatchEntity(
+            itemId = itemB, source = BatchSource.OPENING, qtyReceived = 100L,
+            qtyRemaining = 100L, costRemaining = 0L, receivedAt = 3L
+        ))
+
+        insertMovementSale(db, "at-start", itemA, SaleStatus.CONFIRMED, 1_000L, 5L, 100L,
+            listOf(batchA1 to 3L, batchA2 to 2L))
+        insertMovementSale(db, "at-end-minus-one", itemA, SaleStatus.CONFIRMED, 1_999L, 2L, 40L,
+            listOf(batchA2 to 2L))
+        insertMovementSale(db, "cancelled", itemA, SaleStatus.CANCELLED, 1_500L, 9L, 900L,
+            listOf(batchA1 to 9L))
+        insertMovementSale(db, "pending", itemA, SaleStatus.PENDING, null, 7L, 700L, emptyList())
+        insertMovementSale(db, "before-range", itemA, SaleStatus.CONFIRMED, 999L, 11L, 1_100L,
+            listOf(batchA1 to 11L))
+        insertMovementSale(db, "at-end", itemA, SaleStatus.CONFIRMED, 2_000L, 13L, 1_300L,
+            listOf(batchA1 to 13L))
+        insertMovementSale(db, "other-item", itemB, SaleStatus.CONFIRMED, 1_200L, 1L, 20L,
+            listOf(batchB1 to 1L))
+
+        val rows = db.reportDao().itemMovementRows(fromMillis = 1_000L, toMillis = 2_000L)
+
+        assertEquals(listOf(itemA, itemB), rows.map { it.itemId })
+        assertEquals(7L, rows[0].quantity)
+        assertEquals(140L, rows[0].sales)
+        assertEquals(2, rows[0].batchCount)
+        assertEquals(1L, rows[1].quantity)
+        assertEquals(20L, rows[1].sales)
+        assertEquals(1, rows[1].batchCount)
+    }
+
+    private suspend fun insertMovementSale(
+        db: PharmacyDatabaseV9,
+        displayNo: String,
+        itemId: Long,
+        status: SaleStatus,
+        confirmedAt: Long?,
+        quantity: Long,
+        lineTotal: Long,
+        allocations: List<Pair<Long, Long>>
+    ) {
+        val saleId = db.salesDao().insertInvoice(
+            SalesInvoiceEntity(
+                displayNo = displayNo,
+                status = status,
+                confirmedAt = confirmedAt,
+                cancelledAt = if (status == SaleStatus.CANCELLED) 3_000L else null,
+                grossTotal = lineTotal,
+                netTotal = lineTotal,
+                cartUuid = displayNo
+            )
+        )
+        val lineId = db.salesDao().insertLine(
+            SalesLineEntity(
+                saleId = saleId,
+                itemId = itemId,
+                unitType = UnitType.BOX,
+                qty = quantity,
+                stripsPerBoxFrozen = 1,
+                baseQty = quantity,
+                unitPrice = lineTotal / quantity,
+                lineTotal = lineTotal
+            )
+        )
+        allocations.forEach { (batchId, allocatedQty) ->
+            db.salesDao().insertAllocation(
+                SaleAllocationEntity(
+                    lineId = lineId,
+                    batchId = batchId,
+                    qtyBase = allocatedQty,
+                    revenueFrozen = 0L,
+                    costFrozen = 0L
+                )
+            )
+        }
     }
 
     private fun invoice(
