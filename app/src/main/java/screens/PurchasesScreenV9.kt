@@ -80,6 +80,13 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     }
 
     val currentDraft: PurchaseInvoiceEntity? = drafts.firstOrNull { it.purchaseId == selectedDraftId }
+    val paidBoxesTotal = lines.fold(BigInteger.ZERO) { acc, line ->
+        acc + BigInteger.valueOf(line.paidBoxes)
+    }
+    val freeBoxesTotal = lines.fold(BigInteger.ZERO) { acc, line ->
+        acc + BigInteger.valueOf(line.freeBoxes)
+    }
+    val totalBoxes = paidBoxesTotal + freeBoxesTotal
     val total = lines.fold(BigInteger.ZERO) { acc, line -> acc + BigInteger.valueOf(line.lineTotal) }
     val totalLabel = runCatching { formatCurrencyV9(total.longValueExact(), currencySymbol) }.getOrElse { "تجاوز الحد المسموح" }
 
@@ -226,6 +233,39 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 }
                                 )
+                            }
+                        }
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("ملخص كميات الفاتورة", fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("الكمية المدفوعة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("$paidBoxesTotal علبة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("الكمية المجانية", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("$freeBoxesTotal علبة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("إجمالي ما سيدخل المخزون", fontWeight = FontWeight.Bold)
+                                    Text("$totalBoxes علبة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
                             }
                         }
                         Card(
