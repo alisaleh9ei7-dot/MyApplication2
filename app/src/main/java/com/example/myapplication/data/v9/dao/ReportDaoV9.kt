@@ -29,6 +29,16 @@ data class TodaySalesReportRowV9(
     val netTotal: Long
 )
 
+data class ItemMovementReportRowV9(
+    val itemId: Long,
+    val tradeName: String,
+    val strength: String,
+    val company: String,
+    val quantity: Long,
+    val sales: Long,
+    val batchCount: Int
+)
+
 @Dao
 interface ReportDaoV9 {
     @Query("""
@@ -79,6 +89,38 @@ interface ReportDaoV9 {
         ORDER BY confirmedAt DESC, saleId DESC
     """)
     suspend fun todaySalesRows(fromMillis: Long, toMillis: Long): List<TodaySalesReportRowV9>
+
+    /**
+     * Monthly confirmed sales by item. Allocations are counted in a correlated subquery
+     * so splitting one sale line across several batches never multiplies its quantity or value.
+     */
+    @Query("""
+        SELECT i.itemId AS itemId, i.tradeName AS tradeName, i.strength AS strength,
+            i.company AS company,
+            SUM(sl.qty) AS quantity,
+            SUM(sl.lineTotal) AS sales,
+            COALESCE((
+                SELECT COUNT(DISTINCT sa.batchId)
+                FROM sale_allocations sa
+                INNER JOIN sales_lines allocationLine ON allocationLine.lineId = sa.lineId
+                INNER JOIN sales_invoices allocationInvoice ON allocationInvoice.saleId = allocationLine.saleId
+                WHERE allocationLine.itemId = i.itemId
+                  AND allocationInvoice.status = 'CONFIRMED'
+                  AND allocationInvoice.confirmedAt >= :fromMillis
+                  AND allocationInvoice.confirmedAt < :toMillis
+            ), 0) AS batchCount
+        FROM sales_invoices si
+        INNER JOIN sales_lines sl ON sl.saleId = si.saleId
+        INNER JOIN items i ON i.itemId = sl.itemId
+        WHERE si.status = 'CONFIRMED'
+          AND si.confirmedAt >= :fromMillis AND si.confirmedAt < :toMillis
+        GROUP BY i.itemId, i.tradeName, i.strength, i.company
+        ORDER BY quantity DESC, sales DESC, i.tradeName COLLATE NOCASE, i.itemId
+    """)
+    suspend fun itemMovementRows(
+        fromMillis: Long,
+        toMillis: Long
+    ): List<ItemMovementReportRowV9>
 
     @Query("""
         SELECT COUNT(*) FROM items i
