@@ -34,8 +34,6 @@ import com.example.myapplication.data.v9.service.ItemServiceV9
 import kotlinx.coroutines.launch
 import java.math.BigInteger
 import java.time.LocalDate
-import java.util.Locale
-import java.util.TimeZone
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
