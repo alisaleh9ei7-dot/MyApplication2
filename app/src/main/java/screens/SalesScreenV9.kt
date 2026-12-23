@@ -89,8 +89,21 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
     val pending = pendingSaleId != null
     val filteredItems = remember(activeItems, searchQuery) {
-        if (searchQuery.isBlank()) emptyList()
-        else activeItems.filter { it.tradeName.contains(searchQuery.trim(), ignoreCase = true) }
+        val query = searchQuery.trim()
+        if (query.isEmpty()) {
+            emptyList()
+        } else {
+            activeItems.filter { item ->
+                listOf(
+                    item.tradeName,
+                    item.activeIngredient,
+                    item.strength,
+                    item.dosageForm,
+                    item.company,
+                    item.barcode.orEmpty()
+                ).any { field -> field.contains(query, ignoreCase = true) }
+            }
+        }
     }
     val total = remember(cart) {
         cart.fold(BigInteger.ZERO) { acc, line ->
@@ -303,7 +316,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 singleLine = true,
                 enabled = !pending && !busy,
                 shape = RoundedCornerShape(12.dp),
-                label = { Text("ابحث عن دواء بالاسم...") }
+                label = { Text("ابحث بالاسم أو المادة الفعالة أو التركيز أو الشكل أو الشركة أو الباركود") }
             )
 
             if (searchQuery.isNotBlank()) {
