@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -49,7 +51,12 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
 @Composable
-fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = null) {
+fun SettingsScreenV9(
+    database: PharmacyDatabaseV9?,
+    safeModeMessage: String? = null,
+    isDarkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit
+) {
     val context = LocalContext.current
     val settingsFlow = remember(database) {
         if (database == null) flowOf(emptyList<SettingEntity>()) else database.settingDao().observeAll()
@@ -210,6 +217,27 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("الإعدادات", style = MaterialTheme.typography.headlineLarge)
+        Text("المظهر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Card {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("الوضع الليلي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isDarkTheme) "مفعّل" else "غير مفعّل",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = isDarkTheme,
+                    onCheckedChange = onDarkThemeChange
+                )
+            }
+        }
         safeModeMessage?.let {
             Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

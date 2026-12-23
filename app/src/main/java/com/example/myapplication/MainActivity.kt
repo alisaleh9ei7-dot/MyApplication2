@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,10 +53,22 @@ class MainActivity : ComponentActivity() {
             dailyBackupRequest
         )
 
+        val themePreferences = getSharedPreferences("app_preferences", MODE_PRIVATE)
+
         setContent {
+            val systemDarkTheme = isSystemInDarkTheme()
+            var darkTheme by remember {
+                mutableStateOf(themePreferences.getBoolean("dark_theme", systemDarkTheme))
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MyApplication2Theme {
-                    AppMainShell()
+                MyApplication2Theme(darkTheme = darkTheme) {
+                    AppMainShell(
+                        darkTheme = darkTheme,
+                        onDarkThemeChange = { enabled ->
+                            darkTheme = enabled
+                            themePreferences.edit().putBoolean("dark_theme", enabled).apply()
+                        }
+                    )
                 }
             }
         }
@@ -66,7 +79,10 @@ data class NavItem(val title: String, val icon: ImageVector, val route: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppMainShell() {
+fun AppMainShell(
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit
+) {
     var currentScreen by remember { mutableStateOf("dashboard") }
     var itemsViewModel by remember { mutableStateOf<ItemsViewModel?>(null) }
     var v9Database by remember { mutableStateOf<PharmacyDatabaseV9?>(null) }
@@ -326,8 +342,17 @@ fun AppMainShell() {
                     }
                     "settings" -> {
                         when {
-                            v9Database != null -> SettingsScreenV9(database = v9Database!!)
-                            itemsLoadError != null -> SettingsScreenV9(database = null, safeModeMessage = itemsLoadError)
+                            v9Database != null -> SettingsScreenV9(
+                                database = v9Database!!,
+                                isDarkTheme = darkTheme,
+                                onDarkThemeChange = onDarkThemeChange
+                            )
+                            itemsLoadError != null -> SettingsScreenV9(
+                                database = null,
+                                safeModeMessage = itemsLoadError,
+                                isDarkTheme = darkTheme,
+                                onDarkThemeChange = onDarkThemeChange
+                            )
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
                     }
