@@ -41,6 +41,7 @@ import java.time.format.DateTimeFormatter
 data class V9ReportsData(
     val inventory: List<CurrentInventoryReportRowV9>,
     val expiring: List<ExpiringBatchReportRowV9>,
+    val expired: List<ExpiredBatchReportRowV9>,
     val todaySales: List<TodaySalesReportRowV9>,
     val expiryAlertDays: Long,
     val todayEpochDay: Long
@@ -57,6 +58,7 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
     return V9ReportsData(
         inventory = dao.currentInventoryRows(),
         expiring = dao.expiringBatchRows(today.toEpochDay(), today.plusDays(expiryDays).toEpochDay()),
+        expired = dao.expiredBatchRows(today.toEpochDay()),
         todaySales = dao.todaySalesRows(from, to),
         expiryAlertDays = expiryDays,
         todayEpochDay = today.toEpochDay()
@@ -88,7 +90,8 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
         TabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("المخزون الحالي") })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("قرب الانتهاء") })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("مبيعات اليوم") })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("منتهية الصلاحية") })
+            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
@@ -98,6 +101,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             when (selectedTab) {
                 0 -> InventoryReportV9(report.inventory)
                 1 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
+                2 -> ExpiredReportV9(report.expired)
                 else -> TodaySalesReportV9(report.todaySales)
             }
         }
@@ -147,6 +151,30 @@ private fun ExpiryReportV9(
                         Text("الصلاحية: $expiry")
                         Text("متبقي $daysLeft يوم", color = if (daysLeft <= 7L) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpiredReportV9(rows: List<ExpiredBatchReportRowV9>) {
+    if (rows.isEmpty()) {
+        Text("لا توجد دفعات منتهية الصلاحية ولديها رصيد متبقٍ.")
+    } else {
+        Text("عدد الدفعات المنتهية: ${rows.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(rows, key = { it.batchId }) { row ->
+                ReportCardV9 {
+                    Text(row.tradeName, fontWeight = FontWeight.Bold)
+                    if (row.strength.isNotBlank()) {
+                        Text(row.strength, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("الدفعة #${row.batchId} • المتبقي: ${row.qtyRemaining} علبة")
+                    Text(
+                        "انتهت الصلاحية: ${LocalDate.ofEpochDay(row.expiryDate)}",
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
