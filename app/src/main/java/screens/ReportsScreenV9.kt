@@ -362,7 +362,7 @@ private fun ItemMovementReportV9(
                         formatCurrencyV9(totalSales.toLong(), currencySymbol)
                     } else "—"
                     Text(
-                        "عدد الأصناف: \${sortedRows.size} • إجمالي المبيعات: $totalText",
+                        "عدد الأصناف: ${sortedRows.size} • إجمالي المبيعات: $totalText",
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -378,10 +378,10 @@ private fun ItemMovementReportV9(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("الكمية: \${row.quantity} علبة")
-                            Text("الدفعات: \${row.batchCount}")
+                            Text("الكمية: ${row.quantity} علبة")
+                            Text("الدفعات: ${row.batchCount}")
                         }
-                        Text("المبيعات: \${formatCurrencyV9(row.sales, currencySymbol)}", fontWeight = FontWeight.SemiBold)
+                        Text("المبيعات: ${formatCurrencyV9(row.sales, currencySymbol)}", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -459,7 +459,7 @@ private fun shareItemMovementReportPdfV9(
         drawText("الشهر: $month", bodyPaint)
         drawText("الصفحة: $pageNumber", bodyPaint)
         if (pageNumber == 1) {
-            drawText("عدد الأصناف: \${rows.size}", bodyPaint)
+            drawText("عدد الأصناف: ${rows.size}", bodyPaint)
             drawText("إجمالي المبيعات: $totalSalesText", headingPaint)
         }
         y += 12f
@@ -471,11 +471,11 @@ private fun shareItemMovementReportPdfV9(
             val details = listOf(row.strength, row.company)
                 .filter { it.isNotBlank() }.joinToString(" • ")
             val block = buildString {
-                append("\${index + 1}. \${row.tradeName}")
+                append("${index + 1}. ${row.tradeName}")
                 if (details.isNotBlank()) append("\n$details")
-                append("\nالكمية المباعة: \${row.quantity} علبة")
-                append("\nإجمالي المبيعات: \${formatCurrencyV9(row.sales, currencySymbol)}")
-                append("\nعدد الدفعات المباعة: \${row.batchCount}")
+                append("\nالكمية المباعة: ${row.quantity} علبة")
+                append("\nإجمالي المبيعات: ${formatCurrencyV9(row.sales, currencySymbol)}")
+                append("\nعدد الدفعات المباعة: ${row.batchCount}")
             }
             val blockLayout = layoutFor(block, bodyPaint)
             if (y + blockLayout.height + 16f > pageHeight - margin) {
