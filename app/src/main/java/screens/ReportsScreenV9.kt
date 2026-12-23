@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,6 +26,7 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,17 +35,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.core.Money
+import androidx.core.content.FileProvider
+import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
+import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.YearMonth
+import java.io.File
+import java.io.FileOutputStream
+import java.math.BigInteger
 
 data class V9ReportsData(
     val inventory: List<CurrentInventoryReportRowV9>,
@@ -68,7 +84,27 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreenV9(database: PharmacyDatabaseV9) {
-    val currencySymbol = rememberCurrencySymbolV9(database)
+    val context = LocalContext.current
+    val settings by database.settingDao().observeAll().collectAsState(initial = emptyList())
+    val currencySymbol = remember(settings) { currencySymbolFromSettingsV9(settings) }
+    val pharmacyPdfHeader = remember(settings) {
+        PharmacyPdfHeaderV9(
+            name = settings.firstOrNull { it.key == "pharmacy_name" }?.value.orEmpty(),
+            phone = settings.firstOrNull { it.key == "pharmacy_phone" }?.value.orEmpty(),
+            address = settings.firstOrNull { it.key == "pharmacy_address" }?.value.orEmpty()
+        )
+    }
+    var selectedMovementMonthText by rememberSaveable {
+        mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString())
+    }
+    val selectedMovementMonth = remember(selectedMovementMonthText) {
+        runCatching { YearMonth.parse(selectedMovementMonthText) }.getOrElse { YearMonth.now() }
+    }
+    var movementRows by remember { mutableStateOf<List<ItemMovementReportRowV9>>(emptyList()) }
+    var movementLoading by remember { mutableStateOf(false) }
+    var movementError by remember { mutableStateOf<String?>(null) }
+    var movementMessage by remember { mutableStateOf<String?>(null) }
+    var movementSortBySales by rememberSaveable { mutableStateOf(false) }
     var data by remember { mutableStateOf<V9ReportsData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -83,6 +119,21 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
+    LaunchedEffect(database, selectedMovementMonthText, refresh) {
+        movementLoading = true
+        try {
+            val zone = ZoneId.systemDefault()
+            val from = selectedMovementMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val to = selectedMovementMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            movementRows = database.reportDao().itemMovementRows(from, to)
+            movementError = null
+        } catch (failure: Exception) {
+            movementError = failure.message ?: "تعذر تحميل تقرير حركة الأصناف."
+        } finally {
+            movementLoading = false
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("التقارير", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -93,6 +144,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("قرب الانتهاء") })
             Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("المنتهية") })
             Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("مبيعات اليوم") })
+            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("حركة الأصناف") })
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
@@ -103,7 +155,35 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 0 -> InventoryReportV9(report.inventory)
                 1 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
                 2 -> ExpiredReportV9(report.expired)
-                else -> TodaySalesReportV9(report.todaySales, currencySymbol)
+                3 -> TodaySalesReportV9(report.todaySales, currencySymbol)
+                else -> ItemMovementReportV9(
+                    rows = movementRows,
+                    month = selectedMovementMonth,
+                    loading = movementLoading,
+                    error = movementError,
+                    message = movementMessage,
+                    sortBySales = movementSortBySales,
+                    currencySymbol = currencySymbol,
+                    onPreviousMonth = {
+                        selectedMovementMonthText = selectedMovementMonth.minusMonths(1).toString()
+                        movementMessage = null
+                    },
+                    onNextMonth = {
+                        selectedMovementMonthText = selectedMovementMonth.plusMonths(1).toString()
+                        movementMessage = null
+                    },
+                    onToggleSort = { movementSortBySales = !movementSortBySales },
+                    onSharePdf = {
+                        try {
+                            shareItemMovementReportPdfV9(
+                                context, movementRows, selectedMovementMonth, pharmacyPdfHeader, currencySymbol
+                            )
+                            movementMessage = "تم تجهيز تقرير حركة الأصناف PDF للمشاركة."
+                        } catch (failure: Exception) {
+                            movementMessage = failure.message ?: "تعذر إنشاء ملف التقرير PDF."
+                        }
+                    }
+                )
             }
         }
     }
@@ -210,5 +290,215 @@ private fun ReportCardV9(content: @Composable ColumnScope.() -> Unit) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             content()
         }
+    }
+}
+
+
+@Composable
+private fun ItemMovementReportV9(
+    rows: List<ItemMovementReportRowV9>,
+    month: YearMonth,
+    loading: Boolean,
+    error: String?,
+    message: String?,
+    sortBySales: Boolean,
+    currencySymbol: String,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onToggleSort: () -> Unit,
+    onSharePdf: () -> Unit
+) {
+    val sortedRows = remember(rows, sortBySales) {
+        if (sortBySales) {
+            rows.sortedWith(
+                compareByDescending<ItemMovementReportRowV9> { it.sales }
+                    .thenByDescending { it.quantity }
+                    .thenBy { it.tradeName.lowercase() }
+            )
+        } else {
+            rows.sortedWith(
+                compareByDescending<ItemMovementReportRowV9> { it.quantity }
+                    .thenByDescending { it.sales }
+                    .thenBy { it.tradeName.lowercase() }
+            )
+        }
+    }
+    val totalSales = remember(rows) {
+        rows.fold(BigInteger.ZERO) { total, row -> total.add(BigInteger.valueOf(row.sales)) }
+    }
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            Text(month.toString(), fontWeight = FontWeight.Bold)
+            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(onClick = onToggleSort) {
+                Text(if (sortBySales) "الترتيب: المبيعات" else "الترتيب: الكمية")
+            }
+            TextButton(enabled = rows.isNotEmpty() && !loading, onClick = onSharePdf) {
+                Text("مشاركة PDF")
+            }
+        }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (loading) {
+            androidx.compose.material3.CircularProgressIndicator()
+        } else if (error == null && sortedRows.isEmpty()) {
+            Text("لا توجد مبيعات مؤكدة خلال هذا الشهر.")
+        } else if (error == null) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                item {
+                    val totalText = if (totalSales <= BigInteger.valueOf(Long.MAX_VALUE)) {
+                        formatCurrencyV9(totalSales.toLong(), currencySymbol)
+                    } else "—"
+                    Text(
+                        "عدد الأصناف: \${sortedRows.size} • إجمالي المبيعات: $totalText",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                items(sortedRows, key = { it.itemId }) { row ->
+                    ReportCardV9 {
+                        Text(row.tradeName, fontWeight = FontWeight.Bold)
+                        val details = listOf(row.strength, row.company)
+                            .filter { it.isNotBlank() }.joinToString(" • ")
+                        if (details.isNotBlank()) {
+                            Text(details, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("الكمية: \${row.quantity} علبة")
+                            Text("الدفعات: \${row.batchCount}")
+                        }
+                        Text("المبيعات: \${formatCurrencyV9(row.sales, currencySymbol)}", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun shareItemMovementReportPdfV9(
+    context: Context,
+    rows: List<ItemMovementReportRowV9>,
+    month: YearMonth,
+    pharmacyHeader: PharmacyPdfHeaderV9,
+    currencySymbol: String
+) {
+    require(rows.isNotEmpty()) { "لا توجد بيانات لتصديرها." }
+    val sortedRows = rows.sortedWith(
+        compareByDescending<ItemMovementReportRowV9> { it.quantity }
+            .thenByDescending { it.sales }
+            .thenBy { it.tradeName.lowercase() }
+    )
+    val totalSales = rows.fold(BigInteger.ZERO) { total, row ->
+        total.add(BigInteger.valueOf(row.sales))
+    }
+    val totalSalesText = if (totalSales <= BigInteger.valueOf(Long.MAX_VALUE)) {
+        formatCurrencyV9(totalSales.toLong(), currencySymbol)
+    } else "—"
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 38f
+    val contentWidth = (pageWidth - margin * 2).toInt()
+    val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12f
+        color = android.graphics.Color.BLACK
+    }
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 20f
+        color = android.graphics.Color.BLACK
+        isFakeBoldText = true
+    }
+    val headingPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 14f
+        color = android.graphics.Color.BLACK
+        isFakeBoldText = true
+    }
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var y = 0f
+
+    fun layoutFor(text: String, paint: TextPaint): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setIncludePad(false)
+            .build()
+
+    fun drawText(text: String, paint: TextPaint) {
+        val layout = layoutFor(text, paint)
+        val activePage = page ?: error("صفحة PDF غير جاهزة.")
+        activePage.canvas.save()
+        activePage.canvas.translate(margin, y)
+        layout.draw(activePage.canvas)
+        activePage.canvas.restore()
+        y += layout.height
+    }
+
+    fun startPage() {
+        pageNumber += 1
+        val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        page = document.startPage(info)
+        y = 34f
+        pharmacyHeader.displayLines().forEach { drawText(it, bodyPaint) }
+        if (pharmacyHeader.displayLines().isNotEmpty()) y += 6f
+        drawText("تقرير حركة الأصناف", titlePaint)
+        drawText("الشهر: $month", bodyPaint)
+        drawText("الصفحة: $pageNumber", bodyPaint)
+        if (pageNumber == 1) {
+            drawText("عدد الأصناف: \${rows.size}", bodyPaint)
+            drawText("إجمالي المبيعات: $totalSalesText", headingPaint)
+        }
+        y += 12f
+    }
+
+    try {
+        startPage()
+        sortedRows.forEachIndexed { index, row ->
+            val details = listOf(row.strength, row.company)
+                .filter { it.isNotBlank() }.joinToString(" • ")
+            val block = buildString {
+                append("\${index + 1}. \${row.tradeName}")
+                if (details.isNotBlank()) append("\n$details")
+                append("\nالكمية المباعة: \${row.quantity} علبة")
+                append("\nإجمالي المبيعات: \${formatCurrencyV9(row.sales, currencySymbol)}")
+                append("\nعدد الدفعات المباعة: \${row.batchCount}")
+            }
+            val blockLayout = layoutFor(block, bodyPaint)
+            if (y + blockLayout.height + 16f > pageHeight - margin) {
+                document.finishPage(page ?: error("صفحة PDF غير جاهزة."))
+                startPage()
+            }
+            drawText(block, bodyPaint)
+            y += 16f
+        }
+        document.finishPage(page ?: error("صفحة PDF غير جاهزة."))
+
+        val file = File(context.cacheDir, "ItemMovementV9_$month.pdf")
+        FileOutputStream(file).use { output -> document.writeTo(output) }
+        val uri = FileProvider.getUriForFile(
+            context, context.packageName + ".fileprovider", file
+        )
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "مشاركة تقرير حركة الأصناف"))
+    } finally {
+        document.close()
     }
 }
