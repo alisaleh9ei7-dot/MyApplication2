@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.domain.SupplierBalanceCalculatorV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.MovementType
@@ -140,6 +141,20 @@ class PurchaseServiceV9(
                 }
 
                 val netTotal = invoiceTotal.longValueExact()
+                if (paidAmount > 0L) {
+                    try {
+                        SupplierBalanceCalculatorV9.calculate(
+                            openingAmounts = supplierDao.activeOpeningAmounts(invoice.supplierId),
+                            confirmedPurchaseTotals = supplierDao.confirmedPurchaseTotals(invoice.supplierId) + netTotal,
+                            confirmedCorrectionDeltas = supplierDao.confirmedCorrectionDeltas(invoice.supplierId),
+                            activePaymentAmounts = supplierDao.activePaymentAmounts(invoice.supplierId) + paidAmount
+                        )
+                    } catch (_: ArithmeticException) {
+                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                    } catch (_: IllegalArgumentException) {
+                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                    }
+                }
                 for (plan in planned) {
                     if (purchaseDao.updateCalculatedLine(
                             lineId = plan.line.lineId,
