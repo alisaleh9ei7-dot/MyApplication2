@@ -94,7 +94,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("المشتريات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("المشتريات", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "تسجيل فواتير التوريد وإضافة الأصناف إلى المخزون",
                 style = MaterialTheme.typography.bodySmall,
@@ -104,7 +104,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
         Card(
             shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -155,7 +155,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         if (drafts.isNotEmpty()) {
             Card(
                 shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -205,7 +205,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 ListItem(
-                                headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}") },
+                                headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium) },
                                 supportingContent = {
                                     Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)} | بيع: ${item?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"} | الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}")
                                 },
