@@ -37,7 +37,7 @@ private val DarkColorScheme = darkColorScheme(
 
 @Composable
 fun MyApplication2Theme(
-    darkTheme: Boolean = false, // نبقيه فاتحاً كما طلبت
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
@@ -46,14 +46,16 @@ fun MyApplication2Theme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            // تلوين شريط الحالة العلوي بلون الخلفية الرمادي ليكون متصلاً
             window.statusBarColor = colorScheme.background.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
+            WindowCompat.getInsetsController(window, view)
+                .isAppearanceLightStatusBars = !darkTheme
         }
     }
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = AppTypography,
+        shapes = AppShapes,
         content = content
     )
 }
