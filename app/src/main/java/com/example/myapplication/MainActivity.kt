@@ -156,7 +156,7 @@ fun AppMainShell() {
                     bottomNavItems.forEach { item ->
                         NavigationBarItem(
                             icon = { Icon(item.icon, contentDescription = item.title) },
-                            label = { Text(item.title, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                            label = { Text(item.title, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                             selected = currentScreen == item.route,
                             onClick = {
                                 if (item.route == "more") scope.launch { drawerState.open() }
