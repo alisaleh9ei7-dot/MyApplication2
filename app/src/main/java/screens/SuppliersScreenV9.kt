@@ -400,7 +400,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("الموردون", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("الموردون", style = MaterialTheme.typography.headlineLarge)
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
         OutlinedTextField(
@@ -449,9 +449,9 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredSuppliers, key = { it.supplierId }) { supplier ->
                     val balance = balances[supplier.supplierId]
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Card {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(supplier.name, fontWeight = FontWeight.Bold)
+                            Text(supplier.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("الرصيد", color = MaterialTheme.colorScheme.onSurfaceVariant)
