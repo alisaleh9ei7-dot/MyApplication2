@@ -8,6 +8,8 @@ import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.SaleStatus
+import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -78,6 +80,39 @@ class ReportDaoV9Test {
 
         assertEquals(1, db.reportDao().lowStockCount(defaultThreshold = 0L))
     }
+
+    @Test
+    fun todaySalesRowsIncludesOnlyConfirmedInvoicesInsideLocalDayRange() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+        val dao = db.salesDao()
+
+        dao.insertInvoice(invoice("confirmed-today", SaleStatus.CONFIRMED, 1_500L, 900L))
+        dao.insertInvoice(invoice("cancelled-today", SaleStatus.CANCELLED, 1_700L, 800L))
+        dao.insertInvoice(invoice("pending-today", SaleStatus.PENDING, null, 700L))
+        dao.insertInvoice(invoice("confirmed-outside", SaleStatus.CONFIRMED, 2_500L, 600L))
+
+        val result = db.reportDao().todaySalesRows(fromMillis = 1_000L, toMillis = 2_000L)
+
+        assertEquals(listOf("confirmed-today"), result.map { it.displayNo })
+        assertEquals(listOf(900L), result.map { it.netTotal })
+    }
+
+    private fun invoice(
+        displayNo: String,
+        status: SaleStatus,
+        confirmedAt: Long?,
+        netTotal: Long
+    ) = SalesInvoiceEntity(
+        displayNo = displayNo,
+        status = status,
+        confirmedAt = confirmedAt,
+        grossTotal = netTotal,
+        netTotal = netTotal,
+        cartUuid = displayNo
+    )
 
     private fun batch(itemId: Long, expiryDate: Long?, qtyRemaining: Long) = BatchEntity(
         itemId = itemId,
