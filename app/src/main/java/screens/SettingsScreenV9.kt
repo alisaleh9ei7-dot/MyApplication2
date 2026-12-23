@@ -278,7 +278,7 @@ fun SettingsScreenV9(database: PharmacyDatabaseV9?, safeModeMessage: String? = n
                     Text("نتيجة المعاينة", fontWeight = FontWeight.Bold)
                     Text("الأصناف: ${preview.itemCount}  |  الدفعات: ${preview.batchCount}")
                     Text("إجمالي الكمية: ${preview.totalQtyBoxes} علبة")
-                    Text("إجمالي التكلفة المتبقية: ${formatScaledMoney(preview.totalCostRemaining)}")
+                    Text("إجمالي التكلفة المتبقية: ${appendCurrencySymbolV9(formatScaledMoney(preview.totalCostRemaining), currencySymbol)}")
                     if (preview.errors.isNotEmpty()) {
                         Text("أخطاء مانعة:", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                         preview.errors.forEach { Text("• $it", color = MaterialTheme.colorScheme.error) }
