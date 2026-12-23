@@ -104,7 +104,6 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
         Card(
             shape = MaterialTheme.shapes.medium,
-            
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
