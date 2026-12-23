@@ -4,7 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.TimeZone
 
-/** مصدر الوقت الموحد لمنطق الأعمال؛ يُحقن في الخدمات لاختبار حدود اليوم والشهر. */
+/** حدود اليوم التقويمي المحلي؛ قد تختلف مدته مع التوقيت الصيفي. */
 data class DayRangeMillis(val startInclusive: Long, val endExclusive: Long)
 
 /** Local calendar-day bounds; the duration naturally follows DST (23, 24 or 25 hours). */
@@ -17,6 +17,7 @@ fun dayRangeContaining(nowMillis: Long, timeZone: TimeZone): DayRangeMillis {
     )
 }
 
+/** مصدر الوقت الموحد لمنطق الأعمال؛ يُحقن في الخدمات لاختبار حدود اليوم والشهر. */
 interface AppClock {
     fun nowMillis(): Long
     fun timeZone(): TimeZone
