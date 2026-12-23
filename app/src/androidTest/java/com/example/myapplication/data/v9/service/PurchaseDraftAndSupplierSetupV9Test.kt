@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
@@ -203,7 +204,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
             PurchaseDraftResultV9.Updated(purchaseId),
             service.addLine(
                 purchaseId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 2, freeBoxes = 1, unitPurchasePrice = 1_000L, expiryDate = now + 86_400_000L, boxSalePrice = 50_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 2, freeBoxes = 1, unitPurchasePrice = 1_000L, expiryDate = LocalDate.of(2030, 1, 16).toEpochDay(), boxSalePrice = 50_000L)
             )
         )
 
@@ -218,7 +219,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
             PurchaseDraftResultV9.DuplicateItem,
             service.addLine(
                 purchaseId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 500L, expiryDate = now + 86_400_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 500L, expiryDate = LocalDate.of(2030, 1, 16).toEpochDay())
             )
         )
 
@@ -227,7 +228,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
             service.updateLine(
                 purchaseId,
                 line.lineId,
-                PurchaseLineDraftV9(itemId, paidBoxes = 3, freeBoxes = 2, unitPurchasePrice = 700L, expiryDate = now + 172_800_000L, boxSalePrice = 75_000L)
+                PurchaseLineDraftV9(itemId, paidBoxes = 3, freeBoxes = 2, unitPurchasePrice = 700L, expiryDate = LocalDate.of(2030, 1, 17).toEpochDay(), boxSalePrice = 75_000L)
             )
         )
         val updated = database.purchaseDao().linesFor(purchaseId).single()

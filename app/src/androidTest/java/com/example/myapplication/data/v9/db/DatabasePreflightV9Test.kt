@@ -46,6 +46,21 @@ class DatabasePreflightV9Test {
     @Test
     fun validSchema12DatabasePassesReadOnlyChecksAndEmptyRecoveryCheck() {
         context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 12).close()
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.VerifiedExisting(12),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+            assertEquals(true, DatabasePreflightV9.isEmptySchema12(testFile))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun validSchema13DatabasePassesReadOnlyChecksAndEmptyRecoveryCheck() {
+        context.deleteDatabase(testDb)
         val database = Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, testDb)
             .allowMainThreadQueries()
             .build()
@@ -53,10 +68,10 @@ class DatabasePreflightV9Test {
         database.close()
         try {
             assertEquals(
-                DatabasePreflightV9.Result.VerifiedExisting(12),
+                DatabasePreflightV9.Result.VerifiedExisting(13),
                 DatabasePreflightV9.verify(context, testFile)
             )
-            assertEquals(true, DatabasePreflightV9.isEmptySchema12(testFile))
+            assertEquals(true, DatabasePreflightV9.isEmptySchema13(testFile))
         } finally {
             context.deleteDatabase(testDb)
         }
@@ -114,7 +129,7 @@ class DatabasePreflightV9Test {
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
-        database.execSQL("PRAGMA user_version = 13")
+        database.execSQL("PRAGMA user_version = 14")
         database.close()
 
         try {

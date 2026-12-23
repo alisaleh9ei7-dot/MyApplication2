@@ -33,8 +33,7 @@ import com.example.myapplication.data.v9.service.ItemSaveResultV9
 import com.example.myapplication.data.v9.service.ItemServiceV9
 import kotlinx.coroutines.launch
 import java.math.BigInteger
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
 import com.example.myapplication.utils.ExpiryDatePolicy
@@ -687,9 +686,7 @@ private fun PurchaseLineDialog(
                 if (selectedItem?.requiresExpiry == true) {
                     TextButton(onClick = { showExpiryPicker = true }) {
                         val label = expiryDate?.let {
-                            SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-                                timeZone = TimeZone.getTimeZone("UTC")
-                            }.format(Date(it))
+                            LocalDate.ofEpochDay(it).toString()
                         } ?: "اختر تاريخ الصلاحية"
                         Text(label)
                     }
@@ -713,13 +710,14 @@ private fun PurchaseLineDialog(
     )
     if (showExpiryPicker) {
         val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = expiryDate ?: ExpiryDatePolicy.todayDateKey()
+            initialSelectedDateMillis = expiryDate?.let(ExpiryDatePolicy::epochDayToDatePickerMillis)
+                ?: ExpiryDatePolicy.todayDateKey()
         )
         DatePickerDialog(
             onDismissRequest = { showExpiryPicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    expiryDate = pickerState.selectedDateMillis
+                    expiryDate = pickerState.selectedDateMillis?.let(ExpiryDatePolicy::datePickerMillisToEpochDay)
                     showExpiryPicker = false
                 }) { Text("اختيار") }
             },

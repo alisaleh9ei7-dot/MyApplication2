@@ -15,6 +15,7 @@ data class PurchaseLineDraftV9(
     val paidBoxes: Long,
     val freeBoxes: Long = 0L,
     val unitPurchasePrice: Long,
+    /** Expiry calendar date in epochDay units. */
     val expiryDate: Long? = null,
     val boxSalePrice: Long? = null
 )

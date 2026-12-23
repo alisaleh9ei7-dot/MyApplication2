@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class PharmacyDatabaseV9MigrationTest {
@@ -128,4 +129,71 @@ class PharmacyDatabaseV9MigrationTest {
         migrated.close()
         context.deleteDatabase(testDb)
     }
+    @Test
+    fun migration12To13ConvertsLegacyMillisAndPreservesEpochDayAndNulls() {
+        context.deleteDatabase(testDb)
+        val epochDay = LocalDate.of(2030, 1, 15).toEpochDay()
+        val legacyMillis = Math.multiplyExact(epochDay, 86_400_000L)
+
+        helper.createDatabase(testDb, 12).apply {
+            execSQL("INSERT INTO suppliers(name,isActive,createdAt) VALUES('Expiry Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES('Expiry Item','','','','','',0,0,1,1,1)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt
+            ) VALUES(1,'DRAFT',1,0,0,'expiry-migration-test',1)""")
+            execSQL("""INSERT INTO purchase_lines(
+                lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                expiryDate,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES
+                (1,1,1,1,1,0,100,0,$legacyMillis,0,1,0,100,100,0),
+                (2,1,1,1,1,0,100,0,$epochDay,0,1,0,100,100,0),
+                (3,1,1,1,1,0,100,0,NULL,0,1,0,100,100,0)""")
+            execSQL("""INSERT INTO batches(
+                itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,qtyReceived,qtyRemaining,
+                qtySupplierReturned,costRemaining,unitCost,costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+            ) VALUES
+                (1,1,'PURCHASE',1,NULL,1,1,0,100,100,0,200,$legacyMillis,1,1),
+                (1,1,'PURCHASE',2,NULL,1,1,0,100,100,0,200,$epochDay,1,1),
+                (1,1,'PURCHASE',3,NULL,1,1,0,100,100,0,200,NULL,1,1)""")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 13, true, PharmacyDatabaseV9.MIGRATION_12_13
+        )
+        try {
+            migrated.query("SELECT expiryDate FROM purchase_lines ORDER BY lineId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(epochDay, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertEquals(epochDay, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertTrue(it.isNull(0))
+            }
+            migrated.query("SELECT expiryDate FROM batches ORDER BY batchId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(epochDay, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertEquals(epochDay, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertTrue(it.isNull(0))
+            }
+
+            // The migration's range guard makes a second application a no-op.
+            PharmacyDatabaseV9.MIGRATION_12_13.migrate(migrated)
+            migrated.query("SELECT expiryDate FROM batches ORDER BY batchId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(epochDay, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertEquals(epochDay, it.getLong(0))
+            }
+        } finally {
+            migrated.close()
+            context.deleteDatabase(testDb)
+        }
+    }
+
 }

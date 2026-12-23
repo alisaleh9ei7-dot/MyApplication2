@@ -37,7 +37,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -84,6 +84,36 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 database.execSQL(
                     "CREATE UNIQUE INDEX IF NOT EXISTS index_cash_entries_expenseId " +
                         "ON cash_entries(expenseId)"
+                )
+            }
+        }
+
+        /**
+         * Schema 13 standardizes expiryDate as epochDay. Earlier purchase DatePicker values
+         * were stored as UTC-midnight milliseconds; values already in epochDay remain unchanged.
+         * The range guard makes this migration safe to execute again.
+         */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """UPDATE purchase_lines
+                       SET expiryDate = CASE
+                           WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
+                               THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
+                           ELSE CAST(expiryDate / 86400000 AS INTEGER)
+                       END
+                       WHERE expiryDate IS NOT NULL
+                         AND (expiryDate > 100000 OR expiryDate < -100000)"""
+                )
+                database.execSQL(
+                    """UPDATE batches
+                       SET expiryDate = CASE
+                           WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
+                               THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
+                           ELSE CAST(expiryDate / 86400000 AS INTEGER)
+                       END
+                       WHERE expiryDate IS NOT NULL
+                         AND (expiryDate > 100000 OR expiryDate < -100000)"""
                 )
             }
         }
@@ -158,13 +188,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .addCallback(callback)
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 12 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 12")
+                if (opened.version != 13 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 13")
                 }
                 return opened.version
             } catch (failure: Throwable) {
@@ -235,6 +265,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                     val emptySchemaVersion = when {
                         DatabasePreflightV9.isEmptySchema11(databaseFile) -> 11
                         DatabasePreflightV9.isEmptySchema12(databaseFile) -> 12
+                        DatabasePreflightV9.isEmptySchema13(databaseFile) -> 13
                         else -> null
                     }
                     if (emptySchemaVersion != null) {
@@ -352,7 +383,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
-                setOf(markerContent(11).trim(), markerContent(12).trim())
+                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim())
         } catch (_: Exception) {
             false
         }

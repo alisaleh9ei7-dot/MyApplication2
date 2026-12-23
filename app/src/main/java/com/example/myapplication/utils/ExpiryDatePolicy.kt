@@ -31,6 +31,16 @@ object ExpiryDatePolicy {
         }.timeInMillis
     }
 
+    /** Converts Material DatePicker UTC-midnight milliseconds into the database date unit. */
+    fun datePickerMillisToEpochDay(datePickerMillis: Long): Long =
+        Math.floorDiv(datePickerMillis, MILLIS_PER_DAY)
+
+    /** Converts the database date unit into the UTC-midnight milliseconds expected by DatePicker. */
+    fun epochDayToDatePickerMillis(epochDay: Long): Long =
+        Math.multiplyExact(epochDay, MILLIS_PER_DAY)
+
+    private const val MILLIS_PER_DAY = 86_400_000L
+
     fun addDays(dateKey: Long, days: Int): Long {
         return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
             timeInMillis = dateKey

@@ -42,7 +42,7 @@ class PharmacyDatabaseV9StartupTest {
         try {
             assertTrue(context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).isFile)
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
         } finally {
             database.close()
             resetSingleton()
@@ -67,8 +67,8 @@ class PharmacyDatabaseV9StartupTest {
 
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
-            assertEquals(12, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
+            assertEquals(13, database.openHelper.writableDatabase.version)
+            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expenseId FROM cash_entries WHERE entryId=1"
             ).use {
@@ -82,8 +82,45 @@ class PharmacyDatabaseV9StartupTest {
     }
 
     @Test
+    fun existingSchema12DatabaseMigratesExpiryDatesAndUpdatesMarker() {
+        val epochDay = java.time.LocalDate.of(2030, 1, 15).toEpochDay()
+        val legacyMillis = Math.multiplyExact(epochDay, 86_400_000L)
+        migrationHelper.createDatabase(PharmacyDatabaseV9.DATABASE_NAME, 12).apply {
+            execSQL("INSERT INTO suppliers(name,isActive,createdAt) VALUES('Startup Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES('Startup Expiry Item','','','','','',0,0,1,1,1)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt
+            ) VALUES(1,'DRAFT',1,0,0,'startup-expiry-test',1)""")
+            execSQL("""INSERT INTO purchase_lines(
+                purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                expiryDate,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(1,1,1,1,0,100,0,$legacyMillis,0,1,0,100,100,0)""")
+            close()
+        }
+        marker.writeText("database=pharmacy_v9.db\nversion=12\n")
+
+        val database = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            assertEquals(13, database.openHelper.writableDatabase.version)
+            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
+            database.openHelper.writableDatabase.query(
+                "SELECT expiryDate FROM purchase_lines WHERE purchaseId=1"
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(epochDay, it.getLong(0))
+            }
+        } finally {
+            database.close()
+            resetSingleton()
+        }
+    }
+
+    @Test
     fun missingDatabaseWithExistingMarkerEntersSafeMode() {
-        marker.writeText("database=pharmacy_v9.db\nversion=12")
+        marker.writeText("database=pharmacy_v9.db\nversion=13")
 
         val failure = runCatching { PharmacyDatabaseV9.getDatabase(context) }.exceptionOrNull()
 
@@ -96,7 +133,7 @@ class PharmacyDatabaseV9StartupTest {
         val created = PharmacyDatabaseV9.getDatabase(context)
         created.close()
         resetSingleton()
-        marker.writeText("database=other.db\nversion=12")
+        marker.writeText("database=other.db\nversion=13")
 
         val failure = runCatching { PharmacyDatabaseV9.getDatabase(context) }.exceptionOrNull()
 
@@ -114,7 +151,7 @@ class PharmacyDatabaseV9StartupTest {
         val reopened = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=12", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
         } finally {
             reopened.close()
         }

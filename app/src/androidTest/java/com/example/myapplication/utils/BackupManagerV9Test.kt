@@ -159,7 +159,7 @@ class BackupManagerV9Test {
                 assertEquals("ACTIVE", it.getString(1))
                 assertTrue(it.isNull(2))
             }
-            assertTrue(marker.readText().contains("version=12"))
+            assertTrue(marker.readText().contains("version=13"))
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null

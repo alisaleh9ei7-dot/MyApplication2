@@ -56,4 +56,19 @@ class ExpiryDatePolicyTest {
 
         assertEquals(expected, ExpiryDatePolicy.addDays(start, 1))
     }
+    @Test
+    fun datePickerMillisAndEpochDayRoundTripWithoutTimezoneDrift() {
+        val epochDay = java.time.LocalDate.of(2026, 12, 23).toEpochDay()
+        val pickerMillis = Math.multiplyExact(epochDay, 86_400_000L)
+
+        assertEquals(epochDay, ExpiryDatePolicy.datePickerMillisToEpochDay(pickerMillis))
+        assertEquals(pickerMillis, ExpiryDatePolicy.epochDayToDatePickerMillis(epochDay))
+    }
+
+    @Test
+    fun datePickerMillisConversionUsesFloorForDatesBeforeUnixEpoch() {
+        val oneMillisecondBeforeEpoch = -1L
+        assertEquals(-1L, ExpiryDatePolicy.datePickerMillisToEpochDay(oneMillisecondBeforeEpoch))
+    }
+
 }

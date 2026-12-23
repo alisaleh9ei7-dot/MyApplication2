@@ -151,6 +151,7 @@ data class PurchaseLineEntity(
     val freeQty: Long = 0,
     val lineTotal: Long,
     val lineDiscount: Long = 0,
+    /** Expiry calendar date stored as days since 1970-01-01 (epochDay). */
     val expiryDate: Long? = null,
     val costIsEstimated: Boolean = false,
     @ColumnInfo(defaultValue = "0") val paidBoxes: Long = 0,
@@ -188,6 +189,7 @@ data class BatchEntity(
     val unitCost: Long = 0,
     val costIsEstimated: Boolean = false,
     val salePrice: Long? = null,
+    /** Expiry calendar date stored as days since 1970-01-01 (epochDay). */
     val expiryDate: Long? = null,
     val receivedAt: Long,
     val isSellable: Boolean = true
