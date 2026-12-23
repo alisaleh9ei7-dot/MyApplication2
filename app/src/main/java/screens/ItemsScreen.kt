@@ -44,6 +44,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.core.Money
+import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.service.ItemActiveResultV9
 import com.example.myapplication.data.v9.service.ItemDraftV9
@@ -53,7 +54,8 @@ import com.example.myapplication.ui.ItemsViewModel
 private enum class ItemFilter { ALL, ACTIVE, INACTIVE }
 
 @Composable
-fun ItemsScreen(viewModel: ItemsViewModel) {
+fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
+    val currencySymbol = rememberCurrencySymbolV9(database)
     val allItems by viewModel.items.collectAsState()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(ItemFilter.ACTIVE) }
@@ -193,7 +195,7 @@ private fun ItemCard(
             }
             Text("الباركود: ${item.barcode ?: "—"}", style = MaterialTheme.typography.bodySmall)
             Text(
-                "سعر العلبة: ${item.boxSalePrice?.let(Money::format) ?: "غير محدد"}  |  حد الطلب: ${item.reorderLevel} علبة",
+                "سعر العلبة: ${item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد"}  |  حد الطلب: ${item.reorderLevel} علبة",
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
