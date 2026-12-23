@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.screens
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +38,9 @@ fun SalesBarcodeScannerV9(onBarcodeScanned: (String) -> Unit) {
                 )
             )
             cameraSettings.isContinuousFocusEnabled = true
+            // Keep the preview in the normal view-composition pipeline so Compose
+            // content (including the live sales cart) can redraw above/below it.
+            getBarcodeView().setUseTextureView(true)
         }
     }
 
@@ -71,7 +76,9 @@ fun SalesBarcodeScannerV9(onBarcodeScanned: (String) -> Unit) {
                 if (isNewBarcode || cooldownPassed) {
                     lastAcceptedBarcode = barcode
                     lastAcceptedAtMs = now
-                    currentOnBarcodeScanned.value(barcode)
+                    Handler(Looper.getMainLooper()).post {
+                        currentOnBarcodeScanned.value(barcode)
+                    }
                 }
             }
 
