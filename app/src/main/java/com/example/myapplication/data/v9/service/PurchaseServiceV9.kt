@@ -8,8 +8,12 @@ import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.PurchaseStatus
+import com.example.myapplication.data.v9.entity.RecordStatus
 import com.example.myapplication.data.v9.entity.StockMovementEntity
+import com.example.myapplication.data.v9.entity.SupplierEntryEntity
+import com.example.myapplication.data.v9.entity.SupplierEntryType
 import java.math.BigInteger
+import java.util.UUID
 
 sealed interface PurchaseConfirmationResultV9 {
     data class Confirmed(val purchaseId: Long, val batchCount: Int, val netTotal: Long) : PurchaseConfirmationResultV9
@@ -25,6 +29,8 @@ sealed interface PurchaseConfirmationResultV9 {
     data class ItemFactorMismatch(val itemId: Long) : PurchaseConfirmationResultV9
     data class ExpiryRequired(val itemId: Long) : PurchaseConfirmationResultV9
     data object ExistingPurchaseArtifacts : PurchaseConfirmationResultV9
+    data object InvalidPaidAmount : PurchaseConfirmationResultV9
+    data object ExistingPaymentArtifact : PurchaseConfirmationResultV9
 }
 
 /**
@@ -36,12 +42,17 @@ class PurchaseServiceV9(
     private val database: PharmacyDatabaseV9,
     private val clock: AppClock = SystemAppClock
 ) {
-    suspend fun confirmDraftPurchase(purchaseId: Long): PurchaseConfirmationResultV9 {
+    suspend fun confirmDraftPurchase(
+        purchaseId: Long,
+        paidAmount: Long = 0L
+    ): PurchaseConfirmationResultV9 {
+        if (paidAmount < 0L) return PurchaseConfirmationResultV9.InvalidPaidAmount
         return try {
             database.withTransaction {
                 val purchaseDao = database.purchaseDao()
                 val itemDao = database.itemDao()
                 val movementDao = database.stockMovementDao()
+                val supplierDao = database.supplierDao()
 
                 val invoice = purchaseDao.getInvoice(purchaseId)
                     ?: return@withTransaction PurchaseConfirmationResultV9.InvoiceNotFound
@@ -52,6 +63,10 @@ class PurchaseServiceV9(
                 }
                 if (invoice.confirmedAt != null || invoice.generalDiscount != 0L) {
                     return@withTransaction PurchaseConfirmationResultV9.InvalidInvoice
+                }
+                val paymentRequestUuid = purchasePaymentRequestUuid(invoice.requestUuid)
+                if (supplierDao.getEntryByRequestUuid(paymentRequestUuid) != null) {
+                    return@withTransaction PurchaseConfirmationResultV9.ExistingPaymentArtifact
                 }
 
                 val lines = purchaseDao.linesFor(purchaseId).sortedBy { it.lineId }
@@ -170,7 +185,27 @@ class PurchaseServiceV9(
                     )
                 }
 
-                // This is intentionally the final write in the posting transaction.
+                // Record any amount paid now in the same transaction as stock posting.
+                // A stable request key prevents a duplicate payment for this purchase.
+                if (paidAmount > 0L) {
+                    val paymentId = supplierDao.insertEntry(
+                        SupplierEntryEntity(
+                            supplierId = invoice.supplierId,
+                            type = SupplierEntryType.PAYMENT,
+                            amount = paidAmount,
+                            entryDate = now,
+                            status = RecordStatus.ACTIVE,
+                            reference = purchaseRef,
+                            note = "دفعة عند تأكيد فاتورة الشراء",
+                            requestUuid = paymentRequestUuid
+                        )
+                    )
+                    if (paymentId == -1L) {
+                        throw PurchaseConfirmationAbortV9(PurchaseConfirmationResultV9.ExistingPaymentArtifact)
+                    }
+                }
+
+                // Invoice confirmation remains the final state transition in this transaction.
                 if (purchaseDao.confirmDraft(purchaseId, now, netTotal) != 1) {
                     throw PurchaseConfirmationAbortV9(PurchaseConfirmationResultV9.NotDraft)
                 }
@@ -180,6 +215,10 @@ class PurchaseServiceV9(
             abort.result
         }
     }
+
+    /** Stable payment key derived from the invoice request key; safe across UI retries. */
+    private fun purchasePaymentRequestUuid(invoiceRequestUuid: String): String =
+        UUID.nameUUIDFromBytes("purchase-payment:$invoiceRequestUuid".toByteArray(Charsets.UTF_8)).toString()
 
     /** Stable internal reference; supplier's own invoice number is not guaranteed unique. */
     private fun purchaseReference(purchaseId: Long): String = "PUR-$purchaseId"
