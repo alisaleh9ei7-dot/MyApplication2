@@ -137,14 +137,21 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             onDismissRequest = { showOpeningPicker = false },
             title = { Text("اختر صنفاً للرصيد الافتتاحي") },
             text = {
-                LazyColumn {
-                    items(activeItems, key = { it.itemId }) { item ->
-                        TextButton(onClick = {
-                            openingItem = item
-                            showOpeningPicker = false
-                            showOpeningForm = true
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text(item.tradeName, modifier = Modifier.fillMaxWidth())
+                if (activeItems.isEmpty()) {
+                    Text(
+                        "لا توجد أصناف نشطة. أضف صنفاً أولاً من صفحة الأصناف، ثم ارجع لتسجيل رصيده الافتتاحي.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn {
+                        items(activeItems, key = { it.itemId }) { item ->
+                            TextButton(onClick = {
+                                openingItem = item
+                                showOpeningPicker = false
+                                showOpeningForm = true
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(item.tradeName, modifier = Modifier.fillMaxWidth())
+                            }
                         }
                     }
                 }
@@ -399,7 +406,13 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         } else if (filtered.isEmpty()) {
             Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Text(
-                    if (inventory.isEmpty()) "لا توجد أرصدة مخزون مسجلة في قاعدة V9." else "لا توجد أصناف مطابقة للبحث.",
+                    if (inventory.isEmpty() && activeItems.isEmpty()) {
+                        "لا توجد أصناف نشطة في صفحة الأصناف. أضف صنفاً أولاً، ثم سجّل رصيده الافتتاحي أو أضف كمية من خلال فاتورة شراء."
+                    } else if (inventory.isEmpty()) {
+                        "لا يوجد مخزون مسجل حالياً. يمكنك تسجيل رصيد افتتاحي أو تأكيد فاتورة شراء لإضافة الكميات."
+                    } else {
+                        "لا توجد أصناف مطابقة للبحث."
+                    },
                     modifier = Modifier.padding(16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
