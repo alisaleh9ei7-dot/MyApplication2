@@ -50,6 +50,13 @@ data class MonthlySummaryReportV9(
     val expensesCount: Int
 )
 
+data class MonthlyProfitReportV9(
+    val salesTotal: Long, val salesCount: Int,
+    val cancellationsTotal: Long, val cancellationCount: Int,
+    val referenceCostOfSales: Long, val actualCostOfSales: Long,
+    val writeOffLoss: Long, val expensesTotal: Long
+)
+
 @Dao
 interface ReportDaoV9 {
     @Query("""
@@ -165,6 +172,30 @@ interface ReportDaoV9 {
                 AS expensesCount
     """)
     suspend fun monthlySummary(fromMillis: Long, toMillis: Long): MonthlySummaryReportV9
+
+
+    /** Sales stay in confirmed month; cancellation reversals use their own ledger month. */
+    @Query("""
+        SELECT
+          COALESCE((SELECT SUM(netTotal) FROM sales_invoices WHERE confirmedAt>=:fromMillis AND confirmedAt<:toMillis),0) AS salesTotal,
+          (SELECT COUNT(*) FROM sales_invoices WHERE confirmedAt>=:fromMillis AND confirmedAt<:toMillis) AS salesCount,
+          COALESCE((SELECT SUM(netTotal) FROM sales_invoices WHERE status='CANCELLED' AND cancelledAt>=:fromMillis AND cancelledAt<:toMillis),0) AS cancellationsTotal,
+          (SELECT COUNT(*) FROM sales_invoices WHERE status='CANCELLED' AND cancelledAt>=:fromMillis AND cancelledAt<:toMillis) AS cancellationCount,
+          COALESCE((SELECT SUM(CASE WHEN m.type='SALE' THEN a.referenceCostFrozen ELSE -a.referenceCostFrozen END)
+            FROM stock_movements m
+            INNER JOIN stock_movements originalSale ON originalSale.movementId=
+              CASE WHEN m.type='SALE' THEN m.movementId ELSE m.reversesMovementId END
+            INNER JOIN sale_allocations a ON a.allocId=originalSale.allocId
+            WHERE m.type IN ('SALE','SALE_CANCEL') AND m.movementDate>=:fromMillis AND m.movementDate<:toMillis),0)
+            AS referenceCostOfSales,
+          COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type IN ('SALE','SALE_CANCEL')
+            AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS actualCostOfSales,
+          COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type='STOCK_OUT'
+            AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS writeOffLoss,
+          COALESCE((SELECT SUM(amount) FROM expenses WHERE status='ACTIVE'
+            AND expenseDate>=:fromMillis AND expenseDate<:toMillis),0) AS expensesTotal
+    """)
+    suspend fun monthlyProfitSummary(fromMillis: Long, toMillis: Long): MonthlyProfitReportV9
 
     @Query("""
         SELECT COUNT(*) FROM items i
