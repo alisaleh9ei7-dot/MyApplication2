@@ -580,7 +580,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                                 InfoTileV9(
                                                                     "الصلاحية",
-                                                                    batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
+                                                                    batch.expiryDate?.let { runCatching { ExpiryDatePolicy.formatEpochDay(it) }.getOrDefault("-") } ?: "-",
                                                                     Modifier.weight(1f)
                                                                 )
                                                                 InfoTileV9(
