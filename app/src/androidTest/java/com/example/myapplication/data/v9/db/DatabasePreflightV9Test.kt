@@ -155,7 +155,7 @@ class DatabasePreflightV9Test {
             null,
             SQLiteDatabase.OPEN_READWRITE
         )
-        database.execSQL("PRAGMA user_version = 16")
+        database.execSQL("PRAGMA user_version = 17")
         database.close()
 
         try {
