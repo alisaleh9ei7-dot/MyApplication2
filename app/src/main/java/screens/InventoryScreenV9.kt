@@ -335,39 +335,56 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("المخزون", style = MaterialTheme.typography.headlineLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { showOpeningPicker = true; message = null }) { Text("رصيد افتتاحي") }
-                TextButton(onClick = { showStockOutPicker = true; message = null }, enabled = batches.isNotEmpty()) { Text("شطب") }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("المخزون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "متابعة الأرصدة والدفعات وتواريخ الصلاحية وحركات المخزون",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { showOpeningPicker = true; message = null },
+                modifier = Modifier.weight(1f)
+            ) { Text("＋ رصيد افتتاحي") }
+            Button(
+                onClick = { showStockOutPicker = true; message = null },
+                enabled = batches.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("شطب") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
-            InventoryStatCardV9("الكميات", totalBoxes.toString(), Modifier.weight(1f))
-            InventoryStatCardV9("التكلفة الفعلية المتبقية", formatCurrencyV9(inventoryValue, currencySymbol), Modifier.weight(1f))
+            InventoryStatCardV9("الكميات بالعلب", totalBoxes.toString(), Modifier.weight(1f))
+            InventoryStatCardV9(
+                "التكلفة الفعلية المتبقية",
+                formatCurrencyV9(inventoryValue, currencySymbol),
+                Modifier.weight(1f),
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
         }
-        Row(
+        Card(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.weight(1.45f),
-                singleLine = true,
-                label = { Text("بحث بالاسم أو الشركة", maxLines = 1) }
-            )
-            InventorySortDropdownV9(
-                selected = selectedSort,
-                onSelected = { selectedSort = it },
-                modifier = Modifier.weight(1f)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("بحث بالاسم أو المادة أو الشركة أو الباركود") }
+                )
+                InventorySortDropdownV9(
+                    selected = selectedSort,
+                    onSelected = { selectedSort = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -540,12 +557,18 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
-                                Text(
-                                    statusLabel,
-                                    color = statusColor,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                                Surface(
+                                    color = statusColor.copy(alpha = 0.12f),
+                                    contentColor = statusColor,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        statusLabel,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                                 if (expanded && fullItem != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
@@ -808,11 +831,16 @@ private fun InventorySortDropdownV9(
 }
 
 @Composable
-private fun InventoryStatCardV9(label: String, value: String, modifier: Modifier = Modifier) {
+private fun InventoryStatCardV9(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface
+) {
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
