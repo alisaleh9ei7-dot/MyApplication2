@@ -832,13 +832,19 @@ private fun PurchaseLineDialog(
                 OutlinedTextField(
                     value = expiryMonthYear,
                     onValueChange = { value ->
-                        expiryMonthYear = value.filter { it.isDigit() || it == '/' }.take(7)
-                        expiryDate = if (expiryMonthYear.length == 7) {
+                        val digits = value.filter(Char::isDigit).take(6)
+                        expiryMonthYear = if (digits.length > 2) {
+                            "${digits.take(2)}/${digits.drop(2)}"
+                        } else {
+                            digits
+                        }
+                        expiryDate = if (digits.length == 6) {
                             ExpiryDatePolicy.parseExpiryDateToEpochDay(expiryMonthYear)
                         } else null
                     },
                     label = { Text("الصلاحية MM/YYYY") },
-                    placeholder = { Text("03/2027") },
+                    placeholder = { Text("032027") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     enabled = !busy
                 )
