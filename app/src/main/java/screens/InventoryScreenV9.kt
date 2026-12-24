@@ -101,7 +101,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         it.qtyRemaining <= threshold
     }
     val inventoryValue = batchDetails.sumOf { it.costRemaining }
-    val filtered = remember(inventory, search, selectedSort, defaultThreshold, todayEpochDay) {
+    val filtered = remember(inventory, catalog, search, selectedSort, defaultThreshold, todayEpochDay) {
         val query = search.trim()
         val matching = inventory.filter { stockItem ->
             val itemDetails = catalog.firstOrNull { it.itemId == stockItem.itemId }
