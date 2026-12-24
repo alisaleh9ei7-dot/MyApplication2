@@ -701,29 +701,39 @@ private fun PurchaseLineDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            OutlinedTextField(
-                paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                free, { free = it }, label = { Text("الكمية المجانية (علبة)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    paid, { paid = it }, label = { Text("الكمية المدفوعة") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    free, { free = it }, label = { Text("الكمية المجانية") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    purchasePrice, { purchasePrice = it }, label = { Text("سعر الشراء") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    salePrice, { salePrice = it }, label = { Text("سعر البيع") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
+                )
+            }
             lastPurchasePriceHint?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedTextField(
-                salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
-            )
             if (selectedItem?.requiresExpiry == true) {
                 TextButton(enabled = !busy, onClick = { showExpiryPicker = true }) {
                     val label = expiryDate?.let { LocalDate.ofEpochDay(it).toString() } ?: "اختر تاريخ الصلاحية"
