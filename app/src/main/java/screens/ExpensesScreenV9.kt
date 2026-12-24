@@ -183,17 +183,40 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("المصاريف", style = MaterialTheme.typography.headlineLarge)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-                Text("إجمالي مصاريف الشهر", style = MaterialTheme.typography.bodySmall)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("المصاريف", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "سجّل مصاريف الصيدلية، وراجع الإجماليات والحركات السابقة.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "إجمالي مصاريف الشهر",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
                 Text(
                     if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(monthTotal.toLong(), currencySymbol) else "تجاوز الحد",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -260,7 +283,9 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     }
                 }
             }
-        ) { Text("حفظ المصروف") }
+        ) { Text(if (busy) "جارٍ الحفظ..." else "حفظ المصروف") }
+            }
+        }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -368,8 +393,16 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
             items(filteredExpenses, key = { it.expenseId }) { expense ->
-                Card {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (expense.status == RecordStatus.CANCELLED)
+                            MaterialTheme.colorScheme.surfaceVariant
+                        else MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(expense.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             expense.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -384,7 +417,13 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                         Column {
-                            Text(formatCurrencyV9(expense.amount, currencySymbol), fontWeight = FontWeight.Bold)
+                            Text(
+                                formatCurrencyV9(expense.amount, currencySymbol),
+                                fontWeight = FontWeight.Bold,
+                                color = if (expense.status == RecordStatus.CANCELLED)
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.primary
+                            )
                             if (expense.status == RecordStatus.ACTIVE) {
                                 TextButton(onClick = { selectedForCancel = expense }) { Text("إلغاء") }
                             }
