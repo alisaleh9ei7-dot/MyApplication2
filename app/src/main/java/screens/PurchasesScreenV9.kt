@@ -11,6 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +38,7 @@ import com.example.myapplication.data.v9.service.ItemServiceV9
 import kotlinx.coroutines.launch
 import java.math.BigInteger
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -86,8 +91,23 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val total = lines.fold(BigInteger.ZERO) { acc, line -> acc + BigInteger.valueOf(line.lineTotal) }
     val totalLabel = runCatching { formatCurrencyV9(total.longValueExact(), currencySymbol) }.getOrElse { "تجاوز الحد المسموح" }
 
+    // Space already taken below this screen (bottom navigation). The keyboard covers
+    // that area first, so only the remaining part of the IME needs padding here.
+    val density = LocalDensity.current
+    var spaceBelowScreenPx by remember { mutableIntStateOf(0) }
+
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coordinates ->
+                val rootHeight = coordinates.findRootCoordinates().size.height
+                val screenBottom = coordinates.positionInRoot().y + coordinates.size.height
+                spaceBelowScreenPx = (rootHeight - screenBottom).roundToInt().coerceAtLeast(0)
+            }
+            .consumeWindowInsets(PaddingValues(bottom = with(density) { spaceBelowScreenPx.toDp() }))
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text("المشتريات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
