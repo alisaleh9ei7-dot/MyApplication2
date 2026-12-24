@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -66,6 +69,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
     var quantityText by rememberSaveable { mutableStateOf("1") }
     var customerName by rememberSaveable { mutableStateOf("") }
+    var showCustomerField by rememberSaveable { mutableStateOf(false) }
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
     var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
     var showProfitDetails by rememberSaveable { mutableStateOf(false) }
@@ -155,15 +159,29 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = customerName,
-                        onValueChange = { customerName = it },
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        enabled = !pending && !busy,
-                        shape = MaterialTheme.shapes.small,
-                        label = { Text("اسم الزبون (اختياري)") }
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            enabled = !pending && !busy,
+                            onClick = { showCustomerField = !showCustomerField }
+                        ) {
+                            Text(if (showCustomerField) "إخفاء الزبون" else "+ زبون")
+                        }
+                        if (showCustomerField) {
+                            OutlinedTextField(
+                                value = customerName,
+                                onValueChange = { customerName = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                enabled = !pending && !busy,
+                                shape = MaterialTheme.shapes.small,
+                                label = { Text("اسم الزبون (اختياري)") }
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -223,6 +241,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                                 message = "تم تأكيد الفاتورة ${pendingInvoiceNo ?: ""} بنجاح."
                                                 cart = emptyList()
                                                 customerName = ""
+                                                showCustomerField = false
+                                                showProfitDetails = false
                                                 selectedItem = null
                                                 searchQuery = ""
                                                 pendingSaleId = null
@@ -467,7 +487,40 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
-                                    Text("${line.qty} علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        var quantityDraft by remember(line.itemId, line.qty) {
+                                            mutableStateOf(line.qty.toString())
+                                        }
+                                        OutlinedTextField(
+                                            value = quantityDraft,
+                                            onValueChange = { raw ->
+                                                val cleaned = raw.filter(Char::isDigit).take(9)
+                                                quantityDraft = cleaned
+                                                val requestedQty = cleaned.toLongOrNull()
+                                                if (requestedQty != null && requestedQty > 0L) {
+                                                    scope.launch {
+                                                        val available = database.batchDao().totalRemainingForItem(line.itemId)
+                                                        if (requestedQty > available) {
+                                                            message = "الكمية المتاحة: $available علبة."
+                                                        } else {
+                                                            cart = cart.map {
+                                                                if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.width(76.dp),
+                                            singleLine = true,
+                                            enabled = !pending && !busy,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            label = { Text("الكمية") }
+                                        )
+                                        Text("علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                     Text("الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}", style = MaterialTheme.typography.bodySmall)
                                     if (showProfitDetails) {
                                         profitEstimates[line.itemId]?.let { (profit, estimated) ->
@@ -476,16 +529,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TextButton(enabled = !pending && !busy, onClick = {
-                                        scope.launch {
-                                            val available = database.batchDao().totalRemainingForItem(line.itemId)
-                                            if (line.qty < available) cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = it.qty + 1L) else it }
-                                            else message = "الكمية المتاحة: $available علبة."
-                                        }
-                                    }) { Text("＋") }
-                                    TextButton(enabled = !pending && !busy && line.qty > 1L, onClick = {
-                                        cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = it.qty - 1L) else it }
-                                    }) { Text("−") }
                                     TextButton(enabled = !pending && !busy, onClick = { cart = cart.filterNot { it.itemId == line.itemId } }) { Text("حذف") }
                                 }
                             }
