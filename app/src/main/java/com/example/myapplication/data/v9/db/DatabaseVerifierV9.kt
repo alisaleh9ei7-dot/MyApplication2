@@ -172,6 +172,12 @@ object DatabaseVerifierV9 {
                  OR m.costDelta <> -a.costFrozen)"""
         )
         check(
+            "sale_movement_timestamp_mismatch",
+            """SELECT COUNT(*) FROM stock_movements m
+               JOIN sales_invoices i ON i.saleId = m.saleId
+               WHERE m.type = 'SALE' AND m.movementDate <> i.confirmedAt"""
+        )
+        check(
             "sale_cancel_reversal_mismatch",
             """SELECT COUNT(*) FROM stock_movements s
                JOIN sales_invoices i ON i.saleId = s.saleId
