@@ -188,7 +188,6 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                             }
                         },
                         label = { Text("الصلاحية MM/YYYY (إن وجدت)") },
-                        placeholder = { Text("032027") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
