@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -230,29 +231,44 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricCardV9("إجمالي المبيعات اليوم", salesText, Modifier.weight(1f))
-                DashboardMetricCardV9("فواتير اليوم", data.todayInvoiceCount.toString(), Modifier.weight(1f))
-            }
+            DashboardMetricCardV9(
+                "إجمالي المبيعات اليوم",
+                salesText,
+                Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                valueColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            DashboardMetricCardV9(
+                "فواتير اليوم",
+                data.todayInvoiceCount.toString(),
+                Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+
             Text("تنبيهات تحتاج متابعة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "نواقص المخزون",
                     data.lowStockItemCount.toString(),
                     Modifier.weight(1f),
-                    onClick = { onNavigate("shortages") }
+                    onClick = { onNavigate("shortages") },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
                 DashboardMetricCardV9(
                     "صلاحية خلال ${data.expiryAlertDays} يوماً",
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
-                    onClick = { onNavigate("inventory") }
+                    onClick = { onNavigate("inventory") },
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
             }
             DashboardMetricCardV9(
                 "دفعات منتهية الصلاحية",
                 data.expiredBatchCount.toString(),
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth(),
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                labelColor = MaterialTheme.colorScheme.onErrorContainer,
+                valueColor = MaterialTheme.colorScheme.onErrorContainer
             )
 
             val supplierBalanceText = if (
@@ -305,19 +321,34 @@ private fun DashboardMetricCardV9(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    containerColor: androidx.compose.ui.graphics.Color? = null,
+    labelColor: androidx.compose.ui.graphics.Color? = null,
+    valueColor: androidx.compose.ui.graphics.Color? = null
 ) {
     Card(
         modifier = modifier.then(
             if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor ?: MaterialTheme.colorScheme.surface
         )
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = valueColor ?: MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
