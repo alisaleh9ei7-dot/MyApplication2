@@ -103,11 +103,14 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     val inventoryValue = batchDetails.sumOf { it.costRemaining }
     val filtered = remember(inventory, search, selectedSort, defaultThreshold, todayEpochDay) {
         val query = search.trim()
-        val matching = inventory.filter {
-            it.tradeName.contains(query, ignoreCase = true) ||
-                it.strength.contains(query, ignoreCase = true) ||
-                it.company.contains(query, ignoreCase = true) ||
-                (it.location?.contains(query, ignoreCase = true) == true)
+        val matching = inventory.filter { stockItem ->
+            val itemDetails = catalog.firstOrNull { it.itemId == stockItem.itemId }
+            stockItem.tradeName.contains(query, ignoreCase = true) ||
+                stockItem.strength.contains(query, ignoreCase = true) ||
+                stockItem.company.contains(query, ignoreCase = true) ||
+                (stockItem.location?.contains(query, ignoreCase = true) == true) ||
+                (itemDetails?.activeIngredient?.contains(query, ignoreCase = true) == true) ||
+                (itemDetails?.barcode?.contains(query, ignoreCase = true) == true)
         }
         when (selectedSort) {
             InventorySortOptionV9.ALPHABETICAL -> matching.sortedBy { it.tradeName.lowercase() }
