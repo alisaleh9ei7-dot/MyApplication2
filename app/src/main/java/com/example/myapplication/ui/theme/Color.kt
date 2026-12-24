@@ -2,30 +2,30 @@ package com.example.myapplication.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// 🟦 الألوان الأساسية (Deep Indigo)
-val PrimaryLight = Color(0xFF3949AB)
-val PrimaryDark = Color(0xFF303F9F)
-val PrimaryContainerLight = Color(0xFF7986CB) // درجة فاتحة
+// هوية التطبيق: بني شوكولاتي وكريمي
+val PrimaryLight = Color(0xFF38271F)
+val PrimaryDark = Color(0xFFD8BDA8)
+val PrimaryContainerLight = Color(0xFFE8D8C5)
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val OnPrimaryDark = Color(0xFFFFFFFF)
+val OnPrimaryDark = Color(0xFF211914)
 
-// 🟨 الألوان الثانوية (Amber للتحذيرات)
-val SecondaryLight = Color(0xFFE8A23A)
-val SecondaryDark = Color(0xFFE8A23A)
+// البني المتوسط والكراميل
+val SecondaryLight = Color(0xFF674737)
+val SecondaryDark = Color(0xFFC9A78D)
 val OnSecondaryLight = Color(0xFFFFFFFF)
 
-// ⚪ خلفيات الوضع النهاري (Cool Gray & Soft Gray)
-val BackgroundLight = Color(0xFFE5E7EB) // خلفية التطبيق الرمادية
-val SurfaceLight = Color(0xFFF1F2F4) // خلفية البطاقات
-val OnBackgroundLight = Color(0xFF252B3A) // نص داكن (Charcoal)
-val OnSurfaceLight = Color(0xFF252B3A)
+// خلفيات الوضع النهاري
+val BackgroundLight = Color(0xFFFAF5ED)
+val SurfaceLight = Color(0xFFFFFDF9)
+val OnBackgroundLight = Color(0xFF38271F)
+val OnSurfaceLight = Color(0xFF38271F)
 
-// 🔴 ألوان التحذيرات والنجاح
-val ErrorRed = Color(0xFFD65353)
-val SuccessGreen = Color(0xFF3D956B)
+// حالات التنبيه والنجاح
+val ErrorRed = Color(0xFFB9473F)
+val SuccessGreen = Color(0xFF397653)
 
-// 🌑 (اختياري) الوضع الليلي - بما أنك تفضل النهاري، سنبقي الوضع الليلي بسيطاً
-val BackgroundDark = Color(0xFF121212)
-val SurfaceDark = Color(0xFF1E1E24)
-val OnBackgroundDark = Color(0xFFE0E0E0)
-val OnSurfaceDark = Color(0xFFE0E0E0)
+// الوضع الليلي: بني داكن دافئ مع نصوص فاتحة
+val BackgroundDark = Color(0xFF211914)
+val SurfaceDark = Color(0xFF30251F)
+val OnBackgroundDark = Color(0xFFF5EBDD)
+val OnSurfaceDark = Color(0xFFF5EBDD)
