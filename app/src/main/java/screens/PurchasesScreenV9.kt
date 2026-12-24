@@ -56,7 +56,6 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var invoiceNo by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
     var showSupplierDialog by remember { mutableStateOf(false) }
-    var showLineDialog by remember { mutableStateOf(false) }
     var showNewItemDialog by remember { mutableStateOf(false) }
     var newItemError by remember { mutableStateOf<String?>(null) }
     var editingLine by remember { mutableStateOf<com.example.myapplication.data.v9.entity.PurchaseLineEntity?>(null) }
@@ -165,23 +164,38 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                     if (currentDraft != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = { showLineDialog = true },
-                                enabled = !busy,
-                                modifier = Modifier.weight(1f)
-                            ) { Text("إضافة صنف للمسودة") }
-                            OutlinedButton(
-                                onClick = {
-                                    newItemError = null
-                                    showNewItemDialog = true
-                                },
-                                enabled = !busy,
-                                modifier = Modifier.weight(1f)
-                            ) { Text("صنف جديد") }
+                        OutlinedButton(
+                            onClick = {
+                                newItemError = null
+                                showNewItemDialog = true
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("صنف جديد") }
+
+                        key(lines.size) {
+                            PurchaseLineDialog(
+                                items = items.filter { it.isActive },
+                                database = database,
+                                currencySymbol = currencySymbol,
+                                inline = true,
+                                busy = busy,
+                                onDismiss = {},
+                                onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
+                                    scope.launch {
+                                        busy = true
+                                        val draftLine = PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
+                                        val result = draftService.addLine(currentDraft.purchaseId, draftLine)
+                                        if (result is PurchaseDraftResultV9.Updated) {
+                                            lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
+                                            message = "تمت إضافة الصنف إلى المسودة"
+                                        } else {
+                                            message = "تعذرت إضافة الصنف: $result"
+                                        }
+                                        busy = false
+                                    }
+                                }
+                            )
                         }
 
                         if (lines.isEmpty()) Text("لا توجد أصناف في هذه المسودة بعد.")
@@ -361,15 +375,15 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    if ((showLineDialog || editingLine != null) && currentDraft != null) {
+    if (editingLine != null && currentDraft != null) {
         val lineBeingEdited = editingLine
         PurchaseLineDialog(
             items = items.filter { it.isActive },
             database = database,
             currencySymbol = currencySymbol,
             initialLine = lineBeingEdited,
+            busy = busy,
             onDismiss = {
-                showLineDialog = false
                 editingLine = null
             },
             onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
@@ -384,7 +398,6 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                     if (result is PurchaseDraftResultV9.Updated) {
                         lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
                         message = if (lineBeingEdited != null) "تم تحديث الصنف في المسودة" else "تمت إضافة الصنف إلى المسودة"
-                        showLineDialog = false
                         editingLine = null
                     } else {
                         message = if (lineBeingEdited != null) "تعذر تعديل الصنف: $result" else "تعذرت إضافة الصنف: $result"
@@ -526,23 +539,24 @@ private fun PurchaseLineDialog(
     database: PharmacyDatabaseV9,
     currencySymbol: String,
     initialLine: com.example.myapplication.data.v9.entity.PurchaseLineEntity? = null,
+    inline: Boolean = false,
+    busy: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
 ) {
-    var selectedItemId by remember { mutableStateOf<Long?>(initialLine?.itemId) }
+    var selectedItemId by remember(initialLine) { mutableStateOf(initialLine?.itemId) }
     var expanded by remember { mutableStateOf(false) }
-    var paid by remember { mutableStateOf(initialLine?.paidBoxes?.toString() ?: "1") }
-    var free by remember { mutableStateOf(initialLine?.freeBoxes?.toString() ?: "0") }
-    var purchasePrice by remember { mutableStateOf(initialLine?.let { Money.format(it.unitPurchasePrice) }.orEmpty()) }
+    var paid by remember(initialLine) { mutableStateOf(initialLine?.paidBoxes?.toString() ?: "1") }
+    var free by remember(initialLine) { mutableStateOf(initialLine?.freeBoxes?.toString() ?: "0") }
+    var purchasePrice by remember(initialLine) { mutableStateOf(initialLine?.let { Money.format(it.unitPurchasePrice) }.orEmpty()) }
     var lastPurchasePriceHint by remember { mutableStateOf<String?>(null) }
-    var salePrice by remember {
+    var salePrice by remember(initialLine) {
         mutableStateOf(
             initialLine?.let { line -> items.firstOrNull { it.itemId == line.itemId }?.boxSalePrice?.let { Money.format(it) } }.orEmpty()
         )
     }
     val lookupScope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var expiryDate by remember { mutableStateOf<Long?>(initialLine?.expiryDate) }
+    var expiryDate by remember(initialLine) { mutableStateOf<Long?>(initialLine?.expiryDate) }
     var showExpiryPicker by remember { mutableStateOf(false) }
     var barcodeScanMessage by remember { mutableStateOf<String?>(null) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
@@ -554,6 +568,7 @@ private fun PurchaseLineDialog(
         lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
         barcodeScanMessage = null
         expanded = false
+        expiryDate = null
         lookupScope.launch {
             val previousPrice = runCatching {
                 database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
@@ -579,99 +594,135 @@ private fun PurchaseLineDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initialLine == null) "إضافة صنف - بالعلبة" else "تعديل صنف في المسودة") },
-        text = {
+    val saveLine: () -> Unit = {
+        val item = selectedItem
+        val paidQty = paid.toLongOrNull()
+        val freeQty = free.toLongOrNull()
+        val purchase = Money.parse(purchasePrice)
+        val sale = if (salePrice.isBlank()) null else Money.parse(salePrice)
+        if (item != null && paidQty != null && freeQty != null && purchase != null &&
+            (salePrice.isBlank() || sale != null) && (!item.requiresExpiry || expiryDate != null)
+        ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryDate)
+    }
+
+    val fields: @Composable () -> Unit = {
+        Column(
+            Modifier.fillMaxWidth().then(if (inline) Modifier else Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (initialLine == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OutlinedTextField(
+                            value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
+                            label = { Text("الصنف") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            items.forEach { item ->
+                                DropdownMenuItem(text = { Text(item.tradeName) }, onClick = { selectItem(item) })
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        enabled = !busy,
+                        onClick = {
+                            barcodeScanMessage = null
+                            barcodeLauncher.launch(
+                                ScanOptions().apply {
+                                    setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                                    setPrompt("امسح باركود الصنف")
+                                    setBeepEnabled(false)
+                                    setOrientationLocked(true)
+                                }
+                            )
+                        }
+                    ) { Text("مسح") }
+                }
+                barcodeScanMessage?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            } else {
+                OutlinedTextField(
+                    value = selectedItem?.tradeName.orEmpty(),
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("الصنف") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            OutlinedTextField(
+                paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                free, { free = it }, label = { Text("الكمية المجانية (علبة)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            lastPurchasePriceHint?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedTextField(
+                salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            if (selectedItem?.requiresExpiry == true) {
+                TextButton(enabled = !busy, onClick = { showExpiryPicker = true }) {
+                    val label = expiryDate?.let { LocalDate.ofEpochDay(it).toString() } ?: "اختر تاريخ الصلاحية"
+                    Text(label)
+                }
+            }
+            Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+
+    if (inline) {
+        Card(
+            shape = MaterialTheme.shapes.medium,
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (initialLine == null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ExposedDropdownMenuBox(
-                            expanded = expanded,
-                            onExpandedChange = { expanded = it },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            OutlinedTextField(
-                                value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
-                                label = { Text("الصنف") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            )
-                            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                items.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(item.tradeName) },
-                                        onClick = { selectItem(item) }
-                                    )
-                                }
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                barcodeScanMessage = null
-                                barcodeLauncher.launch(
-                                    ScanOptions().apply {
-                                        setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-                                        setPrompt("امسح باركود الصنف")
-                                        setBeepEnabled(false)
-                                        setOrientationLocked(true)
-                                    }
-                                )
-                            }
-                        ) {
-                            Text("مسح")
-                        }
-                    }
-                    barcodeScanMessage?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = selectedItem?.tradeName.orEmpty(),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("الصنف") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                OutlinedTextField(paid, { paid = it }, label = { Text("الكمية المدفوعة (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(free, { free = it }, label = { Text("الكمية المجانية (علبة)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                OutlinedTextField(purchasePrice, { purchasePrice = it }, label = { Text("سعر شراء العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                lastPurchasePriceHint?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                OutlinedTextField(salePrice, { salePrice = it }, label = { Text("سعر بيع العلبة") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                if (selectedItem?.requiresExpiry == true) {
-                    TextButton(onClick = { showExpiryPicker = true }) {
-                        val label = expiryDate?.let {
-                            LocalDate.ofEpochDay(it).toString()
-                        } ?: "اختر تاريخ الصلاحية"
-                        Text(label)
-                    }
-                }
-                Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
+                Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                fields()
+                Button(
+                    enabled = !busy,
+                    onClick = saveLine,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "جارٍ الإضافة..." else "إضافة إلى الفاتورة") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val item = selectedItem
-                val paidQty = paid.toLongOrNull()
-                val freeQty = free.toLongOrNull()
-                val purchase = Money.parse(purchasePrice)
-                val sale = if (salePrice.isBlank()) null else Money.parse(salePrice)
-                if (item != null && paidQty != null && freeQty != null && purchase != null &&
-                    (salePrice.isBlank() || sale != null) && (!item.requiresExpiry || expiryDate != null)
-                ) onSave(item.itemId, paidQty, freeQty, purchase, sale, expiryDate)
-            }) { Text(if (initialLine == null) "إضافة" else "حفظ التعديل") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
-    )
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("تعديل صنف في المسودة") },
+            text = { fields() },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = saveLine) { Text(if (busy) "جارٍ الحفظ..." else "حفظ التعديل") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+        )
+    }
+
     if (showExpiryPicker) {
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = expiryDate?.let(ExpiryDatePolicy::epochDayToDatePickerMillis)
