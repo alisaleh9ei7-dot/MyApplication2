@@ -68,6 +68,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var customerName by rememberSaveable { mutableStateOf("") }
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
     var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
+    var showProfitDetails by rememberSaveable { mutableStateOf(false) }
     var cartUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var pendingSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingInvoiceNo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -426,7 +427,18 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            Text("سلة الفاتورة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("سلة الفاتورة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (cart.isNotEmpty()) {
+                    TextButton(onClick = { showProfitDetails = !showProfitDetails }) {
+                        Text(if (showProfitDetails) "إخفاء الربح" else "عرض الربح")
+                    }
+                }
+            }
             if (cart.isEmpty()) {
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -457,9 +469,11 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
                                     Text("${line.qty} علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}", style = MaterialTheme.typography.bodySmall)
-                                    profitEstimates[line.itemId]?.let { (profit, estimated) ->
-                                        Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                    } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (showProfitDetails) {
+                                        profitEstimates[line.itemId]?.let { (profit, estimated) ->
+                                            Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                        } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     TextButton(enabled = !pending && !busy, onClick = {
