@@ -89,6 +89,9 @@ object DatabaseTriggersV9 {
                     WHERE m.saleId = OLD.saleId AND m.type = 'SALE')
                    <> (SELECT COUNT(*) FROM sale_allocations a
                        JOIN sales_lines l ON l.lineId = a.lineId WHERE l.saleId = OLD.saleId)
+                OR EXISTS(SELECT 1 FROM stock_movements m
+                          WHERE m.saleId = OLD.saleId AND m.type = 'SALE'
+                            AND m.movementDate <> NEW.confirmedAt)
              ))
              OR
              (OLD.status = 'CONFIRMED' AND NEW.status = 'CANCELLED' AND (
