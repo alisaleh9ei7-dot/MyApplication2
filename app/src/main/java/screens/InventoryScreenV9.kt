@@ -800,7 +800,7 @@ private fun InventoryStatCardV9(label: String, value: String, modifier: Modifier
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
     }
 }
