@@ -31,7 +31,7 @@ class MonthlyProfitReportV9Test {
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
             VALUES(1,1,1,1,1,1,100,0,0,1,1,100,50,0)""")
         sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable)
-            VALUES(1,1,1,'PURCHASE',1,2,0,0,0,50,0,1,1),(2,1,1,'OPENING',NULL,2,0,0,0,100,0,1,1)""")
+            VALUES(1,1,1,'PURCHASE',1,2,0,0,0,50,0,1,1),(2,1,1,'OPENING',NULL,2,0,0,0,100,0,1,1),(3,1,1,'OPENING',NULL,1,0,0,0,20,0,1,1)""")
         sql.execSQL("""INSERT INTO sales_invoices(saleId,displayNo,status,confirmedAt,cancelledAt,cancelReason,customerName,grossTotal,discountTotal,netTotal,cartUuid)
             VALUES(1,'INV-JAN','CANCELLED',?,?,'cancel test',NULL,400,0,400,'sale-report-1'),
                   (2,'INV-JAN-2','CONFIRMED',?,NULL,NULL,NULL,300,0,300,'sale-report-2')""",arrayOf(jan+10000L,feb+10000L,jan+20000L))
@@ -39,10 +39,12 @@ class MonthlyProfitReportV9Test {
             VALUES(1,1,1,'BOX',2,1,2,200,0,400),(2,2,1,'BOX',1,1,1,300,0,300)""")
         sql.execSQL("""INSERT INTO sale_allocations(allocId,lineId,batchId,qtyBase,revenueFrozen,costFrozen,referenceCostFrozen)
             VALUES(1,1,1,2,400,80,200),(2,2,2,1,300,120,120)""")
-        sql.execSQL("""INSERT INTO stock_movements(movementId,movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,saleId,allocId,reversesMovementId)
-            VALUES(1,?,'SALE',1,1,-2,-80,'INV-JAN',1,1,NULL),(2,?,'SALE_CANCEL',1,1,2,80,'INV-JAN',1,NULL,1),
-                  (3,?,'SALE',2,1,-1,-120,'INV-JAN-2',2,2,NULL),(4,?,'STOCK_OUT',2,1,-1,-80,NULL,NULL,NULL,NULL)""",
-            arrayOf(jan+10000L,feb+10000L,jan+20000L,jan+30000L))
+        sql.execSQL("""INSERT INTO stock_movements(movementId,movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,saleId,allocId,reversesMovementId,reason)
+            VALUES(1,?,'SALE',1,1,-2,-80,'INV-JAN',1,1,NULL,NULL),(2,?,'SALE_CANCEL',1,1,2,80,'INV-JAN',1,NULL,1,NULL),
+                  (3,?,'SALE',2,1,-1,-120,'INV-JAN-2',2,2,NULL,NULL),
+                  (4,?,'STOCK_OUT',2,1,-1,-80,NULL,NULL,NULL,NULL,'DAMAGED'),
+                  (5,?,'STOCK_OUT',3,1,-1,-20,NULL,NULL,NULL,NULL,'ENTRY_ERROR')""",
+            arrayOf(jan+10000L,feb+10000L,jan+20000L,jan+30000L,jan+35000L))
         sql.execSQL("INSERT INTO expenses(expenseDate,category,description,amount,status) VALUES(?,'Rent',NULL,30,'ACTIVE')",arrayOf(jan+40000L))
         val january=database.reportDao().monthlyProfitSummary(jan,feb)
         assertEquals(700L,january.salesTotal);assertEquals(2,january.salesCount)
