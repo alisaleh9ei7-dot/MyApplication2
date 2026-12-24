@@ -2,6 +2,7 @@ package com.example.myapplication.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ private data class DashboardSummaryV9(
     val todayInvoiceCount: Int,
     val lowStockItemCount: Int,
     val expiredBatchCount: Int,
+    val expiringBatchCount: Int,
     val activeSupplierCount: Int,
     val suppliersNetBalance: BigInteger,
     val monthlyExpensesTotal: Long,
@@ -91,6 +93,10 @@ fun DashboardScreenV9(
                     .atStartOfDay(zoneId).toInstant().toEpochMilli()
 
                 val reportDao = database.reportDao()
+                val settings = database.settingDao().observeAll().first()
+                val lowStockThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value
+                    ?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
+                val expiringCutoffEpochDay = todayEpochDay + 90L
                 val todaySales = reportDao.todaySalesRows(
                     dayRange.startInclusive,
                     dayRange.endExclusive
@@ -110,9 +116,9 @@ fun DashboardScreenV9(
                         total.add(BigInteger.valueOf(invoice.netTotal))
                     },
                     todayInvoiceCount = todaySales.size,
-                    // A zero reorder level means no low-stock threshold is configured.
-                    lowStockItemCount = reportDao.lowStockCount(defaultThreshold = 0L),
+                    lowStockItemCount = reportDao.lowStockCount(defaultThreshold = lowStockThreshold),
                     expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size,
+                    expiringBatchCount = reportDao.expiringBatchCount(todayEpochDay, expiringCutoffEpochDay),
                     activeSupplierCount = activeSuppliers.size,
                     suppliersNetBalance = suppliersNetBalance,
                     monthlyExpensesTotal = monthlySummary.expensesTotal,
@@ -199,15 +205,6 @@ fun DashboardScreenV9(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onNavigate("sales") }, modifier = Modifier.weight(1f)) { Text("بيع جديد") }
-            Button(onClick = { onNavigate("purchases") }, modifier = Modifier.weight(1f)) { Text("شراء جديد") }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onNavigate("inventory") }, modifier = Modifier.weight(1f)) { Text("المخزون") }
-            Button(onClick = { onNavigate("items") }, modifier = Modifier.weight(1f)) { Text("الأصناف") }
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -233,10 +230,26 @@ fun DashboardScreenV9(
                 DashboardMetricCardV9("إجمالي المبيعات اليوم", salesText, Modifier.weight(1f))
                 DashboardMetricCardV9("فواتير اليوم", data.todayInvoiceCount.toString(), Modifier.weight(1f))
             }
+            Text("تنبيهات تحتاج متابعة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricCardV9("أصناف منخفضة المخزون", data.lowStockItemCount.toString(), Modifier.weight(1f))
-                DashboardMetricCardV9("دفعات منتهية", data.expiredBatchCount.toString(), Modifier.weight(1f))
+                DashboardMetricCardV9(
+                    "نواقص المخزون",
+                    data.lowStockItemCount.toString(),
+                    Modifier.weight(1f),
+                    onClick = { onNavigate("shortages") }
+                )
+                DashboardMetricCardV9(
+                    "صلاحية خلال 90 يوماً",
+                    data.expiringBatchCount.toString(),
+                    Modifier.weight(1f),
+                    onClick = { onNavigate("inventory") }
+                )
             }
+            DashboardMetricCardV9(
+                "دفعات منتهية الصلاحية",
+                data.expiredBatchCount.toString(),
+                Modifier.fillMaxWidth()
+            )
 
             val supplierBalanceText = if (
                 data.suppliersNetBalance >= BigInteger.valueOf(Long.MIN_VALUE) &&
@@ -287,10 +300,13 @@ fun DashboardScreenV9(
 private fun DashboardMetricCardV9(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     Card(
-        modifier = modifier
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+        )
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
