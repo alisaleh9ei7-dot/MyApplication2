@@ -137,6 +137,17 @@ object DatabaseVerifierV9 {
                                 WHERE a.lineId = l.lineId), 0) <> l.lineTotal)"""
         )
         check(
+            "sale_reference_cost_snapshot_mismatch",
+            """SELECT COUNT(*) FROM sale_allocations a JOIN batches b ON b.batchId=a.batchId
+               LEFT JOIN purchase_lines p ON p.lineId=b.purchaseLineId
+               WHERE a.qtyBase<=0 OR a.costFrozen<0 OR a.referenceCostFrozen<0
+                  OR (b.source='PURCHASE' AND (p.lineId IS NULL OR p.unitPurchasePrice<0
+                    OR p.unitPurchasePrice>CAST('9223372036854775807' AS INTEGER)/a.qtyBase
+                    OR a.referenceCostFrozen<>p.unitPurchasePrice*a.qtyBase))
+                  OR (b.source='OPENING' AND a.referenceCostFrozen<>a.costFrozen)
+                  OR b.source NOT IN ('PURCHASE','OPENING')"""
+        )
+        check(
             "sale_allocation_without_matching_movement",
             """SELECT COUNT(*) FROM sale_allocations a
                JOIN sales_lines l ON l.lineId = a.lineId
@@ -172,6 +183,7 @@ object DatabaseVerifierV9 {
                     OR r.invoiceRef <> s.invoiceRef OR r.batchId <> s.batchId
                     OR r.itemId <> s.itemId OR r.qtyDelta <> -s.qtyDelta
                     OR r.costDelta <> -s.costDelta OR r.reason IS NOT i.cancelReason
+                    OR r.movementDate <> i.cancelledAt
                  ))
                  OR (i.status <> 'CANCELLED' AND r.movementId IS NOT NULL)
                )"""
