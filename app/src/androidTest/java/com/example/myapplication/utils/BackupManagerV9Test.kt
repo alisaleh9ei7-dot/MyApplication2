@@ -107,7 +107,7 @@ class BackupManagerV9Test {
     )
 
     @Test
-    fun restoreSchema11Backup_migratesTo14AndPreservesLegacyExpenseAndCashRows() = runBlocking {
+    fun restoreSchema11Backup_migratesTo15AndPreservesLegacyExpenseAndCashRows() = runBlocking {
         val legacyName = "backup_manager_v9_schema11_fixture.db"
         context.deleteDatabase(legacyName)
         val legacy = migrationHelper.createDatabase(legacyName, 11)
@@ -143,7 +143,7 @@ class BackupManagerV9Test {
             )
             val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
             database = restored
-            assertEquals(14, restored.openHelper.writableDatabase.version)
+            assertEquals(15, restored.openHelper.writableDatabase.version)
             restored.openHelper.writableDatabase.query(
                 "SELECT amount,status FROM expenses WHERE expenseId=1"
             ).use {
@@ -159,7 +159,7 @@ class BackupManagerV9Test {
                 assertEquals("ACTIVE", it.getString(1))
                 assertTrue(it.isNull(2))
             }
-            assertTrue(marker.readText().contains("version=14"))
+            assertTrue(marker.readText().contains("version=15"))
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null
