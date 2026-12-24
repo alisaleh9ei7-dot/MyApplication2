@@ -840,8 +840,7 @@ private fun PurchaseLineDialog(
                     label = { Text("الصلاحية MM/YYYY") },
                     placeholder = { Text("03/2027") },
                     singleLine = true,
-                    enabled = !busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    enabled = !busy
                 )
             }
             Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
