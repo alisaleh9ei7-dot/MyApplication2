@@ -40,13 +40,14 @@ interface PurchaseDaoV9 {
     @Query("""UPDATE purchase_lines SET paidQty = :paidBoxes, freeQty = :freeBoxes,
         paidBoxes = :paidBoxes, freeBoxes = :freeBoxes,
         unitPurchasePrice = :unitPurchasePrice, lineTotal = :lineTotal,
-        expiryDate = :expiryDate
+        expiryDate = :expiryDate, proposedBoxSalePrice = :proposedBoxSalePrice
         WHERE lineId = :lineId AND purchaseId = :purchaseId
           AND EXISTS(SELECT 1 FROM purchase_invoices i
                      WHERE i.purchaseId = :purchaseId AND i.status = 'DRAFT')""")
     suspend fun updateDraftLine(
         lineId: Long, purchaseId: Long, paidBoxes: Long, freeBoxes: Long,
-        unitPurchasePrice: Long, lineTotal: Long, expiryDate: Long?
+        unitPurchasePrice: Long, lineTotal: Long, expiryDate: Long?,
+        proposedBoxSalePrice: Long?
     ): Int
 
     @Query("""DELETE FROM purchase_lines WHERE lineId = :lineId AND purchaseId = :purchaseId
