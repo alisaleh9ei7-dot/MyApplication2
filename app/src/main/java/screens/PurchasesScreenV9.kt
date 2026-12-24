@@ -117,59 +117,68 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (supplierSectionExpanded) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("اختيار المورد", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        TextButton(
-                            onClick = { supplierSectionExpanded = false },
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) { Text("إخفاء") }
-                    }
-                }
-                if (supplierSectionExpanded) {
-                    var supplierExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
-                        OutlinedTextField(
-                            value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
-                            onValueChange = {}, readOnly = true, label = { Text("اختيار المورد") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        )
-                        ExposedDropdownMenu(expanded = supplierExpanded, onDismissRequest = { supplierExpanded = false }) {
-                            suppliers.forEach { supplier ->
-                                DropdownMenuItem(text = { Text(supplier.name) }, onClick = {
-                                    selectedSupplierId = supplier.supplierId
-                                    supplierExpanded = false
-                                    supplierSectionExpanded = false
-                                })
-                            }
-                        }
-                    }
-                    TextButton(onClick = { showSupplierDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("مورد +") }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (supplierSectionExpanded) {
+                        var supplierExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
+                            expanded = supplierExpanded,
+                            onExpandedChange = { supplierExpanded = it },
+                            modifier = Modifier.weight(1.2f)
+                        ) {
+                            OutlinedTextField(
+                                value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("اختيار المورد") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                singleLine = true
+                            )
+                            ExposedDropdownMenu(
+                                expanded = supplierExpanded,
+                                onDismissRequest = { supplierExpanded = false }
+                            ) {
+                                suppliers.forEach { supplier ->
+                                    DropdownMenuItem(text = { Text(supplier.name) }, onClick = {
+                                        selectedSupplierId = supplier.supplierId
+                                        supplierExpanded = false
+                                        supplierSectionExpanded = false
+                                    })
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("المورد") },
+                            modifier = Modifier.weight(1.2f),
+                            singleLine = true
+                        )
+                    }
                     OutlinedTextField(
-                        value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("المورد") },
-                        modifier = Modifier.weight(1.2f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = invoiceNo, onValueChange = { invoiceNo = it },
+                        value = invoiceNo,
+                        onValueChange = { invoiceNo = it },
                         label = { Text("رقم الفاتورة") },
                         modifier = Modifier.weight(1f),
                         singleLine = true
                     )
+                }
+                if (supplierSectionExpanded) {
+                    TextButton(
+                        onClick = { showSupplierDialog = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) { Text("مورد +") }
+                } else {
+                    TextButton(
+                        onClick = { supplierSectionExpanded = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) { Text("تغيير المورد") }
                 }
                 Button(
                     enabled = !busy && selectedSupplierId != null,
