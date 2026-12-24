@@ -5,6 +5,7 @@ import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
+import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.SaleAllocationEntity
 import com.example.myapplication.data.v9.entity.SaleStatus
@@ -127,13 +128,20 @@ class SaleServiceV9(
 
                     val revenueShares = allocateRevenue(line.lineTotal, line.qty, takes)
                     takes.forEachIndexed { index, take ->
+                        val referenceCost = when (take.batch.source) {
+                            BatchSource.PURCHASE -> {
+                                val unitPrice = database.purchaseDao().unitPurchasePriceForBatch(take.batch.batchId)
+                                    ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                                multiplyExactNonNegative(unitPrice, take.qty)
+                                    ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                            }
+                            BatchSource.OPENING -> take.cost
+                            else -> return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                        }
                         planned += PlannedAllocation(
-                            lineId = line.lineId,
-                            itemId = line.itemId,
-                            batch = take.batch,
-                            qtyBase = take.qty,
-                            revenueFrozen = revenueShares[index],
-                            costFrozen = take.cost
+                            lineId = line.lineId, itemId = line.itemId, batch = take.batch,
+                            qtyBase = take.qty, revenueFrozen = revenueShares[index],
+                            costFrozen = take.cost, referenceCostFrozen = referenceCost
                         )
                     }
                 }
@@ -155,7 +163,8 @@ class SaleServiceV9(
                             batchId = allocation.batch.batchId,
                             qtyBase = allocation.qtyBase,
                             revenueFrozen = allocation.revenueFrozen,
-                            costFrozen = allocation.costFrozen
+                            costFrozen = allocation.costFrozen,
+                            referenceCostFrozen = allocation.referenceCostFrozen
                         )
                     )
                     movementDao.insert(
@@ -256,7 +265,8 @@ class SaleServiceV9(
         val batch: BatchEntity,
         val qtyBase: Long,
         val revenueFrozen: Long,
-        val costFrozen: Long
+        val costFrozen: Long,
+        val referenceCostFrozen: Long
     )
 
     private class SaleConfirmationAbortV9(val result: SaleConfirmationResultV9) :
