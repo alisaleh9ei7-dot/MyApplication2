@@ -153,6 +153,8 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
         val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE sale_allocations ADD COLUMN referenceCostFrozen INTEGER NOT NULL DEFAULT 0")
+                // The old append-only trigger blocks the one-time schema backfill.
+                database.execSQL("DROP TRIGGER IF EXISTS trg_v9_allocations_no_update")
                 data class Row(val id: Long, val qty: Long, val actual: Long, val source: String?, val price: Long?)
                 val rows = mutableListOf<Row>()
                 database.query(
@@ -210,6 +212,22 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             val file = appContext.getDatabasePath(DATABASE_NAME)
             val restoredVersion = (DatabasePreflightV9.verify(appContext, file) as? DatabasePreflightV9.Result.VerifiedExisting)
                 ?.schemaVersion ?: throw safeMode("restored database failed read-only preflight")
+            val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
+            if (restoredVersion < 16) {
+                val legacy = try {
+                    SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
+                } catch (failure: Exception) {
+                    throw safeMode("could not open legacy restored database for verification", failure)
+                }
+                try {
+                    // Verify legacy structure without installing schema-16 triggers before Room migration.
+                    verifyDataOrFail(legacy, "before schema 16 migration")
+                } finally {
+                    legacy.close()
+                }
+                if (!hasValidMarker(marker, restoredVersion)) writeMarker(marker, restoredVersion)
+                return
+            }
             val sqlite = try {
                 SQLiteDatabase.openDatabase(file.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
             } catch (failure: Exception) {
@@ -222,7 +240,6 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 sqlite.close()
             }
 
-            val marker = File(appContext.noBackupFilesDir, MARKER_NAME)
             if (hasValidMarker(marker, restoredVersion)) return
             val parent = marker.parentFile ?: throw safeMode("initialization marker directory is unavailable")
             if (!parent.exists() && !parent.mkdirs()) throw safeMode("could not create initialization marker directory")
@@ -329,7 +346,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                             if (!hasValidMarker(marker, preflight.schemaVersion)) {
                                 throw safeMode("initialization marker does not match V9 database/version")
                             }
-                            prepareExistingDatabase(databaseFile)
+                            if (preflight.schemaVersion >= 16) prepareExistingDatabase(databaseFile)
                         }
                         else -> throw safeMode("existing database preflight failed: $preflight")
                     }
@@ -344,7 +361,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         else -> null
                     }
                     if (emptySchemaVersion != null) {
-                        prepareExistingDatabase(databaseFile)
+                        if (emptySchemaVersion >= 16) prepareExistingDatabase(databaseFile)
                         writeMarker(marker, emptySchemaVersion)
                     } else if (!DatabasePreflightV9.isUninitializedEmptyFile(databaseFile)) {
                         throw safeMode("database exists without a marker and is not an empty first-create file")
