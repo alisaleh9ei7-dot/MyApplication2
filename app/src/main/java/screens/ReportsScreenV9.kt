@@ -315,7 +315,6 @@ private fun MonthlySummaryReportV9Screen(
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
         }
         TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
-        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) { androidx.compose.material3.CircularProgressIndicator() }
         else if (summary != null && error == null) {
