@@ -128,18 +128,22 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
         val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 // Expiry is recorded by month; normalize every stored date to that month's final day.
-                val normalizeToMonthEnd = """
-                    UPDATE %s
-                    SET expiryDate = CAST(
-                        strftime(
-                            '%%s',
-                            date(expiryDate * 86400, 'unixepoch', 'start of month', '+1 month', '-1 day')
-                        ) / 86400 AS INTEGER
+                fun normalizeToMonthEnd(table: String) {
+                    database.execSQL(
+                        """
+                        UPDATE $table
+                        SET expiryDate = CAST(
+                            strftime(
+                                '%s',
+                                date(expiryDate * 86400, 'unixepoch', 'start of month', '+1 month', '-1 day')
+                            ) / 86400 AS INTEGER
+                        )
+                        WHERE expiryDate IS NOT NULL
+                        """
                     )
-                    WHERE expiryDate IS NOT NULL
-                """
-                database.execSQL(normalizeToMonthEnd.format("purchase_lines"))
-                database.execSQL(normalizeToMonthEnd.format("batches"))
+                }
+                normalizeToMonthEnd("purchase_lines")
+                normalizeToMonthEnd("batches")
             }
         }
 
