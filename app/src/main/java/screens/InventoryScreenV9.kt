@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.myapplication.core.Money
+import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.ItemEntity
@@ -171,7 +172,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية YYYY-MM-DD (إن وجدت)") }, singleLine = true)
+                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية DD/MM/YYYY (إن وجدت)") }, singleLine = true)
                     OutlinedTextField(openingNote, { openingNote = it }, label = { Text("ملاحظة (اختيارية)") })
                     if (openingItem!!.requiresExpiry) {
                         Text("هذا الصنف يتطلب إدخال تاريخ صلاحية.", color = MaterialTheme.colorScheme.error)
@@ -183,7 +184,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 TextButton(enabled = !busy, onClick = {
                     val qty = openingQty.toLongOrNull()
                     val cost = Money.parse(openingCost)
-                    val expiry = if (openingExpiry.isBlank()) null else runCatching { LocalDate.parse(openingExpiry.trim()).toEpochDay() }.getOrNull()
+                    val expiry = if (openingExpiry.isBlank()) null else ExpiryDatePolicy.parseExpiryDateToEpochDay(openingExpiry)
                     if (qty == null || qty <= 0L || cost == null || cost < 0L ||
                         (openingExpiry.isNotBlank() && expiry == null)
                     ) {
@@ -474,7 +475,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                     item.earliestExpiryDate?.let { expiry ->
                                         Text(
-                                            "الصلاحية: ${runCatching { LocalDate.ofEpochDay(expiry).toString().take(7) }.getOrDefault("-")}",
+                                            "الصلاحية: ${runCatching { ExpiryDatePolicy.formatEpochDay(expiry) }.getOrDefault("-")}",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isExpired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
@@ -534,7 +535,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                             InfoTileV9(
                                                                 "الصلاحية",
-                                                                batch.expiryDate?.let { runCatching { LocalDate.ofEpochDay(it).toString() }.getOrDefault("-") } ?: "-",
+                                                                batch.expiryDate?.let { runCatching { ExpiryDatePolicy.formatEpochDay(it) }.getOrDefault("-") } ?: "-",
                                                                 Modifier.weight(1f)
                                                             )
                                                             InfoTileV9(
