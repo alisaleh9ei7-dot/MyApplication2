@@ -39,7 +39,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.width
+import androidx.compose.foundation.layout.width
 import com.example.myapplication.core.Money
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.domain.BatchCostAllocatorV9
