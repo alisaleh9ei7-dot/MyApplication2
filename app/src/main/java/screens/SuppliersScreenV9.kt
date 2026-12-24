@@ -475,7 +475,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         if (suppliers.isEmpty()) {
             Text("لا يوجد موردون نشطون. يمكنك إضافة مورد من صفحة المشتريات.")
         } else if (filteredSuppliers.isEmpty()) {
-            Text("لا توجد نتائج مطابقة لاسم المورد.")
+            Text("لا توجد نتائج مطابقة للبحث أو فلتر الرصيد.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredSuppliers, key = { it.supplierId }) { supplier ->
