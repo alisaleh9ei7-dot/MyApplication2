@@ -345,15 +345,30 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it; selectedItem = null },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                enabled = !pending && !busy,
-                shape = MaterialTheme.shapes.small,
-                label = { Text("ابحث عن صنف أو امسح الباركود") }
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.weight(1.7f),
+                    singleLine = true,
+                    enabled = !pending && !busy,
+                    shape = MaterialTheme.shapes.small,
+                    label = { Text("بحث عن صنف") }
+                )
+                OutlinedTextField(
+                    value = quantityText,
+                    onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
+                    modifier = Modifier.weight(0.7f),
+                    singleLine = true,
+                    enabled = !pending && !busy,
+                    shape = MaterialTheme.shapes.small,
+                    label = { Text("الكمية") }
+                )
+            }
 
             if (searchQuery.isNotBlank()) {
                 Card(
@@ -371,20 +386,25 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         scope.launch {
                                             try {
                                                 val price = item.boxSalePrice
+                                                val requestedQty = quantityText.toLongOrNull()
                                                 val available = database.batchDao().totalRemainingForItem(item.itemId)
                                                 val existing = cart.firstOrNull { it.itemId == item.itemId }
-                                                val nextQty = try { Math.addExact(existing?.qty ?: 0L, 1L) } catch (_: ArithmeticException) { null }
+                                                val nextQty = if (requestedQty != null && requestedQty > 0L) {
+                                                    try { Math.addExact(existing?.qty ?: 0L, requestedQty) } catch (_: ArithmeticException) { null }
+                                                } else null
                                                 when {
+                                                    requestedQty == null || requestedQty <= 0L -> message = "أدخل كمية علب صحيحة."
                                                     price == null || price <= 0L -> message = "سعر بيع العلبة غير محدد للصنف ${item.tradeName}."
                                                     available <= 0L -> message = "لا توجد كمية متاحة من ${item.tradeName}."
                                                     nextQty == null -> message = "تجاوزت كمية الصنف الحد المسموح."
                                                     nextQty > available -> message = "المتاح من ${item.tradeName}: $available علبة."
-                                                    existing == null -> cart = cart + SaleLineDraftV9(item.itemId, 1L, price)
+                                                    existing == null -> cart = cart + SaleLineDraftV9(item.itemId, requestedQty, price)
                                                     else -> cart = cart.map { if (it.itemId == item.itemId) it.copy(qty = nextQty) else it }
                                                 }
-                                                if (price != null && price > 0L && available > 0L && nextQty != null && nextQty <= available) {
+                                                if (requestedQty != null && requestedQty > 0L && price != null && price > 0L && available > 0L && nextQty != null && nextQty <= available) {
                                                     message = "تمت إضافة ${item.tradeName} إلى الفاتورة."
                                                     searchQuery = ""
+                                                    quantityText = "1"
                                                 }
                                             } catch (failure: Exception) { message = failure.message ?: "تعذرت إضافة الصنف." }
                                         }
