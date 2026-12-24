@@ -222,8 +222,8 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 14 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 14")
+                if (opened.version != 15 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 15")
                 }
                 return opened.version
             } catch (failure: Throwable) {
@@ -296,6 +296,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         DatabasePreflightV9.isEmptySchema12(databaseFile) -> 12
                         DatabasePreflightV9.isEmptySchema13(databaseFile) -> 13
                         DatabasePreflightV9.isEmptySchema14(databaseFile) -> 14
+                        DatabasePreflightV9.isEmptySchema15(databaseFile) -> 15
                         else -> null
                     }
                     if (emptySchemaVersion != null) {
