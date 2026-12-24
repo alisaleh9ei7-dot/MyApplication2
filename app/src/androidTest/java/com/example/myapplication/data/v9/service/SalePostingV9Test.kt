@@ -108,6 +108,30 @@ class SalePostingV9Test {
         }
     }
 
+
+    @Test
+    fun purchasedBatchSaleFreezesReferenceCostAtOriginalPurchasePriceIncludingFreeBoxes() = runBlocking {
+        val database=newDatabase()
+        val itemId=database.itemDao().insert(ItemEntity(tradeName="Promotion medicine",createdAt=now))
+        val sql=database.openHelper.writableDatabase
+        sql.execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Test supplier',1,?)",arrayOf(now))
+        sql.execSQL("""INSERT INTO purchase_invoices(purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt)
+            VALUES(1,1,'DRAFT',?,0,0,'purchase-test',?)""",arrayOf(now,now))
+        sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
+            VALUES(1,1,?,1,1,1,100,0,0,1,1,100,50,0)""",arrayOf(itemId))
+        sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable)
+            VALUES(1,?,1,'PURCHASE',1,2,2,0,100,50,0,?,1)""",arrayOf(itemId,now))
+        sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
+            VALUES(?,'PURCHASE',1,?,2,100,'PUR-1')""",arrayOf(now,itemId))
+        sql.execSQL("UPDATE purchase_invoices SET status='CONFIRMED',confirmedAt=?,netTotal=100 WHERE purchaseId=1",arrayOf(now))
+        val saleId=insertPendingSale(database,itemId,"INV-PROMO-1","cart-promo",1,200L,UnitType.BOX)
+        val result=SaleServiceV9(database,FixedAppClock(now,TimeZone.getTimeZone("UTC"))).confirmPendingSale(saleId)
+        assertTrue(result is SaleConfirmationResultV9.Confirmed)
+        sql.query("SELECT costFrozen,referenceCostFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId=?)",arrayOf(saleId.toString())).use{
+            assertTrue(it.moveToFirst());assertEquals(50L,it.getLong(0));assertEquals(100L,it.getLong(1))
+        }
+    }
+
     @Test
     fun rejectsStripSaleWithoutPostingStockOrLedger() = runBlocking {
         val database = newDatabase(installTriggers = false)
