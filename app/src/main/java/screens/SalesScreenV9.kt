@@ -494,24 +494,23 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         var quantityDraft by remember(line.itemId, line.qty) {
                                             mutableStateOf(line.qty.toString())
                                         }
+                                        LaunchedEffect(quantityDraft, line.itemId) {
+                                            val requestedQty = quantityDraft.toLongOrNull()
+                                            if (requestedQty != null && requestedQty > 0L) {
+                                                val available = database.batchDao().totalRemainingForItem(line.itemId)
+                                                if (requestedQty > available) {
+                                                    message = "الكمية المتاحة: $available علبة."
+                                                } else {
+                                                    cart = cart.map {
+                                                        if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
+                                                    }
+                                                }
+                                            }
+                                        }
                                         OutlinedTextField(
                                             value = quantityDraft,
                                             onValueChange = { raw ->
-                                                val cleaned = raw.filter(Char::isDigit).take(9)
-                                                quantityDraft = cleaned
-                                                val requestedQty = cleaned.toLongOrNull()
-                                                if (requestedQty != null && requestedQty > 0L) {
-                                                    scope.launch {
-                                                        val available = database.batchDao().totalRemainingForItem(line.itemId)
-                                                        if (requestedQty > available) {
-                                                            message = "الكمية المتاحة: $available علبة."
-                                                        } else {
-                                                            cart = cart.map {
-                                                                if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
-                                                            }
-                                                        }
-                                                    }
-                                                }
+                                                quantityDraft = raw.filter(Char::isDigit).take(9)
                                             },
                                             modifier = Modifier.width(76.dp),
                                             singleLine = true,
