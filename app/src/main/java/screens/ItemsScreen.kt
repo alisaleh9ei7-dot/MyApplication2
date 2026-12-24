@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -25,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -248,7 +250,20 @@ private fun ItemEditorDialog(
                 OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text("الباركود") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = barcode,
+                    onValueChange = { barcode = it },
+                    label = { Text("الباركود") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        if (barcode.isNotEmpty()) {
+                            IconButton(onClick = { barcode = "" }) {
+                                Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
+                            }
+                        }
+                    }
+                )
                 OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = salePrice, onValueChange = { salePrice = it },
