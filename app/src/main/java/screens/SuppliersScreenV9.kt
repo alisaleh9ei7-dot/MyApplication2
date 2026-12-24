@@ -16,6 +16,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -408,21 +409,38 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("الموردون", style = MaterialTheme.typography.headlineLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("الموردون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "تابع أرصدة الموردين وسجلاتهم، وسجّل الدفعات بوضوح.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
-        OutlinedTextField(
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = MaterialTheme.shapes.large
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("ابحث باسم المورد") }
-        )
+                    label = { Text("ابحث باسم المورد") },
+                    shape = MaterialTheme.shapes.medium
+                )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
             listOf(
                 "ALL" to "الكل",
                 "DUE" to "مستحق",
@@ -436,8 +454,10 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                     Text(
                         if (selectedBalanceFilter == filter) "✓ $label" else label,
                         maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selectedBalanceFilter == filter) FontWeight.Bold else FontWeight.Normal
                     )
+                }
                 }
             }
         }
@@ -463,7 +483,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             SupplierSummaryCard(
                 title = "صافي أرصدة الموردين",
                 value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(netBalance), currencySymbol)}" else "جارٍ الحساب...",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                highlighted = true
             )
         }
         Text(
@@ -480,8 +501,13 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredSuppliers, key = { it.supplierId }) { supplier ->
                     val balance = balances[supplier.supplierId]
-                    Card(onClick = { historySupplier = supplier }) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Card(
+                        onClick = { historySupplier = supplier },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(supplier.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -561,17 +587,35 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
 
 
 @Composable
-private fun SupplierSummaryCard(title: String, value: String, modifier: Modifier = Modifier) {
+private fun SupplierSummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
+) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant
+        ),
+        shape = MaterialTheme.shapes.medium
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
