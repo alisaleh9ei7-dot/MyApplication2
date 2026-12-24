@@ -213,7 +213,8 @@ class PurchaseDraftAndSupplierSetupV9Test {
         assertEquals(1L, line.freeQty)
         assertEquals(2_000L, line.lineTotal)
         assertEquals(1L, line.baseUnitsPerBox)
-        assertEquals(50_000L, database.itemDao().getById(itemId)!!.boxSalePrice)
+        assertEquals(50_000L, line.proposedBoxSalePrice)
+        assertEquals(null, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         assertEquals(
             PurchaseDraftResultV9.DuplicateItem,
@@ -235,7 +236,8 @@ class PurchaseDraftAndSupplierSetupV9Test {
         assertEquals(3L, updated.paidQty)
         assertEquals(2L, updated.freeQty)
         assertEquals(2_100L, updated.lineTotal)
-        assertEquals(75_000L, database.itemDao().getById(itemId)!!.boxSalePrice)
+        assertEquals(75_000L, updated.proposedBoxSalePrice)
+        assertEquals(null, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         // A draft must not affect stock or the supplier ledger before confirmation.
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
@@ -332,7 +334,8 @@ class PurchaseDraftAndSupplierSetupV9Test {
                 PurchaseLineDraftV9(itemId, paidBoxes = 1, unitPurchasePrice = 100L, boxSalePrice = 12_345L)
             )
         )
-        assertEquals(12_345L, database.itemDao().getById(itemId)!!.boxSalePrice)
+        assertEquals(12_345L, database.purchaseDao().linesFor(created.purchaseId).single().proposedBoxSalePrice)
+        assertEquals(null, database.itemDao().getById(itemId)!!.boxSalePrice)
         assertEquals(1L, scalar(database, "SELECT COUNT(*) FROM purchase_lines"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM batches"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM stock_movements"))
