@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 16,
-    "identityHash": "PENDING_ROOM_KSP_SCHEMA_16_HASH",
+    "identityHash": "53ea5d4aa07007984392d7ec0533b757",
     "entities": [
       {
         "tableName": "items",
@@ -2059,7 +2059,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '08598e14360bf105ba72d70b2f9d23a8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '53ea5d4aa07007984392d7ec0533b757')"
     ]
   }
 }
