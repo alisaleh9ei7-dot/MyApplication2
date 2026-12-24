@@ -633,7 +633,10 @@ private fun PurchaseLineDialog(
     var lastPurchasePriceHint by remember { mutableStateOf<String?>(null) }
     var salePrice by remember(initialLine) {
         mutableStateOf(
-            initialLine?.let { line -> items.firstOrNull { it.itemId == line.itemId }?.boxSalePrice?.let { Money.format(it) } }.orEmpty()
+            initialLine?.let { line ->
+                (line.proposedBoxSalePrice ?: items.firstOrNull { it.itemId == line.itemId }?.boxSalePrice)
+                    ?.let { Money.format(it) }
+            }.orEmpty()
         )
     }
     val lookupScope = rememberCoroutineScope()
