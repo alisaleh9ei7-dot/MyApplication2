@@ -37,6 +37,13 @@ interface PurchaseDaoV9 {
     @Query("SELECT * FROM purchase_lines WHERE purchaseId = :purchaseId ORDER BY lineId")
     suspend fun linesFor(purchaseId: Long): List<PurchaseLineEntity>
 
+    @Query("""SELECT pl.unitPurchasePrice FROM batches b
+        INNER JOIN purchase_lines pl ON pl.lineId = b.purchaseLineId
+        INNER JOIN purchase_invoices pi ON pi.purchaseId = pl.purchaseId
+        WHERE b.batchId = :batchId AND b.source = 'PURCHASE' AND pi.status = 'CONFIRMED'
+        LIMIT 1""")
+    suspend fun unitPurchasePriceForBatch(batchId: Long): Long?
+
     @Query("""UPDATE purchase_lines SET paidQty = :paidBoxes, freeQty = :freeBoxes,
         paidBoxes = :paidBoxes, freeBoxes = :freeBoxes,
         unitPurchasePrice = :unitPurchasePrice, lineTotal = :lineTotal,
