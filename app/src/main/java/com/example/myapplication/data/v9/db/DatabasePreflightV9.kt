@@ -20,6 +20,8 @@ object DatabasePreflightV9 {
     private const val SCHEMA_14_IDENTITY_HASH = "08598e14360bf105ba72d70b2f9d23a8"
     // Schema 15 changes expiry values only; Room entity structure and identity hash are unchanged.
     private const val SCHEMA_15_IDENTITY_HASH = SCHEMA_14_IDENTITY_HASH
+    // Replace with the exact Room KSP identityHash for schema 16 before installation.
+    private const val SCHEMA_16_IDENTITY_HASH = "PENDING_ROOM_KSP_SCHEMA_16_HASH"
 
     private val requiredTables = setOf(
         "items",
@@ -125,6 +127,7 @@ object DatabasePreflightV9 {
     fun isEmptySchema14(file: File): Boolean = isEmptySchema(file, 14)
 
     fun isEmptySchema15(file: File): Boolean = isEmptySchema(file, 15)
+    fun isEmptySchema16(file: File): Boolean = isEmptySchema(file, 16)
 
     private fun isEmptySchema(file: File, expectedVersion: Int): Boolean {
         val expectedHash = identityHashFor(expectedVersion) ?: return false
@@ -157,6 +160,7 @@ object DatabasePreflightV9 {
         13 -> SCHEMA_13_IDENTITY_HASH
         14 -> SCHEMA_14_IDENTITY_HASH.takeUnless { it == "PENDING_ROOM_KSP_SCHEMA_14_HASH" }
         15 -> SCHEMA_15_IDENTITY_HASH
+        16 -> SCHEMA_16_IDENTITY_HASH.takeUnless { it == "PENDING_ROOM_KSP_SCHEMA_16_HASH" }
         else -> null
     }
 
