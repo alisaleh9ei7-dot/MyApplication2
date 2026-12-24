@@ -255,8 +255,25 @@ fun SettingsScreenV9(
         Card {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("التنبيهات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(lowStockThreshold, { lowStockThreshold = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(), label = { Text("حد النواقص الافتراضي") }, singleLine = true)
-                OutlinedTextField(expiryAlertDays, { expiryAlertDays = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(), label = { Text("تنبيه الصلاحية بالأيام") }, singleLine = true)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        lowStockThreshold,
+                        { lowStockThreshold = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("حد النواقص الافتراضي") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        expiryAlertDays,
+                        { expiryAlertDays = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("تنبيه الصلاحية بالأيام") },
+                        singleLine = true
+                    )
+                }
             }
         }
         Button(
