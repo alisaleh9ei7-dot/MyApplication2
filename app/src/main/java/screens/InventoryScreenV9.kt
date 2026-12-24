@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,7 +84,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
     var openingQty by rememberSaveable { mutableStateOf("1") }
     var openingCost by rememberSaveable { mutableStateOf("") }
-    var openingExpiry by rememberSaveable { mutableStateOf("") }
+    var openingExpiry by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     var openingNote by rememberSaveable { mutableStateOf("") }
 
     var showStockOutPicker by rememberSaveable { mutableStateOf(false) }
@@ -180,12 +182,16 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedTextField(
                         value = openingExpiry,
                         onValueChange = { value ->
-                            val digits = value.filter(Char::isDigit).take(6)
-                            openingExpiry = if (digits.length > 2) {
+                            val digitsBeforeCursor = value.text.take(value.selection.start).count(Char::isDigit)
+                            val digits = value.text.filter(Char::isDigit).take(6)
+                            val formatted = if (digits.length > 2) {
                                 "${digits.take(2)}/${digits.drop(2)}"
                             } else {
                                 digits
                             }
+                            val cursor = (digitsBeforeCursor + if (digitsBeforeCursor > 2) 1 else 0)
+                                .coerceIn(0, formatted.length)
+                            openingExpiry = TextFieldValue(formatted, TextRange(cursor))
                         },
                         label = { Text("الصلاحية MM/YYYY (إن وجدت)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -202,9 +208,9 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 TextButton(enabled = !busy, onClick = {
                     val qty = openingQty.toLongOrNull()
                     val cost = Money.parse(openingCost)
-                    val expiry = if (openingExpiry.isBlank()) null else ExpiryDatePolicy.parseExpiryDateToEpochDay(openingExpiry)
+                    val expiry = if (openingExpiry.text.isBlank()) null else ExpiryDatePolicy.parseExpiryDateToEpochDay(openingExpiry.text)
                     if (qty == null || qty <= 0L || cost == null || cost < 0L ||
-                        (openingExpiry.isNotBlank() && expiry == null)
+                        (openingExpiry.text.isNotBlank() && expiry == null)
                     ) {
                         message = "تحقق من الكمية والتكلفة وتاريخ الصلاحية."
                         return@TextButton
@@ -225,7 +231,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     openingItem = null
                                     openingQty = "1"
                                     openingCost = ""
-                                    openingExpiry = ""
+                                    openingExpiry = TextFieldValue("")
                                     openingNote = ""
                                 }
                                 else -> message = "تعذر تسجيل الرصيد الافتتاحي: تحقق من الصنف والكمية والتكلفة والصلاحية."
