@@ -97,12 +97,17 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
         .fold(BigInteger.ZERO) { total, invoice -> total.add(BigInteger.valueOf(invoice.netTotal)) }
     val todaySalesTotalFitsLong = todaySalesTotal <= BigInteger.valueOf(Long.MAX_VALUE)
     val todayConfirmedCount = todayInvoices.count { it.status == SaleStatus.CONFIRMED }
-    val sourceInvoices = if (todayOnly) todayInvoices else invoices
-    val filteredInvoices = sourceInvoices.filter { invoice ->
-        val query = searchQuery.trim()
+    val query = searchQuery.trim()
+    val matchesSearch: (SalesInvoiceEntity) -> Boolean = { invoice ->
         query.isEmpty() || invoice.displayNo.contains(query, ignoreCase = true) ||
             (invoice.customerName?.contains(query, ignoreCase = true) == true)
     }
+    val pendingInvoices = invoices.filter {
+        it.status == SaleStatus.PENDING && matchesSearch(it)
+    }
+    val sourceInvoices = (if (todayOnly) todayInvoices else invoices)
+        .filter { it.status != SaleStatus.PENDING }
+    val filteredInvoices = sourceInvoices.filter(matchesSearch)
 
     if (detailInvoice != null) {
         AlertDialog(
@@ -242,6 +247,71 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             label = { Text("بحث برقم الفاتورة أو اسم الزبون") }
         )
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        if (pendingInvoices.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "الفواتير المعلّقة (${pendingInvoices.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 280.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(pendingInvoices, key = { it.saleId }) { invoice ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(invoice.displayNo, fontWeight = FontWeight.Bold)
+                                    Text("معلّقة", color = MaterialTheme.colorScheme.error)
+                                }
+                                Text(invoice.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}",
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Button(enabled = !busy, onClick = {
+                                    busy = true
+                                    message = null
+                                    scope.launch {
+                                        try {
+                                            when (val result = SaleServiceV9(database).confirmPendingSale(invoice.saleId)) {
+                                                is SaleConfirmationResultV9.Confirmed,
+                                                SaleConfirmationResultV9.AlreadyConfirmed ->
+                                                    message = "تم تأكيد الفاتورة ${invoice.displayNo}."
+                                                is SaleConfirmationResultV9.InsufficientStock ->
+                                                    message = "المخزون غير كافٍ؛ المتاح ${result.availableBaseQty} علبة."
+                                                is SaleConfirmationResultV9.ItemUnavailable ->
+                                                    message = "الصنف رقم ${result.itemId} غير متاح للبيع."
+                                                else ->
+                                                    message = "تعذر تأكيد الفاتورة المعلّقة: ${result::class.simpleName}"
+                                            }
+                                        } catch (failure: Exception) {
+                                            message = failure.message ?: "حدث خطأ أثناء تأكيد الفاتورة."
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }) {
+                                    Text(if (busy) "جارٍ التأكيد..." else "إعادة محاولة تأكيد البيع")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (invoices.isEmpty() && !todayOnly) {
             Text("لا توجد فواتير مبيعات في قاعدة V9.")
         } else if (filteredInvoices.isEmpty()) {
@@ -249,6 +319,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 when {
                     searchQuery.isNotBlank() -> "لا توجد فواتير مطابقة للبحث."
                     todayOnly -> "لا توجد فواتير مؤكدة اليوم."
+                    pendingInvoices.isNotEmpty() -> "لا توجد فواتير أخرى للعرض."
                     else -> "لا توجد فواتير مبيعات في قاعدة V9."
                 }
             )
