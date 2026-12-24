@@ -64,6 +64,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var filterEndDate by rememberSaveable { mutableStateOf<Long?>(null) }
     var showFilterStartPicker by remember { mutableStateOf(false) }
     var showFilterEndPicker by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     val zone = ZoneId.systemDefault()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
@@ -250,43 +251,57 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             }
         ) { Text("حفظ المصروف") }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("بحث في التصنيف أو الوصف") }
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
                 modifier = Modifier.weight(1f),
-                onClick = {
-                    filterStartPickerState.selectedDateMillis =
-                        (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                    showFilterStartPicker = true
-                }
-            ) {
+                singleLine = true,
+                label = { Text("بحث في المصاريف") }
+            )
+            OutlinedButton(onClick = { showFilters = !showFilters }) {
                 Text(
-                    filterStartDate?.let {
-                        "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                            .withZone(zone).format(Instant.ofEpochMilli(it))
-                    } ?: "من تاريخ"
+                    if (showFilters) "إخفاء الفلاتر"
+                    else "الفلاتر" + if (filterStartDate != null || filterEndDate != null) " • نشطة" else ""
                 )
             }
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    filterEndPickerState.selectedDateMillis =
-                        (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                    showFilterEndPicker = true
+        }
+        if (showFilters) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterStartPickerState.selectedDateMillis =
+                            (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                        showFilterStartPicker = true
+                    }
+                ) {
+                    Text(
+                        filterStartDate?.let {
+                            "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                .withZone(zone).format(Instant.ofEpochMilli(it))
+                        } ?: "من تاريخ"
+                    )
                 }
-            ) {
-                Text(
-                    filterEndDate?.let {
-                        "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                            .withZone(zone).format(Instant.ofEpochMilli(it))
-                    } ?: "إلى تاريخ"
-                )
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterEndPickerState.selectedDateMillis =
+                            (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                        showFilterEndPicker = true
+                    }
+                ) {
+                    Text(
+                        filterEndDate?.let {
+                            "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                .withZone(zone).format(Instant.ofEpochMilli(it))
+                        } ?: "إلى تاريخ"
+                    )
+                }
             }
         }
         Row(
