@@ -21,7 +21,7 @@ object DatabasePreflightV9 {
     // Schema 15 changes expiry values only; Room entity structure and identity hash are unchanged.
     private const val SCHEMA_15_IDENTITY_HASH = SCHEMA_14_IDENTITY_HASH
     // Replace with the exact Room KSP identityHash for schema 16 before installation.
-    private const val SCHEMA_16_IDENTITY_HASH = "PENDING_ROOM_KSP_SCHEMA_16_HASH"
+    private const val SCHEMA_16_IDENTITY_HASH = "53ea5d4aa07007984392d7ec0533b757"
 
     private val requiredTables = setOf(
         "items",
