@@ -553,6 +553,23 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                                 Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
                                                             }
                                                         }
+                                                        TextButton(
+                                                            enabled = !busy && batch.qtyRemaining > 0L,
+                                                            onClick = {
+                                                                val selected = batches.firstOrNull { it.batchId == batch.batchId }
+                                                                if (selected != null) {
+                                                                    selectedBatch = selected
+                                                                    stockOutQty = "1"
+                                                                    stockOutReason = StockOutReasonV9.DAMAGED.name
+                                                                    stockOutNote = ""
+                                                                    message = null
+                                                                    showStockOutForm = true
+                                                                }
+                                                            },
+                                                            modifier = Modifier.align(Alignment.End)
+                                                        ) {
+                                                            Text("شطب من هذه الدفعة")
+                                                        }
                                                     }
                                                 }
                                             }
