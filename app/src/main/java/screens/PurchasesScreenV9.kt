@@ -87,24 +87,16 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val totalLabel = runCatching { formatCurrencyV9(total.longValueExact(), currencySymbol) }.getOrElse { "تجاوز الحد المسموح" }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("المشتريات", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "تسجيل فواتير التوريد وإضافة الأصناف إلى المخزون",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text("المشتريات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
         Card(
             shape = MaterialTheme.shapes.medium,
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("① بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 var supplierExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded = supplierExpanded, onExpandedChange = { supplierExpanded = it }) {
                     OutlinedTextField(
@@ -122,10 +114,10 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                 }
-                TextButton(onClick = { showSupplierDialog = true }) { Text("إضافة مورد جديد") }
+                TextButton(onClick = { showSupplierDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("مورد +") }
                 OutlinedTextField(
                     value = invoiceNo, onValueChange = { invoiceNo = it },
-                    label = { Text("رقم فاتورة المورد (اختياري)") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    label = { Text("رقم الفاتورة") }, modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
                 Button(
                     enabled = !busy && selectedSupplierId != null,
@@ -154,8 +146,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("② مسودة الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     var draftExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = draftExpanded, onExpandedChange = { draftExpanded = it }) {
                         OutlinedTextField(
@@ -203,7 +194,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 ListItem(
                                 headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium) },
                                 supportingContent = {
-                                    Text("مدفوع: ${line.paidBoxes} علبة | مجاني: ${line.freeBoxes} علبة\nشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)} | بيع: ${item?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"} | الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}")
+                                    Text("مدفوع ${line.paidBoxes} • مجاني ${line.freeBoxes} | شراء ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)} | الإجمالي ${formatCurrencyV9(line.lineTotal, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
                                 },
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,8 +233,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("مدفوع: $paidBoxesTotal علبة", style = MaterialTheme.typography.bodyMedium)
-                                    Text("مجاني: $freeBoxesTotal علبة", style = MaterialTheme.typography.bodyMedium)
+                                    Text("مدفوع $paidBoxesTotal", style = MaterialTheme.typography.bodySmall)
+                                    Text("مجاني $freeBoxesTotal", style = MaterialTheme.typography.bodySmall)
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 Row(
@@ -252,11 +243,11 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("إجمالي المخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("المخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text("$totalBoxes علبة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                     }
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("إجمالي الفاتورة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("الفاتورة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(totalLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -266,7 +257,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             value = paidAmountText,
                             onValueChange = { paidAmountText = it },
                             label = { Text("المبلغ المدفوع الآن (اختياري)") },
-                            supportingText = { Text("اتركه 0 إن لم تدفع الآن. الزيادة تُسجّل رصيداً لك لدى المورد.") },
+                            supportingText = null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
