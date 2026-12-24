@@ -38,7 +38,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -265,7 +265,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 15 || !hasValidMarker(marker, opened.version)) {
+                if (opened.version != 16 || !hasValidMarker(marker, opened.version)) {
                     throw safeMode("restored database did not complete verified migration to schema 15")
                 }
                 return opened.version
@@ -457,7 +457,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
-                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim(), markerContent(15).trim())
+                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim(), markerContent(15).trim(), markerContent(16).trim())
         } catch (_: Exception) {
             false
         }
