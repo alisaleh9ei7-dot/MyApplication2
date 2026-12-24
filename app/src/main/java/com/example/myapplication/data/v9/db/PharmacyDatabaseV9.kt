@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
+import java.math.BigInteger
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -147,6 +148,48 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+
+        /** Schema 16 freezes reference COGS on each posted sale allocation. */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE sale_allocations ADD COLUMN referenceCostFrozen INTEGER NOT NULL DEFAULT 0")
+                data class Row(val id: Long, val qty: Long, val actual: Long, val source: String?, val price: Long?)
+                val rows = mutableListOf<Row>()
+                database.query(
+                    """SELECT a.allocId,a.qtyBase,a.costFrozen,b.source,p.unitPurchasePrice
+                       FROM sale_allocations a LEFT JOIN batches b ON b.batchId=a.batchId
+                       LEFT JOIN purchase_lines p ON p.lineId=b.purchaseLineId ORDER BY a.allocId"""
+                ).use { cur ->
+                    val id=cur.getColumnIndexOrThrow("allocId")
+                    val qty=cur.getColumnIndexOrThrow("qtyBase")
+                    val actual=cur.getColumnIndexOrThrow("costFrozen")
+                    val source=cur.getColumnIndexOrThrow("source")
+                    val price=cur.getColumnIndexOrThrow("unitPurchasePrice")
+                    while(cur.moveToNext()) rows += Row(cur.getLong(id),cur.getLong(qty),cur.getLong(actual),
+                        if(cur.isNull(source)) null else cur.getString(source),
+                        if(cur.isNull(price)) null else cur.getLong(price))
+                }
+                val max=BigInteger.valueOf(Long.MAX_VALUE)
+                rows.forEach { row ->
+                    if(row.qty<=0L || row.actual<0L) throw IllegalStateException("Invalid legacy sale allocation ${row.id}")
+                    val reference=when(row.source) {
+                        "PURCHASE" -> {
+                            val price=row.price ?: throw IllegalStateException("Missing purchase price for allocation ${row.id}")
+                            if(price<0L) throw IllegalStateException("Negative purchase price for allocation ${row.id}")
+                            val value=BigInteger.valueOf(price).multiply(BigInteger.valueOf(row.qty))
+                            if(value>max) throw IllegalStateException("Reference cost overflow for allocation ${row.id}")
+                            value.longValueExact()
+                        }
+                        "OPENING" -> row.actual
+                        else -> throw IllegalStateException("Unsupported batch source for allocation ${row.id}")
+                    }
+                    database.execSQL("UPDATE sale_allocations SET referenceCostFrozen=? WHERE allocId=?",arrayOf(reference,row.id))
+                }
+                val count=database.query("SELECT COUNT(*) FROM sale_allocations").use { if(it.moveToFirst()) it.getLong(0) else -1L }
+                if(count!=rows.size.toLong()) throw IllegalStateException("Schema 16 allocation backfill was incomplete")
+            }
+        }
+
         private const val MARKER_NAME = "pharmacy_v9.ok"
 
         @Volatile
@@ -217,7 +260,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .addCallback(callback)
                 .build()
             try {
@@ -324,7 +367,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 context,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .addCallback(callback)
                 .build()
 
