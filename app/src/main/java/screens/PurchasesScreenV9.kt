@@ -113,13 +113,22 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text("المشتريات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("المشتريات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "تسجيل فواتير الموردين وإضافة الأصناف إلى المخزون",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Card(
-            shape = MaterialTheme.shapes.medium,
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -200,17 +209,18 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("إنشاء مسودة شراء") }
+                ) { Text("إنشاء مسودة شراء", style = MaterialTheme.typography.titleSmall) }
             }
         }
 
         if (drafts.isNotEmpty()) {
             Card(
-                shape = MaterialTheme.shapes.medium,
-                
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("تفاصيل مسودة الشراء", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     var draftExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = draftExpanded, onExpandedChange = { draftExpanded = it }) {
                         OutlinedTextField(
@@ -282,7 +292,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             val item = items.firstOrNull { it.itemId == line.itemId }
                             Card(
                                 shape = MaterialTheme.shapes.small,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
                                 ListItem(
                                 headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium) },
@@ -314,19 +325,42 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 )
                             }
                         }
-                        Card(
-                            shape = MaterialTheme.shapes.small,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("مدفوع $paidBoxesTotal", style = MaterialTheme.typography.labelSmall)
-                                Text("مجاني $freeBoxesTotal", style = MaterialTheme.typography.labelSmall)
-                                Text("مخزون $totalBoxes", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text(totalLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("الكمية المدفوعة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text(paidBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("الكمية المجانية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text(freeBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("إجمالي العلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Text(totalBoxes.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("إجمالي قيمة الفاتورة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(
+                                        totalLabel,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                         Row(
