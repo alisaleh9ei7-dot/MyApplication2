@@ -216,6 +216,8 @@ class PharmacyDatabaseV9MigrationTest {
                 VALUES(1,1,1,'BOX',2,1,2,100,0,200),(2,2,2,'BOX',1,1,1,100,0,100)""")
             execSQL("""INSERT INTO sale_allocations(allocId,lineId,batchId,qtyBase,revenueFrozen,costFrozen)
                 VALUES(1,1,1,2,200,50),(2,2,2,1,100,40)""")
+            execSQL("""CREATE TRIGGER trg_v9_allocations_no_update BEFORE UPDATE ON sale_allocations
+                BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_ALLOCATION_IMMUTABLE'); END""")
             close()
         }
         val migrated=helper.runMigrationsAndValidate(testDb,16,true,PharmacyDatabaseV9.MIGRATION_15_16)
