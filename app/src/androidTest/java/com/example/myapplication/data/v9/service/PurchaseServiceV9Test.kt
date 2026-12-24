@@ -97,6 +97,40 @@ class PurchaseServiceV9Test {
     }
 
     @Test
+    fun confirmationRejectsFreeBoxesWithoutReferencePurchasePrice() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = false)
+        val invalidLine = purchaseLine(0, itemId).copy(
+            paidBoxes = 0L,
+            freeBoxes = 1L,
+            unitPurchasePrice = 0L
+        )
+        val purchaseId = insertDraft(database, supplierId, listOf(invalidLine))
+
+        val result = PurchaseServiceV9(
+            database,
+            FixedAppClock(1_800_000_000_000L)
+        ).confirmDraftPurchase(purchaseId)
+
+        assertEquals(PurchaseConfirmationResultV9.InvalidPurchaseLine, result)
+        val sql = database.openHelper.writableDatabase
+        sql.query("SELECT COUNT(*) FROM batches").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT COUNT(*) FROM stock_movements").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT status, confirmedAt FROM purchase_invoices WHERE purchaseId = $purchaseId").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("DRAFT", c.getString(0))
+            assertTrue(c.isNull(1))
+        }
+    }
+
+    @Test
     fun recordsPurchasePaymentAndAllowsSupplierCreditWithoutDuplicates() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
