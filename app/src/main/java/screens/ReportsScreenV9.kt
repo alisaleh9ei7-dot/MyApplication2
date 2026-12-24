@@ -46,6 +46,7 @@ import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
 import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
 import com.example.myapplication.data.v9.dao.MonthlySummaryReportV9
+import com.example.myapplication.data.v9.dao.MonthlyProfitReportV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
 import java.time.LocalDate
@@ -122,6 +123,11 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
         runCatching { YearMonth.parse(selectedSummaryMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) }
     }
     var monthlySummary by remember { mutableStateOf<MonthlySummaryReportV9?>(null) }
+    var selectedProfitMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
+    val selectedProfitMonth = remember(selectedProfitMonthText) { runCatching { YearMonth.parse(selectedProfitMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) } }
+    var monthlyProfit by remember { mutableStateOf<MonthlyProfitReportV9?>(null) }
+    var profitLoading by remember { mutableStateOf(false) }
+    var profitError by remember { mutableStateOf<String?>(null) }
     var summaryLoading by remember { mutableStateOf(false) }
     var summaryError by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<V9ReportsData?>(null) }
@@ -151,6 +157,18 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
         } finally {
             summaryLoading = false
         }
+    }
+
+    LaunchedEffect(database, selectedProfitMonthText, refresh) {
+        profitLoading=true
+        try {
+            val zone=ZoneId.systemDefault()
+            val from=selectedProfitMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val to=selectedProfitMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            monthlyProfit=database.reportDao().monthlyProfitSummary(from,to)
+            profitError=null
+        } catch(failure:Exception) { profitError=failure.message ?: "تعذر تحميل تقرير الأرباح." }
+        finally { profitLoading=false }
     }
 
     LaunchedEffect(database, selectedMovementMonthText, refresh) {
@@ -201,7 +219,8 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
             "مبيعات اليوم",
             "حركة الأصناف",
             "الملخص الشهري",
-            "الأكثر مبيعاً"
+            "الأكثر مبيعاً",
+            "الأرباح"
         )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -273,7 +292,7 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() },
                     onCurrentMonth = { selectedSummaryMonthText = YearMonth.now(ZoneId.systemDefault()).toString() }
                 )
-                else -> TopSellingItemsReportV9(
+                6 -> TopSellingItemsReportV9(
                     rows = topSellingRows,
                     month = selectedTopSellingMonth,
                     loading = topSellingLoading,
@@ -287,6 +306,13 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     onCurrentMonth = {
                         selectedTopSellingMonthText = YearMonth.now(ZoneId.systemDefault()).toString()
                     }
+                )
+                7 -> MonthlyProfitReportV9Screen(
+                    month=selectedProfitMonth, summary=monthlyProfit, loading=profitLoading,
+                    error=profitError, currencySymbol=currencySymbol,
+                    onPreviousMonth={selectedProfitMonthText=selectedProfitMonth.minusMonths(1).toString()},
+                    onNextMonth={selectedProfitMonthText=selectedProfitMonth.plusMonths(1).toString()},
+                    onCurrentMonth={selectedProfitMonthText=YearMonth.now(ZoneId.systemDefault()).toString()}
                 )
             }
         }
@@ -341,6 +367,52 @@ private fun MonthlySummaryReportV9Screen(
         }
     }
 }
+
+@Composable
+private fun MonthlyProfitReportV9Screen(
+    month:YearMonth, summary:MonthlyProfitReportV9?, loading:Boolean, error:String?,
+    currencySymbol:String, onPreviousMonth:()->Unit, onNextMonth:()->Unit, onCurrentMonth:()->Unit
+) {
+    val netSales=remember(summary){summary?.let{BigInteger.valueOf(it.salesTotal).subtract(BigInteger.valueOf(it.cancellationsTotal))}?:BigInteger.ZERO}
+    val reference=BigInteger.valueOf(summary?.referenceCostOfSales?:0L)
+    val actual=BigInteger.valueOf(summary?.actualCostOfSales?:0L)
+    val basic=netSales.subtract(reference)
+    val promotion=reference.subtract(actual)
+    val finalProfit=netSales.subtract(actual)
+    fun money(v:BigInteger)=if(v>=BigInteger.valueOf(Long.MIN_VALUE)&&v<=BigInteger.valueOf(Long.MAX_VALUE))formatCurrencyV9(v.toLong(),currencySymbol) else "—"
+    Column(modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            TextButton(onClick=onPreviousMonth){Text("الشهر السابق")}
+            Text(month.toString(),fontWeight=FontWeight.Bold)
+            TextButton(onClick=onNextMonth){Text("الشهر التالي")}
+        }
+        TextButton(onClick=onCurrentMonth){Text("هذا الشهر")}
+        error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
+        if(loading) androidx.compose.material3.CircularProgressIndicator()
+        else if(summary!=null&&error==null) LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            item{ReportCardV9{
+                Text("حساب الربح الشهري",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text("المبيعات المؤكدة: ${money(BigInteger.valueOf(summary.salesTotal))}")
+                Text("عدد الفواتير: ${summary.salesCount}",style=MaterialTheme.typography.bodySmall)
+                Text("إلغاءات الفواتير: ${money(BigInteger.valueOf(summary.cancellationsTotal))}")
+                Text("عدد الإلغاءات: ${summary.cancellationCount}",style=MaterialTheme.typography.bodySmall)
+                Text("صافي المبيعات: ${money(netSales)}",fontWeight=FontWeight.SemiBold)
+                Text("تكلفة المبيعات المرجعية: ${money(reference)}")
+                Text("الربح الأساسي: ${money(basic)}",fontWeight=FontWeight.SemiBold)
+                Text("أثر العرض المحقق: ${money(promotion)}")
+                Text("التكلفة الفعلية للمبيعات: ${money(actual)}")
+                Text("الربح النهائي: ${money(finalProfit)}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            }}
+            item{ReportCardV9{
+                Text("بنود مستقلة",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text("خسائر الشطب بالتكلفة الفعلية: ${money(BigInteger.valueOf(summary.writeOffLoss))}")
+                Text("المصاريف: ${money(BigInteger.valueOf(summary.expensesTotal))}")
+                Text("لا تُخصم خسائر الشطب أو المصاريف مرة ثانية من الربح النهائي.")
+            }}
+        }
+    }
+}
+
 @Composable
 private fun TopSellingItemsReportV9(
     rows: List<ItemMovementReportRowV9>,
