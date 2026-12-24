@@ -236,21 +236,14 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         ) {
                             Column(
                                 Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("ملخص كميات الفاتورة", fontWeight = FontWeight.Bold)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("الكمية المدفوعة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("$paidBoxesTotal علبة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("الكمية المجانية", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("$freeBoxesTotal علبة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    }
+                                    Text("مدفوع: $paidBoxesTotal علبة", style = MaterialTheme.typography.bodyMedium)
+                                    Text("مجاني: $freeBoxesTotal علبة", style = MaterialTheme.typography.bodyMedium)
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 Row(
@@ -258,29 +251,22 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("إجمالي ما سيدخل المخزون", fontWeight = FontWeight.Bold)
-                                    Text("$totalBoxes علبة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("إجمالي المخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("$totalBoxes علبة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("إجمالي الفاتورة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(totalLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                            }
-                        }
-                        Card(
-                            shape = MaterialTheme.shapes.small,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("إجمالي الفاتورة", fontWeight = FontWeight.Bold)
-                                Text(totalLabel, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             }
                         }
                         OutlinedTextField(
                             value = paidAmountText,
                             onValueChange = { paidAmountText = it },
                             label = { Text("المبلغ المدفوع الآن (اختياري)") },
-                            supportingText = { Text("اتركه 0 إذا لم تدفع الآن. يمكن أن يزيد عن إجمالي الفاتورة ويُسجّل الفرق رصيداً دائناً لك لدى المورد.") },
+                            supportingText = { Text("اتركه 0 إن لم تدفع الآن. الزيادة تُسجّل رصيداً لك لدى المورد.") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
