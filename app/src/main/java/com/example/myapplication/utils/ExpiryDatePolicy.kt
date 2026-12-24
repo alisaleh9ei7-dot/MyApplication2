@@ -45,16 +45,23 @@ object ExpiryDatePolicy {
     private const val MILLIS_PER_DAY = 86_400_000L
 
     private val expiryDateFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
+        DateTimeFormatter.ofPattern("MM/uuuu", Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT)
 
-    /** Formats a stored epoch-day expiry date for display and manual entry. */
+    /** Formats a stored epoch-day expiry date as MM/YYYY for display and manual entry. */
     fun formatEpochDay(epochDay: Long): String =
         LocalDate.ofEpochDay(epochDay).format(expiryDateFormatter)
 
-    /** Parses the user-facing DD/MM/YYYY expiry date into the stored epoch-day unit. */
+    /** Parses MM/YYYY and stores the final calendar day of that month as epoch-day. */
     fun parseExpiryDateToEpochDay(value: String): Long? =
-        runCatching { LocalDate.parse(value.trim(), expiryDateFormatter).toEpochDay() }.getOrNull()
+        runCatching {
+            val month = LocalDate.parse(
+                "01/${value.trim()}",
+                DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
+                    .withResolverStyle(ResolverStyle.STRICT)
+            )
+            month.withDayOfMonth(month.lengthOfMonth()).toEpochDay()
+        }.getOrNull()
 
     fun addDays(dateKey: Long, days: Int): Long {
         return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
