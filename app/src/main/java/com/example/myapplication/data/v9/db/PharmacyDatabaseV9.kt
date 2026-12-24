@@ -37,7 +37,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -118,6 +118,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Draft sale-price proposals are nullable; existing lines have no pending change.
+                database.execSQL("ALTER TABLE purchase_lines ADD COLUMN proposedBoxSalePrice INTEGER")
+            }
+        }
+
         private const val MARKER_NAME = "pharmacy_v9.ok"
 
         @Volatile
@@ -188,13 +195,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                 .addCallback(callback)
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 13 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 13")
+                if (opened.version != 14 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 14")
                 }
                 return opened.version
             } catch (failure: Throwable) {
@@ -266,6 +273,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         DatabasePreflightV9.isEmptySchema11(databaseFile) -> 11
                         DatabasePreflightV9.isEmptySchema12(databaseFile) -> 12
                         DatabasePreflightV9.isEmptySchema13(databaseFile) -> 13
+                        DatabasePreflightV9.isEmptySchema14(databaseFile) -> 14
                         else -> null
                     }
                     if (emptySchemaVersion != null) {
@@ -383,7 +391,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
-                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim())
+                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim())
         } catch (_: Exception) {
             false
         }
