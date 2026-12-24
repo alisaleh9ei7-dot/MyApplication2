@@ -196,4 +196,34 @@ class PharmacyDatabaseV9MigrationTest {
         }
     }
 
+
+    @Test
+    fun migration15To16FreezesReferenceCostForPurchasedAndOpeningAllocations() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb,15).apply {
+            execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Supplier',1,1)")
+            execSQL("""INSERT INTO items(itemId,tradeName,activeIngredient,strength,dosageForm,company,category,requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry)
+                VALUES(1,'Purchased item','','','','','',0,0,1,1,0),(2,'Opening item','','','','','',0,0,1,1,0)""")
+            execSQL("""INSERT INTO purchase_invoices(purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt)
+                VALUES(1,1,'CONFIRMED',1,0,100,'purchase-1',1,1)""")
+            execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
+                VALUES(1,1,1,1,1,1,100,0,0,1,1,100,50,0)""")
+            execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable)
+                VALUES(1,1,1,'PURCHASE',1,2,1,0,50,50,0,1,1),(2,2,1,'OPENING',NULL,2,1,0,80,40,0,1,1)""")
+            execSQL("""INSERT INTO sales_invoices(saleId,displayNo,status,confirmedAt,grossTotal,discountTotal,netTotal,cartUuid)
+                VALUES(1,'INV-1','CONFIRMED',10,200,0,200,'cart-1'),(2,'INV-2','CONFIRMED',11,100,0,100,'cart-2')""")
+            execSQL("""INSERT INTO sales_lines(lineId,saleId,itemId,unitType,qty,stripsPerBoxFrozen,baseQty,unitPrice,lineDiscount,lineTotal)
+                VALUES(1,1,1,'BOX',2,1,2,100,0,200),(2,2,2,'BOX',1,1,1,100,0,100)""")
+            execSQL("""INSERT INTO sale_allocations(allocId,lineId,batchId,qtyBase,revenueFrozen,costFrozen)
+                VALUES(1,1,1,2,200,50),(2,2,2,1,100,40)""")
+            close()
+        }
+        val migrated=helper.runMigrationsAndValidate(testDb,16,true,PharmacyDatabaseV9.MIGRATION_15_16)
+        try{migrated.query("SELECT referenceCostFrozen FROM sale_allocations ORDER BY allocId").use{
+            assertTrue(it.moveToFirst());assertEquals(200L,it.getLong(0))
+            assertTrue(it.moveToNext());assertEquals(40L,it.getLong(0))
+        }}finally{migrated.close();context.deleteDatabase(testDb)}
+    }
+
+
 }
