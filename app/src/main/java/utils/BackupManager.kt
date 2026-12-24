@@ -269,7 +269,7 @@ object BackupManager {
                 DatabaseTriggersV9.ensureTriggers(db)
                 val checkpoint = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
                 isCheckpointComplete(checkpoint) &&
-                    db.version in 11..15 && DatabaseVerifierV9.verify(db).isValid
+                    db.version in 11..16 && DatabaseVerifierV9.verify(db).isValid
             }
         } catch (failure: Exception) {
             failure.printStackTrace()
