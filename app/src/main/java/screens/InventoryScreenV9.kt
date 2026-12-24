@@ -328,7 +328,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             InventoryStatCardV9("الكميات", totalBoxes.toString(), Modifier.weight(1f))
-            InventoryStatCardV9("قيمة المخزون", formatCurrencyV9(inventoryValue, currencySymbol), Modifier.weight(1f))
+            InventoryStatCardV9("التكلفة الفعلية المتبقية", formatCurrencyV9(inventoryValue, currencySymbol), Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -486,19 +486,38 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth().clickable {
                                         expandedItemId = if (expanded) null else item.itemId
                                         showHistoricalBatches = false
                                     },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                                    InventoryMetricV9("الطلب", "${itemThreshold}", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                                    InventoryMetricV9("النت", latestBatch?.let { formatCurrencyV9(it.unitCost, currencySymbol) } ?: "-", MaterialTheme.colorScheme.tertiary, Modifier.weight(1f))
-                                    InventoryMetricV9("البيع", fullItem?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                                    Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                                        InventoryMetricV9("الطلب", "${itemThreshold}", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        InventoryMetricV9(
+                                            "سعر الشراء",
+                                            latestBatch?.takeIf { it.source == "PURCHASE" }?.unitPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-",
+                                            MaterialTheme.colorScheme.tertiary,
+                                            Modifier.weight(1f)
+                                        )
+                                        InventoryMetricV9(
+                                            if (latestBatch?.source == "PURCHASE") "سعر الصافي" else "التكلفة",
+                                            latestBatch?.let { formatCurrencyV9(it.unitCost, currencySymbol) } ?: "-",
+                                            MaterialTheme.colorScheme.tertiary,
+                                            Modifier.weight(1f)
+                                        )
+                                        InventoryMetricV9(
+                                            "البيع",
+                                            fullItem?.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-",
+                                            MaterialTheme.colorScheme.primary,
+                                            Modifier.weight(1f)
+                                        )
+                                        Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                                 Text(
                                     statusLabel,
@@ -541,11 +560,27 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                                 batch.expiryDate?.let { runCatching { ExpiryDatePolicy.formatEpochDay(it) }.getOrDefault("-") } ?: "-",
                                                                 Modifier.weight(1f)
                                                             )
-                                                            InfoTileV9(
-                                                                if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                                formatCurrencyV9(batch.unitCost, currencySymbol),
-                                                                Modifier.weight(1f)
-                                                            )
+                                                            if (batch.source == "PURCHASE") {
+                                                                Column(
+                                                                    modifier = Modifier.weight(1f),
+                                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                                ) {
+                                                                    InfoTileV9(
+                                                                        "سعر الشراء المرجعي",
+                                                                        batch.unitPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"
+                                                                    )
+                                                                    InfoTileV9(
+                                                                        if (batch.costIsEstimated) "سعر الصافي • تقديري" else "سعر الصافي",
+                                                                        formatCurrencyV9(batch.unitCost, currencySymbol)
+                                                                    )
+                                                                }
+                                                            } else {
+                                                                InfoTileV9(
+                                                                    if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                                    formatCurrencyV9(batch.unitCost, currencySymbol),
+                                                                    Modifier.weight(1f)
+                                                                )
+                                                            }
                                                         }
                                                         if (batch.source == "PURCHASE") {
                                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -603,11 +638,27 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                                     batch.expiryDate?.let { runCatching { ExpiryDatePolicy.formatEpochDay(it) }.getOrDefault("-") } ?: "-",
                                                                     Modifier.weight(1f)
                                                                 )
-                                                                InfoTileV9(
-                                                                    if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                                    formatCurrencyV9(batch.unitCost, currencySymbol),
-                                                                    Modifier.weight(1f)
-                                                                )
+                                                                if (batch.source == "PURCHASE") {
+                                                                    Column(
+                                                                        modifier = Modifier.weight(1f),
+                                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                                    ) {
+                                                                        InfoTileV9(
+                                                                            "سعر الشراء المرجعي",
+                                                                            batch.unitPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"
+                                                                        )
+                                                                        InfoTileV9(
+                                                                            if (batch.costIsEstimated) "سعر الصافي • تقديري" else "سعر الصافي",
+                                                                            formatCurrencyV9(batch.unitCost, currencySymbol)
+                                                                        )
+                                                                    }
+                                                                } else {
+                                                                    InfoTileV9(
+                                                                        if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                                        formatCurrencyV9(batch.unitCost, currencySymbol),
+                                                                        Modifier.weight(1f)
+                                                                    )
+                                                                }
                                                             }
                                                             if (batch.source == "PURCHASE") {
                                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
