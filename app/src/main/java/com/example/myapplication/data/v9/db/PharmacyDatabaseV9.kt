@@ -266,7 +266,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             try {
                 val opened = restored.openHelper.writableDatabase
                 if (opened.version != 16 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 15")
+                    throw safeMode("restored database did not complete verified migration to schema 16")
                 }
                 return opened.version
             } catch (failure: Throwable) {
