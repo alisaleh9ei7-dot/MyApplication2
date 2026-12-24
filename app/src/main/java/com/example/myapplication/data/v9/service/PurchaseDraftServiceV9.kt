@@ -169,7 +169,8 @@ class PurchaseDraftServiceV9(
 
     private fun validate(draft: PurchaseLineDraftV9): PurchaseDraftResultV9? = when {
         draft.itemId <= 0L || draft.paidBoxes < 0L || draft.freeBoxes < 0L ||
-            (draft.paidBoxes == 0L && draft.freeBoxes == 0L) || draft.unitPurchasePrice < 0L ->
+            (draft.paidBoxes == 0L && draft.freeBoxes == 0L) || draft.unitPurchasePrice < 0L ||
+            (draft.freeBoxes > 0L && draft.unitPurchasePrice == 0L) ->
             PurchaseDraftResultV9.InvalidLine
         draft.boxSalePrice != null && draft.boxSalePrice <= 0L ->
             PurchaseDraftResultV9.InvalidSalePrice
