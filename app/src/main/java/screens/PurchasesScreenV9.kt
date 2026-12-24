@@ -68,6 +68,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var paidAmountText by remember { mutableStateOf("0") }
+    var purchaseLineEntryExpanded by remember(selectedDraftId) { mutableStateOf(true) }
 
     LaunchedEffect(selectedDraftId) {
         lines = selectedDraftId?.let { database.purchaseDao().linesFor(it) }.orEmpty()
@@ -235,29 +236,43 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("صنف جديد") }
 
-                        key(lines.size) {
-                            PurchaseLineDialog(
-                                items = items.filter { it.isActive },
-                                database = database,
-                                currencySymbol = currencySymbol,
-                                inline = true,
-                                busy = busy,
-                                onDismiss = {},
-                                onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
-                                    scope.launch {
-                                        busy = true
-                                        val draftLine = PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
-                                        val result = draftService.addLine(currentDraft.purchaseId, draftLine)
-                                        if (result is PurchaseDraftResultV9.Updated) {
-                                            lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
-                                            message = "تمت إضافة الصنف إلى المسودة"
-                                        } else {
-                                            message = "تعذرت إضافة الصنف: $result"
+                        if (purchaseLineEntryExpanded) {
+                            key(lines.size) {
+                                PurchaseLineDialog(
+                                    items = items.filter { it.isActive },
+                                    database = database,
+                                    currencySymbol = currencySymbol,
+                                    inline = true,
+                                    busy = busy,
+                                    onDismiss = {},
+                                    onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                val draftLine = PurchaseLineDraftV9(itemId, paid, free, purchasePrice, expiry, salePrice)
+                                                val result = draftService.addLine(currentDraft.purchaseId, draftLine)
+                                                if (result is PurchaseDraftResultV9.Updated) {
+                                                    lines = database.purchaseDao().linesFor(currentDraft.purchaseId)
+                                                    purchaseLineEntryExpanded = false
+                                                    message = "تمت إضافة الصنف إلى المسودة"
+                                                } else {
+                                                    message = "تعذرت إضافة الصنف: $result"
+                                                }
+                                            } catch (_: Exception) {
+                                                message = "تعذرت إضافة الصنف. حاول مرة أخرى."
+                                            } finally {
+                                                busy = false
+                                            }
                                         }
-                                        busy = false
                                     }
-                                }
-                            )
+                                )
+                            }
+                        } else {
+                            OutlinedButton(
+                                enabled = !busy,
+                                onClick = { purchaseLineEntryExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("إضافة صنف") }
                         }
 
                         if (lines.isEmpty()) Text("لا توجد أصناف في هذه المسودة بعد.")
