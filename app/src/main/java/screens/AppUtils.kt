@@ -5,6 +5,23 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.OutlinedTextField as Material3OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.shape.Shape
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardActions
+import androidx.compose.ui.text.input.KeyboardOptions
+
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,4 +56,67 @@ fun vibratePhone(context: Context) {
         @Suppress("DEPRECATION")
         vibrator.vibrate(100)
     }
+}
+
+
+/**
+ * App-wide outlined input field.
+ *
+ * Enter/IME Next moves to the next editable field. At the end of the form,
+ * focus is cleared and the software keyboard is hidden without submitting.
+ */
+@Composable
+fun OutlinedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    label: @Composable (() -> Unit)? = null,
+    supportingText: @Composable (() -> Unit)? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = false,
+    shape: Shape = OutlinedTextFieldDefaults.shape
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    val moveToNextField = {
+        if (!focusManager.moveFocus(FocusDirection.Next)) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
+    }
+
+    val fieldModifier = modifier
+        .focusProperties { canFocus = enabled && !readOnly }
+        .onPreviewKeyEvent { event ->
+            if (enabled && !readOnly &&
+                event.type == KeyEventType.KeyDown &&
+                event.key == Key.Enter
+            ) {
+                moveToNextField()
+                true
+            } else {
+                false
+            }
+        }
+
+    Material3OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = fieldModifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        label = label,
+        supportingText = supportingText,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        keyboardOptions = keyboardOptions.copy(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { moveToNextField() }),
+        singleLine = singleLine,
+        shape = shape
+    )
 }
