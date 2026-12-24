@@ -149,6 +149,68 @@ class SalePostingV9Test {
 
 
     @Test
+    fun retryWithSameRequestKeyUsesFrozenPayloadAfterItemChanges_andDifferentPayloadConflicts() = runBlocking {
+        val database = newDatabase()
+        val itemId = database.itemDao().insert(
+            ItemEntity(tradeName = "Retry medicine", boxSalePrice = 1_000L, createdAt = now)
+        )
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL(
+            """INSERT INTO batches (
+                itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+            ) VALUES (?, 1, 'OPENING', NULL, NULL, 2, 2, 0, 500, 250, 0, NULL, NULL, ?, 1)""",
+            arrayOf(itemId, now)
+        )
+        val batchId = sql.query(
+            "SELECT batchId FROM batches WHERE itemId = ? AND receivedAt = ?",
+            arrayOf(itemId.toString(), now.toString())
+        ).use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+        sql.execSQL(
+            """INSERT INTO stock_movements (
+                movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES (?, 'OPENING', ?, ?, 2, 500, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)""",
+            arrayOf(now, batchId, itemId)
+        )
+
+        val clock = FixedAppClock(now, TimeZone.getTimeZone("UTC"))
+        val service = SaleDraftServiceV9(database, clock)
+        val cartUuid = "33333333-3333-4333-8333-333333333333"
+        val payload = listOf(SaleLineDraftV9(itemId, 1L, 1_000L))
+        val created = service.createPendingSale(cartUuid, null, payload)
+        assertTrue(created is SaleDraftResultV9.Created)
+        val original = created as SaleDraftResultV9.Created
+
+        sql.execSQL(
+            "UPDATE items SET boxSalePrice = 2_000, isActive = 0 WHERE itemId = ?",
+            arrayOf(itemId)
+        )
+
+        assertEquals(
+            SaleDraftResultV9.AlreadyCreated(original.saleId, original.displayNo),
+            service.createPendingSale(cartUuid, null, payload)
+        )
+        assertEquals(
+            SaleDraftResultV9.RequestKeyConflict,
+            service.createPendingSale(
+                cartUuid,
+                null,
+                listOf(SaleLineDraftV9(itemId, 2L, 1_000L))
+            )
+        )
+        sql.query("SELECT COUNT(*) FROM sales_invoices WHERE cartUuid = ?", arrayOf(cartUuid)).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1, cursor.getInt(0))
+        }
+    }
+
+    @Test
     fun saleExcludesExpiredBatchesAndAllocatesByNearestValidExpiry() = runBlocking {
         val database = newDatabase()
         val itemId = database.itemDao().insert(
