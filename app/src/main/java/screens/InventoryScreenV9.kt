@@ -179,7 +179,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
+                    androidx.compose.material3.OutlinedTextField(
                         value = openingExpiry,
                         onValueChange = { value: TextFieldValue ->
                             val digitsBeforeCursor = value.text.take(value.selection.start).count(Char::isDigit)
