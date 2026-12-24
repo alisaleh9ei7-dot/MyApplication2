@@ -56,6 +56,8 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var description by rememberSaveable { mutableStateOf("") }
     var selectedExpenseDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var showExpenseDatePicker by remember { mutableStateOf(false) }
+    var showAddExpenseDialog by rememberSaveable { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
@@ -176,8 +178,91 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
+    if (showAddExpenseDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showAddExpenseDialog = false },
+            title = { Text("إضافة مصروف") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { category = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("التصنيف") }
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("الوصف (اختياري)") }
+                    )
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("المبلغ") }
+                    )
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            datePickerState.selectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone)
+                            showExpenseDatePicker = true
+                        }
+                    ) {
+                        Text("التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)))
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !busy,
+                    onClick = {
+                        val amount = Money.parse(amountText)
+                        if (amount == null || amount <= 0L || category.isBlank()) {
+                            message = "أدخل تصنيفاً ومبلغاً صحيحاً أكبر من صفر."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    when (ExpenseServiceV9(database).add(amount, category, description, selectedExpenseDate)) {
+                                        is ExpenseResultV9.Saved -> {
+                                            amountText = ""
+                                            category = ""
+                                            description = ""
+                                            selectedExpenseDate = System.currentTimeMillis()
+                                            message = "تم حفظ المصروف."
+                                            showAddExpenseDialog = false
+                                        }
+                                        else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
+                                    }
+                                } catch (failure: Exception) {
+                                    message = failure.message ?: "حدث خطأ أثناء حفظ المصروف."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    }
+                ) { Text("حفظ المصروف") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showAddExpenseDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("المصاريف", style = MaterialTheme.typography.headlineLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("المصاريف", style = MaterialTheme.typography.headlineLarge)
+            Button(onClick = { showAddExpenseDialog = true }, enabled = !busy) {
+                Text("إضافة مصروف")
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                 Text("إجمالي مصاريف الشهر", style = MaterialTheme.typography.bodySmall)
@@ -188,126 +273,74 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 )
             }
         }
-        OutlinedTextField(
-            value = category,
-            onValueChange = { category = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("التصنيف") }
-        )
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("الوصف (اختياري)") }
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("المبلغ") }
-            )
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    datePickerState.selectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone)
-                    showExpenseDatePicker = true
-                }
-            ) {
-                Text("التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)))
-            }
-        }
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            onClick = {
-                val amount = Money.parse(amountText)
-                if (amount == null || amount <= 0L || category.isBlank()) {
-                    message = "أدخل تصنيفاً ومبلغاً صحيحاً أكبر من صفر."
-                } else {
-                    busy = true
-                    scope.launch {
-                        try {
-                            when (ExpenseServiceV9(database).add(amount, category, description, selectedExpenseDate)) {
-                                is ExpenseResultV9.Saved -> {
-                                    amountText = ""
-                                    category = ""
-                                    description = ""
-                                    selectedExpenseDate = System.currentTimeMillis()
-                                    message = "تم حفظ المصروف."
-                                }
-                                else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
-                            }
-                        } catch (failure: Exception) {
-                            message = failure.message ?: "حدث خطأ أثناء حفظ المصروف."
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            }
-        ) { Text("حفظ المصروف") }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("بحث في التصنيف أو الوصف") }
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    filterStartPickerState.selectedDateMillis =
-                        (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                    showFilterStartPicker = true
-                }
-            ) {
-                Text(
-                    filterStartDate?.let {
-                        "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                            .withZone(zone).format(Instant.ofEpochMilli(it))
-                    } ?: "من تاريخ"
-                )
-            }
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    filterEndPickerState.selectedDateMillis =
-                        (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                    showFilterEndPicker = true
-                }
-            ) {
-                Text(
-                    filterEndDate?.let {
-                        "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                            .withZone(zone).format(Instant.ofEpochMilli(it))
-                    } ?: "إلى تاريخ"
-                )
-            }
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            OutlinedButton(onClick = { showFilters = !showFilters }) {
+                Text(if (showFilters) "إخفاء التصفية" else "تصفية")
+            }
             Text(
-                if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
+                if (invalidFilterDateRange) "نطاق تاريخ غير صحيح"
                 else "النتائج: ${filteredExpenses.size} من ${expenses.size}",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(
-                onClick = {
-                    searchQuery = ""
-                    filterStartDate = null
-                    filterEndDate = null
-                },
-                enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null
-            ) { Text("مسح الفلاتر") }
+        }
+        if (showFilters) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("بحث في التصنيف أو الوصف") }
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterStartPickerState.selectedDateMillis =
+                            (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                        showFilterStartPicker = true
+                    }
+                ) {
+                    Text(
+                        filterStartDate?.let {
+                            "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                .withZone(zone).format(Instant.ofEpochMilli(it))
+                        } ?: "من تاريخ"
+                    )
+                }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        filterEndPickerState.selectedDateMillis =
+                            (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                        showFilterEndPicker = true
+                    }
+                ) {
+                    Text(
+                        filterEndDate?.let {
+                            "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                .withZone(zone).format(Instant.ofEpochMilli(it))
+                        } ?: "إلى تاريخ"
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = {
+                        searchQuery = ""
+                        filterStartDate = null
+                        filterEndDate = null
+                    },
+                    enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null
+                ) { Text("مسح الفلاتر") }
+            }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (filteredExpenses.isEmpty()) {
