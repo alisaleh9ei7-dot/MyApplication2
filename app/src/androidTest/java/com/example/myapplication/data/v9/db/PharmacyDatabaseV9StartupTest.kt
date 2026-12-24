@@ -105,7 +105,7 @@ class PharmacyDatabaseV9StartupTest {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(14, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expiryDate FROM purchase_lines WHERE purchaseId=1"
             ).use {
