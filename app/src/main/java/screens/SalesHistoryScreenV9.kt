@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -255,7 +256,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                     fontWeight = FontWeight.Bold
                 )
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 280.dp),
+                    modifier = Modifier.heightIn(max = 200.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(pendingInvoices, key = { it.saleId }) { invoice ->
@@ -324,7 +325,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
