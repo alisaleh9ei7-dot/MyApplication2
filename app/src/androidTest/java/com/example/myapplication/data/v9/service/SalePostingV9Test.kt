@@ -188,7 +188,7 @@ class SalePostingV9Test {
         val original = created as SaleDraftResultV9.Created
 
         sql.execSQL(
-            "UPDATE items SET boxSalePrice = 2_000, isActive = 0 WHERE itemId = ?",
+            "UPDATE items SET boxSalePrice = 2000, isActive = 0 WHERE itemId = ?",
             arrayOf(itemId)
         )
 
