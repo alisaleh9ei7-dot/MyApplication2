@@ -90,7 +90,8 @@ class PurchaseServiceV9(
                 for (line in lines) {
                     if (line.paidBoxes < 0L || line.freeBoxes < 0L ||
                         line.paidBoxes == 0L && line.freeBoxes == 0L ||
-                        line.unitPurchasePrice < 0L || line.lineDiscount != 0L
+                        line.unitPurchasePrice < 0L || line.lineDiscount != 0L ||
+                        line.freeBoxes > 0L && line.unitPurchasePrice == 0L
                     ) return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
 
                     val item = itemDao.getById(line.itemId)
