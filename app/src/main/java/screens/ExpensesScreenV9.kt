@@ -189,19 +189,25 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 )
             }
         }
-        OutlinedTextField(
-            value = category,
-            onValueChange = { category = it },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("التصنيف") }
-        )
-        OutlinedTextField(
-            value = description,
-            onValueChange = { description = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("الوصف (اختياري)") }
-        )
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("التصنيف") }
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("الوصف (اختياري)") }
+            )
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = amountText,
