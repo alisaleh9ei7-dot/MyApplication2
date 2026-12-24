@@ -104,6 +104,21 @@ class DatabasePreflightV9Test {
     }
 
     @Test
+    fun validSchema16DatabasePassesReadOnlyChecksAndEmptyRecoveryCheck() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 16).close()
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.VerifiedExisting(16),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+            assertEquals(true, DatabasePreflightV9.isEmptySchema16(testFile))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun schemaIdentityMismatchIsRejectedBeforeRoomOpens() {
         createProductionDatabase()
         val database = SQLiteDatabase.openDatabase(
