@@ -8,10 +8,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.myapplication.data.local.dao.*
 import com.example.myapplication.data.local.entity.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 @Database(
     entities = [
@@ -58,23 +54,11 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
         fun getDatabase(context: Context): AppDatabase {
             INSTANCE?.let { return it }
             return synchronized(this) {
                 INSTANCE ?: buildDatabase(context.applicationContext).also { created ->
                     INSTANCE = created
-                    // يُنفَّذ مرة لكل إنشاء للنسخة (عند بدء التطبيق وبعد كل استعادة).
-                    // لا نستخدم Callback.onCreate/onOpen لأن INSTANCE يكون null وقتها
-                    // فلا تُنفَّذ العملية أبداً في أول فتح.
-                    ioScope.launch {
-                        try {
-                            created.companyDao().populateCompaniesFromItems()
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
                 }
             }
         }
@@ -82,6 +66,18 @@ abstract class AppDatabase : RoomDatabase() {
         private fun buildDatabase(appContext: Context): AppDatabase =
             Room.databaseBuilder(appContext, AppDatabase::class.java, DB_NAME)
                 .addMigrations(MIGRATION_6_7)
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        // نفّذ التهيئة ضمن فتح اتصال Room نفسه، دون كتابة خلفية قد تتسابق
+                        // مع إغلاق القاعدة أو checkpoint أو استعادة النسخة الاحتياطية.
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO companies (companyName) " +
+                                "SELECT DISTINCT company FROM items " +
+                                "WHERE company IS NOT NULL AND company != ''"
+                        )
+                    }
+                })
                 // لا fallbackToDestructiveMigration: أي تغيير في المخطط يحتاج Migration صريح
                 .build()
 
