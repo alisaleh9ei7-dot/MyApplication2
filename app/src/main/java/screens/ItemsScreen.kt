@@ -21,14 +21,17 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,21 +95,62 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("الأصناف", style = MaterialTheme.typography.headlineLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("الأصناف", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "إدارة الأصناف والأسعار والباركود",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("ابحث عن صنف") },
+                shape = MaterialTheme.shapes.large,
+                label = { Text("ابحث بالاسم أو المادة أو الباركود") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = filter == ItemFilter.ACTIVE, onClick = { filter = ItemFilter.ACTIVE }, label = { Text("النشطة") })
-                FilterChip(selected = filter == ItemFilter.INACTIVE, onClick = { filter = ItemFilter.INACTIVE }, label = { Text("الموقوفة") })
-                FilterChip(selected = filter == ItemFilter.ALL, onClick = { filter = ItemFilter.ALL }, label = { Text("الكل") })
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = filter == ItemFilter.ACTIVE,
+                    onClick = { filter = ItemFilter.ACTIVE },
+                    label = { Text("النشطة") }
+                )
+                FilterChip(
+                    selected = filter == ItemFilter.INACTIVE,
+                    onClick = { filter = ItemFilter.INACTIVE },
+                    label = { Text("الموقوفة") }
+                )
+                FilterChip(
+                    selected = filter == ItemFilter.ALL,
+                    onClick = { filter = ItemFilter.ALL },
+                    label = { Text("الكل") }
+                )
             }
-            Text("عدد الأصناف: ${visibleItems.size}", style = MaterialTheme.typography.labelMedium)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("عدد الأصناف الظاهرة", color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        visibleItems.size.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
             if (visibleItems.isEmpty()) {
                 Text("لا توجد أصناف مطابقة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -180,28 +224,84 @@ private fun ItemCard(
     onEdit: () -> Unit,
     onToggleActive: (Boolean) -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = MaterialTheme.shapes.large,
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(item.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        item.tradeName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     val details = listOf(item.activeIngredient, item.strength, item.dosageForm, item.company)
                         .filter { it.isNotBlank() }.joinToString(" • ")
                     if (details.isNotBlank()) {
-                        Text(details, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            details,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
-                Text(if (item.isActive) "نشط" else "موقوف", color = if (item.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (item.isActive) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Text(
+                        if (item.isActive) "نشط" else "موقوف",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.isActive) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
             }
-            Text("الباركود: ${item.barcode ?: "—"}", style = MaterialTheme.typography.bodySmall)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("سعر بيع العلبة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("حد إعادة الطلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "${item.reorderLevel} علبة",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
             Text(
-                "سعر العلبة: ${item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد"}  |  حد الطلب: ${item.reorderLevel} علبة",
-                style = MaterialTheme.typography.bodySmall
+                "الباركود: ${item.barcode ?: "—"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 TextButton(onClick = onEdit) {
                     Icon(Icons.Default.Edit, contentDescription = null)
                     Text("تعديل")
