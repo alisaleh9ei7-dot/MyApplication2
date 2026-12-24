@@ -68,7 +68,7 @@ class PharmacyDatabaseV9StartupTest {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(14, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expenseId FROM cash_entries WHERE entryId=1"
             ).use {
@@ -104,7 +104,7 @@ class PharmacyDatabaseV9StartupTest {
 
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
-            assertEquals(13, database.openHelper.writableDatabase.version)
+            assertEquals(14, database.openHelper.writableDatabase.version)
             assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expiryDate FROM purchase_lines WHERE purchaseId=1"
@@ -135,12 +135,12 @@ class PharmacyDatabaseV9StartupTest {
             ) VALUES(1,1,1,1,0,100,0,0,1,0,100,100,0)""")
             close()
         }
-        marker.writeText("database=pharmacy_v9.db\\nversion=13\\n")
+        marker.writeText("database=pharmacy_v9.db\nversion=13\n")
 
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(14, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT proposedBoxSalePrice FROM purchase_lines WHERE purchaseId=1"
             ).use {
