@@ -105,13 +105,14 @@ object DatabaseTriggersV9 {
                           AND r.saleId = OLD.saleId AND r.invoiceRef = OLD.displayNo
                           AND r.batchId = s.batchId AND r.itemId = s.itemId
                           AND r.qtyDelta = -s.qtyDelta AND r.costDelta = -s.costDelta
+                          AND r.movementDate = NEW.cancelledAt
                           AND r.allocId IS NULL AND r.reason IS NEW.cancelReason
                       )
                 )
                 OR EXISTS(
                     SELECT 1 FROM stock_movements r
                     WHERE r.saleId = OLD.saleId AND r.type = 'SALE_CANCEL'
-                      AND (r.reason IS NOT NEW.cancelReason OR NOT EXISTS(
+                      AND (r.reason IS NOT NEW.cancelReason OR r.movementDate IS NOT NEW.cancelledAt OR NOT EXISTS(
                         SELECT 1 FROM stock_movements s
                         WHERE s.movementId = r.reversesMovementId
                           AND s.type = 'SALE' AND s.saleId = OLD.saleId
@@ -231,6 +232,7 @@ object DatabaseTriggersV9 {
         // Allocation must belong to a pending invoice and a sellable batch of the same item.
         """CREATE TRIGGER trg_v9_allocation_validate_insert BEFORE INSERT ON sale_allocations
            WHEN NEW.qtyBase <= 0 OR NEW.revenueFrozen < 0 OR NEW.costFrozen < 0
+             OR NEW.referenceCostFrozen < 0
              OR NOT EXISTS(
                SELECT 1 FROM sales_lines l
                JOIN sales_invoices i ON i.saleId = l.saleId
@@ -240,6 +242,10 @@ object DatabaseTriggersV9 {
                  AND b.source IN ('PURCHASE','OPENING') AND b.baseUnitsPerBox = 1
                  AND l.unitType = 'BOX' AND l.stripsPerBoxFrozen = 1
                  AND l.baseQty = l.qty
+                 AND ((b.source='PURCHASE' AND EXISTS(SELECT 1 FROM purchase_lines p WHERE p.lineId=b.purchaseLineId
+                      AND p.unitPurchasePrice>=0 AND p.unitPurchasePrice<=9223372036854775807/NEW.qtyBase
+                      AND NEW.referenceCostFrozen=p.unitPurchasePrice*NEW.qtyBase))
+                   OR (b.source='OPENING' AND NEW.referenceCostFrozen=NEW.costFrozen))
              )
              OR NEW.qtyBase > COALESCE((
                SELECT l.qty - COALESCE((SELECT SUM(a.qtyBase) FROM sale_allocations a
