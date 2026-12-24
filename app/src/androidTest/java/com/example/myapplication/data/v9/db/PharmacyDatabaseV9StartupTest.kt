@@ -186,7 +186,7 @@ class PharmacyDatabaseV9StartupTest {
         val reopened = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
         } finally {
             reopened.close()
         }
