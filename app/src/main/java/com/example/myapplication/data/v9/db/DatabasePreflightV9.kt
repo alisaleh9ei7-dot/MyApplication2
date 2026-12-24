@@ -160,7 +160,7 @@ object DatabasePreflightV9 {
         13 -> SCHEMA_13_IDENTITY_HASH
         14 -> SCHEMA_14_IDENTITY_HASH.takeUnless { it == "PENDING_ROOM_KSP_SCHEMA_14_HASH" }
         15 -> SCHEMA_15_IDENTITY_HASH
-        16 -> SCHEMA_16_IDENTITY_HASH.takeUnless { it == "PENDING_ROOM_KSP_SCHEMA_16_HASH" }
+        16 -> SCHEMA_16_IDENTITY_HASH
         else -> null
     }
 
