@@ -181,7 +181,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     )
                     OutlinedTextField(
                         value = openingExpiry,
-                        onValueChange = { value ->
+                        onValueChange = { value: TextFieldValue ->
                             val digitsBeforeCursor = value.text.take(value.selection.start).count(Char::isDigit)
                             val digits = value.text.filter(Char::isDigit).take(6)
                             val formatted = if (digits.length > 2) {
