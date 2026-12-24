@@ -184,13 +184,24 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             )
                         }
                     }
-                    Row(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.medium
                     ) {
-                        Text("الإجمالي", fontWeight = FontWeight.Bold)
-                        Text(totalText, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("إجمالي الفاتورة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(
+                                totalText,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                     Button(
                         onClick = {
@@ -265,9 +276,9 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
                         enabled = cart.isNotEmpty() && !busy,
-                        shape = MaterialTheme.shapes.small
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text(
                             when {
@@ -286,7 +297,14 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("المبيعات", style = MaterialTheme.typography.headlineLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("المبيعات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "ابحث عن الصنف وأضفه إلى الفاتورة لمراجعة البيع قبل التأكيد.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Button(
                 onClick = {
@@ -299,9 +317,10 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     }
                 },
                 enabled = !pending && !busy,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = MaterialTheme.shapes.medium
             ) {
-                Text(if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود")
+                Text(if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود", fontWeight = FontWeight.SemiBold)
             }
 
             if (scannerOpen && !pending && !busy) {
@@ -367,13 +386,23 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            Row(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = MaterialTheme.shapes.large
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.weight(1.7f),
                     singleLine = true,
@@ -384,12 +413,14 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 OutlinedTextField(
                     value = quantityText,
                     onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
-                    modifier = Modifier.weight(0.7f),
-                    singleLine = true,
-                    enabled = !pending && !busy,
-                    shape = MaterialTheme.shapes.small,
-                    label = { Text("الكمية") }
-                )
+                            modifier = Modifier.weight(0.7f),
+                            singleLine = true,
+                            enabled = !pending && !busy,
+                            shape = MaterialTheme.shapes.small,
+                            label = { Text("الكمية") }
+                        )
+                    }
+                }
             }
 
             if (searchQuery.isNotBlank()) {
@@ -454,7 +485,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("سلة الفاتورة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("سلة الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 if (cart.isNotEmpty()) {
                     TextButton(onClick = { showProfitDetails = !showProfitDetails }) {
                         Text(if (showProfitDetails) "إخفاء الربح" else "عرض الربح")
@@ -480,7 +511,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
