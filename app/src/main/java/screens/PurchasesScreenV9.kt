@@ -641,7 +641,7 @@ private fun PurchaseLineDialog(
     }
     val lookupScope = rememberCoroutineScope()
     var expiryDate by remember(initialLine) { mutableStateOf<Long?>(initialLine?.expiryDate) }
-    var showExpiryPicker by remember { mutableStateOf(false) }
+    var expiryMonthYear by remember(initialLine) { mutableStateOf(initialLine?.expiryDate?.let(ExpiryDatePolicy::formatEpochDay).orEmpty()) }
     var barcodeScanMessage by remember { mutableStateOf<String?>(null) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
 
@@ -654,6 +654,7 @@ private fun PurchaseLineDialog(
         barcodeScanMessage = null
         expanded = false
         expiryDate = null
+        expiryMonthYear = ""
         lookupScope.launch {
             val previousPrice = runCatching {
                 database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
@@ -828,10 +829,20 @@ private fun PurchaseLineDialog(
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (selectedItem?.requiresExpiry == true) {
-                TextButton(enabled = !busy, onClick = { showExpiryPicker = true }) {
-                    val label = expiryDate?.let(ExpiryDatePolicy::formatEpochDay) ?: "اختر تاريخ الصلاحية"
-                    Text(label)
-                }
+                OutlinedTextField(
+                    value = expiryMonthYear,
+                    onValueChange = { value ->
+                        expiryMonthYear = value.filter { it.isDigit() || it == '/' }.take(7)
+                        expiryDate = if (expiryMonthYear.length == 7) {
+                            ExpiryDatePolicy.parseExpiryDateToEpochDay(expiryMonthYear)
+                        } else null
+                    },
+                    label = { Text("الصلاحية MM/YYYY") },
+                    placeholder = { Text("03/2027") },
+                    singleLine = true,
+                    enabled = !busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
             }
             Text("الإجمالي = الكمية المدفوعة × سعر الشراء. المجاني لا يضيف تكلفة.", style = MaterialTheme.typography.bodySmall)
         }
@@ -867,24 +878,4 @@ private fun PurchaseLineDialog(
         )
     }
 
-    if (showExpiryPicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = expiryDate?.let(ExpiryDatePolicy::epochDayToDatePickerMillis)
-                ?: ExpiryDatePolicy.todayDateKey()
-        )
-        DatePickerDialog(
-            onDismissRequest = { showExpiryPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    expiryDate = pickerState.selectedDateMillis?.let(ExpiryDatePolicy::datePickerMillisToEpochDay)
-                    showExpiryPicker = false
-                }) { Text("اختيار") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExpiryPicker = false }) { Text("إلغاء") }
-            }
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
 }
