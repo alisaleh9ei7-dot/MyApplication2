@@ -1,5 +1,8 @@
 package com.example.myapplication.utils
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -40,6 +43,18 @@ object ExpiryDatePolicy {
         Math.multiplyExact(epochDay, MILLIS_PER_DAY)
 
     private const val MILLIS_PER_DAY = 86_400_000L
+
+    private val expiryDateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT)
+            .withResolverStyle(ResolverStyle.STRICT)
+
+    /** Formats a stored epoch-day expiry date for display and manual entry. */
+    fun formatEpochDay(epochDay: Long): String =
+        LocalDate.ofEpochDay(epochDay).format(expiryDateFormatter)
+
+    /** Parses the user-facing DD/MM/YYYY expiry date into the stored epoch-day unit. */
+    fun parseExpiryDateToEpochDay(value: String): Long? =
+        runCatching { LocalDate.parse(value.trim(), expiryDateFormatter).toEpochDay() }.getOrNull()
 
     fun addDays(dateKey: Long, days: Int): Long {
         return Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.US).apply {
