@@ -131,7 +131,7 @@ object BackupManager {
             val row = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
             if (!isCheckpointComplete(row)) throw IOException("V9 snapshot checkpoint failed")
             val quick = db.rawQuery("PRAGMA quick_check", null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
-            if (quick != "ok" || db.version != 15 || !DatabaseVerifierV9.verify(db).isValid) {
+            if (quick != "ok" || db.version != 16 || !DatabaseVerifierV9.verify(db).isValid) {
                 throw IOException("V9 snapshot verification failed")
             }
         }
@@ -229,7 +229,7 @@ object BackupManager {
                     try {
                         PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
                         val migratedVersion = PharmacyDatabaseV9.migrateRestoredDatabaseAndVerify(appContext)
-                        migratedVersion == 15 &&
+                        migratedVersion == 16 &&
                             SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { restored ->
                                 val checkpoint = restored.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
                                 isCheckpointComplete(checkpoint) &&
