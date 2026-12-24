@@ -170,7 +170,9 @@ class PurchaseServiceV9Test {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
         val itemId = insertItem(database, requiresExpiry = false)
-        val purchaseId = insertDraft(database, supplierId, listOf(purchaseLine(0, itemId)))
+        val purchaseId = insertDraft(database, supplierId, listOf(
+            purchaseLine(0, itemId).copy(proposedBoxSalePrice = 8_000L)
+        ))
         database.openHelper.writableDatabase.execSQL(
             """CREATE TRIGGER test_fail_purchase_payment
                BEFORE INSERT ON supplier_entries WHEN NEW.type = 'PAYMENT'
@@ -185,6 +187,7 @@ class PurchaseServiceV9Test {
             failed = true
         }
         assertTrue("Expected injected payment failure", failed)
+        assertEquals(null, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         val sql = database.openHelper.writableDatabase
         sql.query("SELECT COUNT(*) FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
