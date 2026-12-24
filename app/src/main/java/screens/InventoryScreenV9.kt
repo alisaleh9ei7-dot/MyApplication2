@@ -175,7 +175,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية DD/MM/YYYY (إن وجدت)") }, singleLine = true)
+                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية MM/YYYY (إن وجدت)") }, singleLine = true)
                     OutlinedTextField(openingNote, { openingNote = it }, label = { Text("ملاحظة (اختيارية)") })
                     if (openingItem!!.requiresExpiry) {
                         Text("هذا الصنف يتطلب إدخال تاريخ صلاحية.", color = MaterialTheme.colorScheme.error)
