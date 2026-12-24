@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,10 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import com.example.myapplication.core.Money
+import com.example.myapplication.core.SystemAppClock
+import com.example.myapplication.data.v9.domain.BatchCostAllocatorV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.service.SaleConfirmationResultV9
@@ -49,6 +53,7 @@ import com.example.myapplication.data.v9.service.SaleServiceV9
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.math.BigInteger
+import java.time.Instant
 import java.util.UUID
 
 @Composable
@@ -64,6 +69,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var quantityText by rememberSaveable { mutableStateOf("1") }
     var customerName by rememberSaveable { mutableStateOf("") }
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
+    var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
     var cartUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var pendingSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pendingInvoiceNo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,6 +116,38 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
     val totalText = if (total <= BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(total.toLong(), currencySymbol) else "تجاوز الحد"
+
+    LaunchedEffect(cart) {
+        val estimates = mutableMapOf<Long, Pair<Long, Boolean>>()
+        val now = SystemAppClock.nowMillis()
+        if (now >= 0L) {
+            val today = Instant.ofEpochMilli(now).atZone(SystemAppClock.timeZone().toZoneId()).toLocalDate().toEpochDay()
+            cart.forEach { line ->
+                var qtyLeft = line.qty
+                var cost = BigInteger.ZERO
+                var estimated = false
+                database.batchDao().sellableFefo(line.itemId, today).forEach { batch ->
+                    if (qtyLeft > 0L) {
+                        val take = minOf(qtyLeft, batch.qtyRemaining)
+                        val allocated = BatchCostAllocatorV9.allocate(batch.costRemaining, batch.qtyRemaining, take)
+                        if (allocated != null) {
+                            cost = cost.add(BigInteger.valueOf(allocated))
+                            estimated = estimated || batch.costIsEstimated
+                            qtyLeft -= take
+                        }
+                    }
+                }
+                if (qtyLeft == 0L) {
+                    val revenue = BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice))
+                    val profit = revenue.subtract(cost)
+                    if (profit >= BigInteger.valueOf(Long.MIN_VALUE) && profit <= BigInteger.valueOf(Long.MAX_VALUE)) {
+                        estimates[line.itemId] = profit.toLong() to estimated
+                    }
+                }
+            }
+        }
+        profitEstimates = estimates
+    }
 
     Scaffold(
         bottomBar = {
@@ -315,7 +353,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 singleLine = true,
                 enabled = !pending && !busy,
                 shape = MaterialTheme.shapes.small,
-                label = { Text("ابحث بالاسم أو المادة الفعالة أو التركيز أو الشكل أو الشركة أو الباركود") }
+                label = { Text("ابحث عن صنف أو امسح الباركود") }
             )
 
             if (searchQuery.isNotBlank()) {
@@ -331,9 +369,26 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             items(filteredItems, key = { it.itemId }) { item ->
                                 TextButton(
                                     onClick = {
-                                        selectedItem = item
-                                        searchQuery = item.tradeName
-                                        message = null
+                                        scope.launch {
+                                            try {
+                                                val price = item.boxSalePrice
+                                                val available = database.batchDao().totalRemainingForItem(item.itemId)
+                                                val existing = cart.firstOrNull { it.itemId == item.itemId }
+                                                val nextQty = try { Math.addExact(existing?.qty ?: 0L, 1L) } catch (_: ArithmeticException) { null }
+                                                when {
+                                                    price == null || price <= 0L -> message = "سعر بيع العلبة غير محدد للصنف ${item.tradeName}."
+                                                    available <= 0L -> message = "لا توجد كمية متاحة من ${item.tradeName}."
+                                                    nextQty == null -> message = "تجاوزت كمية الصنف الحد المسموح."
+                                                    nextQty > available -> message = "المتاح من ${item.tradeName}: $available علبة."
+                                                    existing == null -> cart = cart + SaleLineDraftV9(item.itemId, 1L, price)
+                                                    else -> cart = cart.map { if (it.itemId == item.itemId) it.copy(qty = nextQty) else it }
+                                                }
+                                                if (price != null && price > 0L && available > 0L && nextQty != null && nextQty <= available) {
+                                                    message = "تمت إضافة ${item.tradeName} إلى الفاتورة."
+                                                    searchQuery = ""
+                                                }
+                                            } catch (failure: Exception) { message = failure.message ?: "تعذرت إضافة الصنف." }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
@@ -349,49 +404,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("إضافة صنف إلى الفاتورة", fontWeight = FontWeight.Bold)
-                    Text(
-                        selectedItem?.tradeName ?: "اختر صنفاً من نتائج البحث",
-                        color = if (selectedItem == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = quantityText,
-                            onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            enabled = !pending && !busy,
-                            shape = MaterialTheme.shapes.small,
-                            label = { Text("عدد العلب") }
-                        )
-                        Button(
-                            onClick = {
-                                val item = selectedItem
-                                val qty = quantityText.toLongOrNull()
-                                val price = item?.boxSalePrice
-                                if (item == null || qty == null || qty <= 0L || price == null || price < 0L) {
-                                    message = "اختر صنفاً له سعر بيع صحيح وأدخل كمية علب موجبة."
-                                } else if (cart.any { it.itemId == item.itemId }) {
-                                    message = "الصنف موجود في الفاتورة بالفعل."
-                                } else {
-                                    cart = cart + SaleLineDraftV9(item.itemId, qty, price)
-                                    selectedItem = null
-                                    searchQuery = ""
-                                    quantityText = "1"
-                                    message = null
-                                }
-                            },
-                            enabled = !pending && !busy
-                        ) { Text("إضافة") }
                     }
                 }
             }
@@ -425,16 +437,25 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
-                                    Text(
-                                        "${line.qty} علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)} = ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Text("${line.qty} علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}", style = MaterialTheme.typography.bodySmall)
+                                    profitEstimates[line.itemId]?.let { (profit, estimated) ->
+                                        Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                    } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                TextButton(
-                                    enabled = !pending && !busy,
-                                    onClick = { cart = cart.filterNot { it.itemId == line.itemId } }
-                                ) { Text("حذف") }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    TextButton(enabled = !pending && !busy, onClick = {
+                                        scope.launch {
+                                            val available = database.batchDao().totalRemainingForItem(line.itemId)
+                                            if (line.qty < available) cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = it.qty + 1L) else it }
+                                            else message = "الكمية المتاحة: $available علبة."
+                                        }
+                                    }) { Text("＋") }
+                                    TextButton(enabled = !pending && !busy && line.qty > 1L, onClick = {
+                                        cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = it.qty - 1L) else it }
+                                    }) { Text("−") }
+                                    TextButton(enabled = !pending && !busy, onClick = { cart = cart.filterNot { it.itemId == line.itemId } }) { Text("حذف") }
+                                }
                             }
                         }
                     }
