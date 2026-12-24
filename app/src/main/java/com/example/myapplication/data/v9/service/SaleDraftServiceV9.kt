@@ -73,13 +73,6 @@ class SaleDraftServiceV9(
             }
             if (line.unitPrice < 0L) return@withTransaction SaleDraftResultV9.InvalidPrice
             if (line.lineDiscount < 0L) return@withTransaction SaleDraftResultV9.InvalidDiscount
-            val item = database.itemDao().getById(line.itemId)
-                ?: return@withTransaction SaleDraftResultV9.ItemUnavailable
-            if (!item.isActive) return@withTransaction SaleDraftResultV9.ItemUnavailable
-            val price = item.boxSalePrice
-                ?: return@withTransaction SaleDraftResultV9.InvalidPrice
-            if (price <= 0L || line.unitPrice != price) return@withTransaction SaleDraftResultV9.InvalidPrice
-
             val lineGross = BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice))
             val lineNet = lineGross.subtract(BigInteger.valueOf(line.lineDiscount))
             if (lineNet.signum() < 0) return@withTransaction SaleDraftResultV9.InvalidDiscount
@@ -116,6 +109,18 @@ class SaleDraftServiceV9(
                 SaleDraftResultV9.AlreadyCreated(existing.saleId, existing.displayNo)
             } else {
                 SaleDraftResultV9.RequestKeyConflict
+            }
+        }
+
+        // Resolve an existing request key against its frozen payload before consulting mutable item state.
+        for (line in normalized) {
+            val item = database.itemDao().getById(line.draft.itemId)
+                ?: return@withTransaction SaleDraftResultV9.ItemUnavailable
+            if (!item.isActive) return@withTransaction SaleDraftResultV9.ItemUnavailable
+            val price = item.boxSalePrice
+                ?: return@withTransaction SaleDraftResultV9.InvalidPrice
+            if (price <= 0L || line.draft.unitPrice != price) {
+                return@withTransaction SaleDraftResultV9.InvalidPrice
             }
         }
 
