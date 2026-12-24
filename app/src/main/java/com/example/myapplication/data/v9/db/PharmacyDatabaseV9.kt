@@ -340,6 +340,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         DatabasePreflightV9.isEmptySchema13(databaseFile) -> 13
                         DatabasePreflightV9.isEmptySchema14(databaseFile) -> 14
                         DatabasePreflightV9.isEmptySchema15(databaseFile) -> 15
+                        DatabasePreflightV9.isEmptySchema16(databaseFile) -> 16
                         else -> null
                     }
                     if (emptySchemaVersion != null) {
