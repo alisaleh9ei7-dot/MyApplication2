@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.myapplication.core.PharmacyPdfHeaderV9
+import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
@@ -426,7 +427,7 @@ private fun ExpiryReportV9(
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             items(rows, key = { it.batchId }) { row ->
-                val expiry = LocalDate.ofEpochDay(row.expiryDate)
+                val expiry = ExpiryDatePolicy.formatEpochDay(row.expiryDate)
                 val daysLeft = row.expiryDate - todayEpochDay
                 ReportCardV9 {
                     Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -456,7 +457,7 @@ private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
                     }
                     Text("الدفعة #${row.batchId} • المتبقي: ${row.qtyRemaining} علبة")
                     Text(
-                        "انتهت الصلاحية: ${LocalDate.ofEpochDay(row.expiryDate)}",
+                        "انتهت الصلاحية: ${ExpiryDatePolicy.formatEpochDay(row.expiryDate)}",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
