@@ -246,37 +246,45 @@ private fun ItemEditorDialog(
             ) {
                 OutlinedTextField(value = tradeName, onValueChange = { tradeName = it }, label = { Text("الاسم التجاري *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = activeIngredient, onValueChange = { activeIngredient = it }, label = { Text("المادة الفعالة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = barcode,
-                    onValueChange = { barcode = it },
-                    label = { Text("الباركود") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        if (barcode.isNotEmpty()) {
-                            IconButton(onClick = { barcode = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = barcode,
+                        onValueChange = { barcode = it },
+                        label = { Text("الباركود") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        trailingIcon = {
+                            if (barcode.isNotEmpty()) {
+                                IconButton(onClick = { barcode = "" }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
+                                }
                             }
                         }
-                    }
-                )
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = salePrice, onValueChange = { salePrice = it },
-                    label = { Text("سعر بيع العلبة") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = reorderLevel, onValueChange = { reorderLevel = it },
-                    label = { Text("حد إعادة الطلب (علب)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    )
+                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = salePrice, onValueChange = { salePrice = it },
+                        label = { Text("سعر بيع العلبة") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = reorderLevel, onValueChange = { reorderLevel = it },
+                        label = { Text("حد إعادة الطلب (علب)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = requiresExpiry, onCheckedChange = { requiresExpiry = it })
                     Text("يتطلب تاريخ صلاحية")
