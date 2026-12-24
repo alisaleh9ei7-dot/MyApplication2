@@ -68,13 +68,22 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedBalanceFilter by rememberSaveable { mutableStateOf("ALL") }
     var historySupplier by remember { mutableStateOf<SupplierEntity?>(null) }
     var historyItems by remember { mutableStateOf<List<SupplierHistoryDisplayItem>>(emptyList()) }
     var historyLoading by remember { mutableStateOf(false) }
     var historyError by remember { mutableStateOf<String?>(null) }
 
-    val filteredSuppliers = suppliers.filter {
-        it.name.contains(searchQuery.trim(), ignoreCase = true)
+    val filteredSuppliers = suppliers.filter { supplier ->
+        val matchesName = supplier.name.contains(searchQuery.trim(), ignoreCase = true)
+        val balance = balances[supplier.supplierId]?.balance
+        val matchesBalance = when (selectedBalanceFilter) {
+            "DUE" -> balance == null || balance > 0L
+            "CREDIT" -> balance == null || balance < 0L
+            "ZERO" -> balance == null || balance == 0L
+            else -> true
+        }
+        matchesName && matchesBalance
     }
     val balancesReady = suppliers.isNotEmpty() && suppliers.all { balances.containsKey(it.supplierId) }
     val activeBalances = suppliers.mapNotNull { balances[it.supplierId] }
@@ -409,6 +418,29 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             singleLine = true,
             label = { Text("ابحث باسم المورد") }
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            listOf(
+                "ALL" to "الكل",
+                "DUE" to "مستحق",
+                "CREDIT" to "دائن",
+                "ZERO" to "صفر"
+            ).forEach { (filter, label) ->
+                TextButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedBalanceFilter = filter }
+                ) {
+                    Text(
+                        if (selectedBalanceFilter == filter) "✓ $label" else label,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+        }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SupplierSummaryCard(
