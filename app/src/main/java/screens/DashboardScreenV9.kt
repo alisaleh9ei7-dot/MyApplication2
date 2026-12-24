@@ -54,6 +54,7 @@ private data class DashboardSummaryV9(
     val lowStockItemCount: Int,
     val expiredBatchCount: Int,
     val expiringBatchCount: Int,
+    val expiryAlertDays: Long,
     val activeSupplierCount: Int,
     val suppliersNetBalance: BigInteger,
     val monthlyExpensesTotal: Long,
@@ -96,7 +97,9 @@ fun DashboardScreenV9(
                 val settings = database.settingDao().observeAll().first()
                 val lowStockThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value
                     ?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
-                val expiringCutoffEpochDay = todayEpochDay + 90L
+                val expiryAlertDays = settings.firstOrNull { it.key == "expiry_alert_days" }?.value
+                    ?.toLongOrNull()?.coerceIn(1L, 365L) ?: 90L
+                val expiringCutoffEpochDay = todayEpochDay + expiryAlertDays
                 val todaySales = reportDao.todaySalesRows(
                     dayRange.startInclusive,
                     dayRange.endExclusive
@@ -119,6 +122,7 @@ fun DashboardScreenV9(
                     lowStockItemCount = reportDao.lowStockCount(defaultThreshold = lowStockThreshold),
                     expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size,
                     expiringBatchCount = reportDao.expiringBatchCount(todayEpochDay, expiringCutoffEpochDay),
+                    expiryAlertDays = expiryAlertDays,
                     activeSupplierCount = activeSuppliers.size,
                     suppliersNetBalance = suppliersNetBalance,
                     monthlyExpensesTotal = monthlySummary.expensesTotal,
@@ -239,7 +243,7 @@ fun DashboardScreenV9(
                     onClick = { onNavigate("shortages") }
                 )
                 DashboardMetricCardV9(
-                    "صلاحية خلال 90 يوماً",
+                    "صلاحية خلال ${data.expiryAlertDays} يوماً",
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
                     onClick = { onNavigate("inventory") }
