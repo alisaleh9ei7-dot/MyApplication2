@@ -257,6 +257,43 @@ class PurchaseDraftAndSupplierSetupV9Test {
     }
 
     @Test
+    fun purchaseDraftRequiresReferencePriceWhenFreeBoxesExist() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = false)
+        val service = PurchaseDraftServiceV9(database, FixedAppClock(now))
+        val created = service.createDraft(supplierId, now) as PurchaseDraftResultV9.Created
+
+        assertEquals(
+            PurchaseDraftResultV9.InvalidLine,
+            service.addLine(
+                created.purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 0, freeBoxes = 1, unitPurchasePrice = 0L)
+            )
+        )
+        assertEquals(
+            PurchaseDraftResultV9.Updated(created.purchaseId),
+            service.addLine(
+                created.purchaseId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 0, freeBoxes = 1, unitPurchasePrice = 100L)
+            )
+        )
+        val line = database.purchaseDao().linesFor(created.purchaseId).single()
+        assertEquals(
+            PurchaseDraftResultV9.Updated(created.purchaseId),
+            service.updateLine(
+                created.purchaseId,
+                line.lineId,
+                PurchaseLineDraftV9(itemId, paidBoxes = 1, freeBoxes = 0, unitPurchasePrice = 0L)
+            )
+        )
+        val updated = database.purchaseDao().linesFor(created.purchaseId).single()
+        assertEquals(1L, updated.paidBoxes)
+        assertEquals(0L, updated.freeBoxes)
+        assertEquals(0L, updated.unitPurchasePrice)
+    }
+
+    @Test
     fun purchaseDraftRejectsInactiveSupplierAndInvalidQuantities() = runBlocking {
         val database = newDatabase()
         val supplierId = insertSupplier(database)
