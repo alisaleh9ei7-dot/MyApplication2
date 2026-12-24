@@ -83,6 +83,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var addingItemId by remember { mutableStateOf<Long?>(null) }
+    var addingAllShortages by remember { mutableStateOf(false) }
 
     val shortages = remember(inventory, defaultThreshold, selectedCompany) {
         inventory.filter { row ->
@@ -101,6 +102,9 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
     val cartTotal = cart.fold(BigInteger.ZERO) { sum, line -> sum.add(line.total() ?: BigInteger.ZERO) }
     val cartValid = cart.isNotEmpty() && cart.all { it.quantity() != null && it.unitPrice() != null }
     val totalFitsLong = cartTotal <= BigInteger.valueOf(Long.MAX_VALUE)
+    val pendingShortagesCount = shortages.count { row ->
+        activeItems.any { it.itemId == row.itemId } && cart.none { it.itemId == row.itemId }
+    }
 
     fun addItem(item: ItemEntity) {
         if (cart.any { it.itemId == item.itemId }) {
@@ -128,6 +132,49 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 message = failure.message ?: "تعذرت قراءة آخر سعر شراء."
             } finally {
                 addingItemId = null
+            }
+        }
+    }
+
+    fun addAllShortages() {
+        if (addingAllShortages || addingItemId != null) return
+        val candidates = shortages.mapNotNull { row ->
+            activeItems.firstOrNull { it.itemId == row.itemId }
+        }.distinctBy { it.itemId }.filterNot { item -> cart.any { it.itemId == item.itemId } }
+        if (candidates.isEmpty()) {
+            message = "كل الأصناف الناقصة مضافة بالفعل إلى الطلبية."
+            return
+        }
+        addingAllShortages = true
+        scope.launch {
+            var addedCount = 0
+            var missingPriceCount = 0
+            try {
+                candidates.forEach { item ->
+                    if (cart.any { it.itemId == item.itemId }) return@forEach
+                    val lastPrice = try {
+                        database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (lastPrice == null || lastPrice <= 0L) missingPriceCount += 1
+                    cart.add(
+                        PurchaseOrderLineV9(
+                            itemId = item.itemId,
+                            tradeName = item.tradeName,
+                            company = item.company,
+                            priceText = lastPrice?.takeIf { it > 0L }?.let(Money::format) ?: ""
+                        )
+                    )
+                    addedCount += 1
+                }
+                message = if (missingPriceCount == 0) {
+                    "أضيفت $addedCount أصناف إلى الطلبية مع أسعار الشراء السابقة."
+                } else {
+                    "أضيفت $addedCount أصناف؛ $missingPriceCount منها يحتاج إدخال سعر شراء."
+                }
+            } finally {
+                addingAllShortages = false
             }
         }
     }
@@ -160,6 +207,14 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             OutlinedButton(onClick = { showAddItemDialog = true }) { Text("إضافة صنف") }
         }
 
+        Button(
+            onClick = ::addAllShortages,
+            enabled = pendingShortagesCount > 0 && !addingAllShortages && addingItemId == null,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (addingAllShortages) "جاري إضافة الأصناف..." else "إضافة كل النواقص للطلبية (" + pendingShortagesCount + ")")
+        }
+
         Text("الأصناف الناقصة: " + shortages.size, fontWeight = FontWeight.Bold)
         if (shortages.isEmpty()) {
             Text("لا توجد أصناف عند حد إعادة الطلب لهذه الشركة.")
@@ -186,7 +241,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                 )
                             }
                             Button(
-                                enabled = canAdd && !alreadyAdded && addingItemId != row.itemId,
+                                enabled = !addingAllShortages && canAdd && !alreadyAdded && addingItemId != row.itemId,
                                 onClick = { activeItems.firstOrNull { it.itemId == row.itemId }?.let(::addItem) }
                             ) { Text(if (alreadyAdded) "مضاف" else "إضافة") }
                         }
@@ -222,7 +277,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         items(filteredAddItems, key = { it.itemId }) { item ->
                             val alreadyAdded = cart.any { it.itemId == item.itemId }
                             TextButton(
-                                enabled = !alreadyAdded && addingItemId != item.itemId,
+                                enabled = !addingAllShortages && !alreadyAdded && addingItemId != item.itemId,
                                 onClick = {
                                     addItem(item)
                                     showAddItemDialog = false
