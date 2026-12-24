@@ -254,7 +254,8 @@ data class SaleAllocationEntity(
     val batchId: Long,
     val qtyBase: Long,
     val revenueFrozen: Long,
-    val costFrozen: Long
+    val costFrozen: Long,
+    @ColumnInfo(defaultValue = "0") val referenceCostFrozen: Long = costFrozen
 )
 
 @Entity(tableName = "invoice_counters")
