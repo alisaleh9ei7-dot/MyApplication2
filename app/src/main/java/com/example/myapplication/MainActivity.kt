@@ -116,9 +116,9 @@ fun AppMainShell(
 
     val bottomNavItems = listOf(
         NavItem("الرئيسية", Icons.Default.Home, "dashboard"),
-        NavItem("المبيعات", Icons.Default.ShoppingCart, "sales"),
-        NavItem("المشتريات", Icons.Default.ShoppingCart, "purchases"),
-        NavItem("المصاريف", Icons.Default.Info, "expenses"),
+        NavItem("المبيعات", Icons.Default.PointOfSale, "sales"),
+        NavItem("المشتريات", Icons.Default.AddShoppingCart, "purchases"),
+        NavItem("المخزون", Icons.Default.Inventory2, "inventory"),
         NavItem("المزيد", Icons.Default.Menu, "more")
     )
 
