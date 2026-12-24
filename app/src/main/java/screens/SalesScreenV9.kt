@@ -73,9 +73,11 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
     var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
     var showProfitDetails by rememberSaveable { mutableStateOf(false) }
-    var cartUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
-    var pendingSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var pendingInvoiceNo by rememberSaveable { mutableStateOf<String?>(null) }
+    // The cart itself is not restored after process recreation, so its request key
+    // and in-memory pending pointer must not outlive that cart either.
+    var cartUuid by remember { mutableStateOf(UUID.randomUUID().toString()) }
+    var pendingSaleId by remember { mutableStateOf<Long?>(null) }
+    var pendingInvoiceNo by remember { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var scannerOpen by remember { mutableStateOf(false) }
