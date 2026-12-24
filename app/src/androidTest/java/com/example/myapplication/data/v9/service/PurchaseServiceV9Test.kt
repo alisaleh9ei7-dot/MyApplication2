@@ -49,7 +49,8 @@ class PurchaseServiceV9Test {
                 expiryDate = LocalDate.of(2030, 1, 15).toEpochDay(),
                 paidBoxes = 2,
                 freeBoxes = 1,
-                unitPurchasePrice = 1_000
+                unitPurchasePrice = 1_000,
+                proposedBoxSalePrice = 50_000L
             )
         ))
 
@@ -59,6 +60,7 @@ class PurchaseServiceV9Test {
         val confirmed = result as PurchaseConfirmationResultV9.Confirmed
         assertEquals(1, confirmed.batchCount)
         assertEquals(2_000L, confirmed.netTotal)
+        assertEquals(50_000L, database.itemDao().getById(itemId)!!.boxSalePrice)
 
         val sql = database.openHelper.writableDatabase
         sql.query("SELECT paidQty, freeQty, lineTotal, unitCost, initialRoundingDelta FROM purchase_lines WHERE purchaseId = $purchaseId").use { c ->
