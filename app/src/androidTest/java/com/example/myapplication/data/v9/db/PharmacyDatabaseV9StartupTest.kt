@@ -42,7 +42,7 @@ class PharmacyDatabaseV9StartupTest {
         try {
             assertTrue(context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).isFile)
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
         } finally {
             database.close()
             resetSingleton()
@@ -67,7 +67,7 @@ class PharmacyDatabaseV9StartupTest {
 
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
-            assertEquals(13, database.openHelper.writableDatabase.version)
+            assertEquals(14, database.openHelper.writableDatabase.version)
             assertEquals("database=pharmacy_v9.db\nversion=13", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expenseId FROM cash_entries WHERE entryId=1"
@@ -111,6 +111,41 @@ class PharmacyDatabaseV9StartupTest {
             ).use {
                 assertTrue(it.moveToFirst())
                 assertEquals(epochDay, it.getLong(0))
+            }
+        } finally {
+            database.close()
+            resetSingleton()
+        }
+    }
+
+    @Test
+    fun existingSchema13DatabaseMigratesAndKeepsExistingDraftLinesWithoutProposal() {
+        migrationHelper.createDatabase(PharmacyDatabaseV9.DATABASE_NAME, 13).apply {
+            execSQL("INSERT INTO suppliers(name,isActive,createdAt) VALUES('Schema13 Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES('Schema13 Item','','','','','',0,0,1,1,0)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt
+            ) VALUES(1,'DRAFT',1,0,0,'schema13-draft-test',1)""")
+            execSQL("""INSERT INTO purchase_lines(
+                purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(1,1,1,1,0,100,0,0,1,0,100,100,0)""")
+            close()
+        }
+        marker.writeText("database=pharmacy_v9.db\\nversion=13\\n")
+
+        val database = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            assertEquals(14, database.openHelper.writableDatabase.version)
+            assertEquals("database=pharmacy_v9.db\\nversion=14", marker.readText().trim())
+            database.openHelper.writableDatabase.query(
+                "SELECT proposedBoxSalePrice FROM purchase_lines WHERE purchaseId=1"
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertTrue(it.isNull(0))
             }
         } finally {
             database.close()
