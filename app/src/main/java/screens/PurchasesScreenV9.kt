@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.text.KeyboardOptions
 import com.example.myapplication.core.Money
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
@@ -641,7 +643,7 @@ private fun PurchaseLineDialog(
     }
     val lookupScope = rememberCoroutineScope()
     var expiryDate by remember(initialLine) { mutableStateOf<Long?>(initialLine?.expiryDate) }
-    var expiryMonthYear by remember(initialLine) { mutableStateOf(initialLine?.expiryDate?.let(ExpiryDatePolicy::formatEpochDay).orEmpty()) }
+    var expiryMonthYear by remember(initialLine) { mutableStateOf(TextFieldValue(initialLine?.expiryDate?.let(ExpiryDatePolicy::formatEpochDay).orEmpty())) }
     var barcodeScanMessage by remember { mutableStateOf<String?>(null) }
     val selectedItem = items.firstOrNull { it.itemId == selectedItemId }
 
@@ -654,7 +656,7 @@ private fun PurchaseLineDialog(
         barcodeScanMessage = null
         expanded = false
         expiryDate = null
-        expiryMonthYear = ""
+        expiryMonthYear = TextFieldValue("")
         lookupScope.launch {
             val previousPrice = runCatching {
                 database.purchaseDao().lastConfirmedUnitPurchasePrice(item.itemId)
@@ -832,14 +834,18 @@ private fun PurchaseLineDialog(
                 OutlinedTextField(
                     value = expiryMonthYear,
                     onValueChange = { value ->
-                        val digits = value.filter(Char::isDigit).take(6)
-                        expiryMonthYear = if (digits.length > 2) {
+                        val digitsBeforeCursor = value.text.take(value.selection.start).count(Char::isDigit)
+                        val digits = value.text.filter(Char::isDigit).take(6)
+                        val formatted = if (digits.length > 2) {
                             "${digits.take(2)}/${digits.drop(2)}"
                         } else {
                             digits
                         }
+                        val cursor = (digitsBeforeCursor + if (digitsBeforeCursor > 2) 1 else 0)
+                            .coerceIn(0, formatted.length)
+                        expiryMonthYear = TextFieldValue(formatted, TextRange(cursor))
                         expiryDate = if (digits.length == 6) {
-                            ExpiryDatePolicy.parseExpiryDateToEpochDay(expiryMonthYear)
+                            ExpiryDatePolicy.parseExpiryDateToEpochDay(formatted)
                         } else null
                     },
                     label = { Text("الصلاحية MM/YYYY") },
