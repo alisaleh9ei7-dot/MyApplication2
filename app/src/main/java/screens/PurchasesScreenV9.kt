@@ -391,7 +391,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                     try {
                         when (val result = itemService.create(draft)) {
                             is ItemSaveResultV9.Saved -> {
-                                message = "تم حفظ الصنف بنجاح. يمكنك اختياره الآن من قائمة الأصناف."
+                                message = "تم حفظ الصنف بنجاح. يمكنك البحث عنه الآن."
                                 showNewItemDialog = false
                             }
                             ItemSaveResultV9.InvalidName ->
@@ -608,6 +608,9 @@ private fun PurchaseLineDialog(
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
 ) {
     var selectedItemId by remember(initialLine) { mutableStateOf(initialLine?.itemId) }
+    var itemSearchQuery by remember(initialLine) {
+        mutableStateOf(initialLine?.let { line -> items.firstOrNull { it.itemId == line.itemId }?.tradeName }.orEmpty())
+    }
     var expanded by remember { mutableStateOf(false) }
     var paid by remember(initialLine) { mutableStateOf(initialLine?.paidBoxes?.toString() ?: "1") }
     var free by remember(initialLine) { mutableStateOf(initialLine?.freeBoxes?.toString() ?: "0") }
@@ -626,6 +629,7 @@ private fun PurchaseLineDialog(
 
     val selectItem: (ItemEntity) -> Unit = { item ->
         selectedItemId = item.itemId
+        itemSearchQuery = item.tradeName
         salePrice = item.boxSalePrice?.let { Money.format(it) }.orEmpty()
         purchasePrice = ""
         lastPurchasePriceHint = "جارٍ البحث عن آخر سعر شراء..."
@@ -674,6 +678,23 @@ private fun PurchaseLineDialog(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (initialLine == null) {
+                val matchingItems = remember(items, itemSearchQuery) {
+                    val query = itemSearchQuery.trim()
+                    if (query.isBlank()) {
+                        emptyList()
+                    } else {
+                        items.filter { item ->
+                            listOf(
+                                item.tradeName,
+                                item.activeIngredient,
+                                item.strength,
+                                item.dosageForm,
+                                item.company,
+                                item.barcode.orEmpty()
+                            ).any { field -> field.contains(query, ignoreCase = true) }
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -681,18 +702,50 @@ private fun PurchaseLineDialog(
                 ) {
                     ExposedDropdownMenuBox(
                         expanded = expanded,
-                        onExpandedChange = { expanded = it },
+                        onExpandedChange = { expanded = it && itemSearchQuery.isNotBlank() },
                         modifier = Modifier.weight(1f)
                     ) {
                         OutlinedTextField(
-                            value = selectedItem?.tradeName.orEmpty(), onValueChange = {}, readOnly = true,
-                            label = { Text("الصنف") },
+                            value = itemSearchQuery,
+                            onValueChange = { query ->
+                                itemSearchQuery = query
+                                selectedItemId = null
+                                purchasePrice = ""
+                                salePrice = ""
+                                lastPurchasePriceHint = null
+                                expiryDate = null
+                                expanded = query.isNotBlank()
+                            },
+                            label = { Text("ابحث عن صنف") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
+                            singleLine = true,
+                            enabled = !busy
                         )
                         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            items.forEach { item ->
-                                DropdownMenuItem(text = { Text(item.tradeName) }, onClick = { selectItem(item) })
+                            if (matchingItems.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("لا توجد نتائج مطابقة") },
+                                    enabled = false,
+                                    onClick = {}
+                                )
+                            } else {
+                                matchingItems.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(item.tradeName, fontWeight = FontWeight.SemiBold)
+                                                val details = listOf(item.activeIngredient, item.strength, item.company)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" • ")
+                                                if (details.isNotBlank()) {
+                                                    Text(details, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                            }
+                                        },
+                                        onClick = { selectItem(item) }
+                                    )
+                                }
                             }
                         }
                     }
