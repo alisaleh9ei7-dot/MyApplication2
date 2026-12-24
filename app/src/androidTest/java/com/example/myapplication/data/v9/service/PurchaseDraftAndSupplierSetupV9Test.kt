@@ -256,6 +256,7 @@ class PurchaseDraftAndSupplierSetupV9Test {
         )
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_invoices WHERE purchaseId = $purchaseId"))
         assertEquals(0L, scalar(database, "SELECT COUNT(*) FROM purchase_lines WHERE purchaseId = $purchaseId"))
+        assertEquals(null, database.itemDao().getById(itemId)!!.boxSalePrice)
     }
 
     @Test
