@@ -225,42 +225,30 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             shape = MaterialTheme.shapes.small,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                         ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("مدفوع $paidBoxesTotal", style = MaterialTheme.typography.bodySmall)
-                                    Text("مجاني $freeBoxesTotal", style = MaterialTheme.typography.bodySmall)
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("المخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("$totalBoxes علبة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("الفاتورة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(totalLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                                Text("مدفوع $paidBoxesTotal", style = MaterialTheme.typography.labelSmall)
+                                Text("مجاني $freeBoxesTotal", style = MaterialTheme.typography.labelSmall)
+                                Text("مخزون $totalBoxes", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(totalLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                             }
                         }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                         OutlinedTextField(
                             value = paidAmountText,
                             onValueChange = { paidAmountText = it },
-                            label = { Text("المبلغ المدفوع الآن (اختياري)") },
+                            label = { Text("المدفوع الآن") },
                             supportingText = null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(0.85f),
                             enabled = !busy
                         )
                         Button(
@@ -287,8 +275,9 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (busy) "جارٍ التنفيذ..." else "تأكيد الشراء وإضافة المخزون") }
+                            modifier = Modifier.weight(1.15f)
+                        ) { Text(if (busy) "جارٍ التنفيذ..." else "تأكيد الشراء") }
+                        }
                         TextButton(
                             enabled = !busy,
                             onClick = {
