@@ -811,7 +811,7 @@ private fun PurchaseLineDialog(
             }
             if (selectedItem?.requiresExpiry == true) {
                 TextButton(enabled = !busy, onClick = { showExpiryPicker = true }) {
-                    val label = expiryDate?.let { LocalDate.ofEpochDay(it).toString() } ?: "اختر تاريخ الصلاحية"
+                    val label = expiryDate?.let(ExpiryDatePolicy::formatEpochDay) ?: "اختر تاريخ الصلاحية"
                     Text(label)
                 }
             }
