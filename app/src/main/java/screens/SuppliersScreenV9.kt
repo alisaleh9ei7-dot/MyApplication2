@@ -448,7 +448,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filteredSuppliers, key = { it.supplierId }) { supplier ->
                     val balance = balances[supplier.supplierId]
-                    Card {
+                    Card(onClick = { historySupplier = supplier }) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(supplier.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -492,8 +492,21 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                 ) { Text("تسجيل دفعة") }
                                 Button(
                                     modifier = Modifier.weight(1f),
-                                    onClick = { historySupplier = supplier }
-                                ) { Text("سجل الحركات") }
+                                    enabled = balance != null && balance.balance > 0L,
+                                    onClick = {
+                                        val currentBalance = balance?.balance ?: return@Button
+                                        if (currentBalance <= 0L) return@Button
+                                        selectedSupplier = supplier
+                                        paymentRequestUuid = UUID.randomUUID().toString()
+                                        amountText = BigDecimal.valueOf(currentBalance)
+                                            .movePointLeft(3)
+                                            .stripTrailingZeros()
+                                            .toPlainString()
+                                        referenceText = ""
+                                        noteText = "تسديد كامل الرصيد"
+                                        message = null
+                                    }
+                                ) { Text("تسديد كامل الرصيد") }
                             }
 
                             TextButton(
