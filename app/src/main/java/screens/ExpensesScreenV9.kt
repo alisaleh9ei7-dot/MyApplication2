@@ -64,6 +64,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var showFilterStartPicker by remember { mutableStateOf(false) }
     var showFilterEndPicker by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var selectedStatusFilter by rememberSaveable { mutableStateOf("all") }
 
     val zone = ZoneId.systemDefault()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
@@ -92,7 +93,12 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 expense.description.orEmpty().lowercase().contains(normalizedSearch)
             val matchesStart = filterStartLocalDate == null || !expenseDate.isBefore(filterStartLocalDate)
             val matchesEnd = filterEndLocalDate == null || !expenseDate.isAfter(filterEndLocalDate)
-            matchesSearch && matchesStart && matchesEnd
+            val matchesStatus = when (selectedStatusFilter) {
+                "active" -> expense.status == RecordStatus.ACTIVE
+                "cancelled" -> expense.status == RecordStatus.CANCELLED
+                else -> true
+            }
+            matchesSearch && matchesStart && matchesEnd && matchesStatus
         }
     }
     val currentMonth = YearMonth.now(zone)
@@ -311,6 +317,27 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf("all" to "الكل", "active" to "النشطة", "cancelled" to "الملغاة").forEach { (value, label) ->
+                val selected = selectedStatusFilter == value
+                if (selected) {
+                    Button(
+                        modifier = Modifier.weight(1f),
+                        onClick = { selectedStatusFilter = value },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) { Text(label, maxLines = 1) }
+                } else {
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { selectedStatusFilter = value },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    ) { Text(label, maxLines = 1) }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
@@ -325,8 +352,9 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     searchQuery = ""
                     filterStartDate = null
                     filterEndDate = null
+                    selectedStatusFilter = "all"
                 },
-                enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null
+                enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
             ) { Text("مسح الفلاتر") }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
