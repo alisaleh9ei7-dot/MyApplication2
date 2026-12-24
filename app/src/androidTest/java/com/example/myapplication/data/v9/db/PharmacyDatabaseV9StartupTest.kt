@@ -42,7 +42,7 @@ class PharmacyDatabaseV9StartupTest {
         try {
             assertTrue(context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).isFile)
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=15", marker.readText().trim())
         } finally {
             database.close()
             resetSingleton()
@@ -68,7 +68,7 @@ class PharmacyDatabaseV9StartupTest {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(15, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=15", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expenseId FROM cash_entries WHERE entryId=1"
             ).use {
@@ -105,7 +105,7 @@ class PharmacyDatabaseV9StartupTest {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(15, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=15", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT expiryDate FROM purchase_lines WHERE purchaseId=1"
             ).use {
@@ -140,7 +140,7 @@ class PharmacyDatabaseV9StartupTest {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertEquals(15, database.openHelper.writableDatabase.version)
-            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=15", marker.readText().trim())
             database.openHelper.writableDatabase.query(
                 "SELECT proposedBoxSalePrice FROM purchase_lines WHERE purchaseId=1"
             ).use {
@@ -186,7 +186,7 @@ class PharmacyDatabaseV9StartupTest {
         val reopened = PharmacyDatabaseV9.getDatabase(context)
         try {
             assertTrue(marker.isFile)
-            assertEquals("database=pharmacy_v9.db\nversion=14", marker.readText().trim())
+            assertEquals("database=pharmacy_v9.db\nversion=15", marker.readText().trim())
         } finally {
             reopened.close()
         }
