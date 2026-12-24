@@ -227,8 +227,8 @@ object BackupManager {
                 closeDb = { PharmacyDatabaseV9.closeAndReset() },
                 verifyDb = {
                     try {
-                        PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
                         val migratedVersion = PharmacyDatabaseV9.migrateRestoredDatabaseAndVerify(appContext)
+                        PharmacyDatabaseV9.markRestoredDatabaseVerified(appContext)
                         migratedVersion == 16 &&
                             SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { restored ->
                                 val checkpoint = restored.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
