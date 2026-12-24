@@ -117,21 +117,18 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name?.let { "المورد: $it" }
-                            ?: "لم يتم اختيار مورد",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    TextButton(
-                        onClick = { supplierSectionExpanded = !supplierSectionExpanded },
-                        contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text(if (supplierSectionExpanded) "إخفاء" else "تغيير المورد") }
+                if (supplierSectionExpanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("اختيار المورد", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        TextButton(
+                            onClick = { supplierSectionExpanded = false },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) { Text("إخفاء") }
+                    }
                 }
                 if (supplierSectionExpanded) {
                     var supplierExpanded by remember { mutableStateOf(false) }
@@ -154,10 +151,26 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                     }
                     TextButton(onClick = { showSupplierDialog = true }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("مورد +") }
                 }
-                OutlinedTextField(
-                    value = invoiceNo, onValueChange = { invoiceNo = it },
-                    label = { Text("رقم الفاتورة") }, modifier = Modifier.fillMaxWidth(), singleLine = true
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("المورد") },
+                        modifier = Modifier.weight(1.2f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = invoiceNo, onValueChange = { invoiceNo = it },
+                        label = { Text("رقم الفاتورة") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                }
                 Button(
                     enabled = !busy && selectedSupplierId != null,
                     onClick = {
