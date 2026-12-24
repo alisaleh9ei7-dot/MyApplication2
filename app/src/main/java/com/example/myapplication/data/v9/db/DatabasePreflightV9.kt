@@ -17,7 +17,7 @@ object DatabasePreflightV9 {
     // Schema 13 changes stored date values only; its Room entity schema is unchanged.
     private const val SCHEMA_13_IDENTITY_HASH = "4c3d3d4eb60d32f9cb65998a33ab36cd"
     // Replace after KSP generates schema 14 from the updated Room entity.
-    private const val SCHEMA_14_IDENTITY_HASH = "PENDING_ROOM_KSP_SCHEMA_14_HASH"
+    private const val SCHEMA_14_IDENTITY_HASH = "08598e14360bf105ba72d70b2f9d23a8"
 
     private val requiredTables = setOf(
         "items",
