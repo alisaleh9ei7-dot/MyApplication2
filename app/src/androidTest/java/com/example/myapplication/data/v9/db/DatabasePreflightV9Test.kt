@@ -76,11 +76,7 @@ class DatabasePreflightV9Test {
     @Test
     fun validSchema14DatabasePassesReadOnlyChecksAndEmptyRecoveryCheck() {
         context.deleteDatabase(testDb)
-        val database = Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, testDb)
-            .allowMainThreadQueries()
-            .build()
-        database.openHelper.writableDatabase
-        database.close()
+        helper.createDatabase(testDb, 14).close()
         try {
             assertEquals(
                 DatabasePreflightV9.Result.VerifiedExisting(14),
