@@ -37,7 +37,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -125,6 +125,24 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Expiry is recorded by month; normalize every stored date to that month's final day.
+                val normalizeToMonthEnd = """
+                    UPDATE %s
+                    SET expiryDate = CAST(
+                        strftime(
+                            '%%s',
+                            date(expiryDate * 86400, 'unixepoch', 'start of month', '+1 month', '-1 day')
+                        ) / 86400 AS INTEGER
+                    )
+                    WHERE expiryDate IS NOT NULL
+                """
+                database.execSQL(normalizeToMonthEnd.format("purchase_lines"))
+                database.execSQL(normalizeToMonthEnd.format("batches"))
+            }
+        }
+
         private const val MARKER_NAME = "pharmacy_v9.ok"
 
         @Volatile
@@ -195,7 +213,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                 .addCallback(callback)
                 .build()
             try {
@@ -391,7 +409,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
-                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim())
+                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim(), markerContent(15).trim())
         } catch (_: Exception) {
             false
         }
