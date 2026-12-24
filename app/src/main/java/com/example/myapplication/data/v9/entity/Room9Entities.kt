@@ -158,7 +158,8 @@ data class PurchaseLineEntity(
     @ColumnInfo(defaultValue = "0") val freeBoxes: Long = 0,
     @ColumnInfo(defaultValue = "0") val unitPurchasePrice: Long = 0,
     @ColumnInfo(defaultValue = "0") val unitCost: Long = 0,
-    @ColumnInfo(defaultValue = "0") val initialRoundingDelta: Long = 0
+    @ColumnInfo(defaultValue = "0") val initialRoundingDelta: Long = 0,
+    val proposedBoxSalePrice: Long? = null
 )
 
 @Entity(
