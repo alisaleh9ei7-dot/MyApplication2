@@ -52,6 +52,7 @@ import com.example.myapplication.data.v9.service.SaleServiceV9
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
+import java.math.BigInteger
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -76,7 +77,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     var selectedSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var detailSaleId by rememberSaveable { mutableStateOf<Long?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var todayOnly by rememberSaveable { mutableStateOf(false) }
+    var todayOnly by rememberSaveable { mutableStateOf(true) }
     var selectedDetails by remember { mutableStateOf<List<SaleLineDetailV9>>(emptyList()) }
     var detailsLoading by remember { mutableStateOf(false) }
     var cancelReason by rememberSaveable { mutableStateOf("") }
@@ -91,6 +92,11 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 
     val selected = invoices.firstOrNull { it.saleId == selectedSaleId }
     val detailInvoice = invoices.firstOrNull { it.saleId == detailSaleId }
+    val todaySalesTotal = todayInvoices.asSequence()
+        .filter { it.status == SaleStatus.CONFIRMED }
+        .fold(BigInteger.ZERO) { total, invoice -> total.add(BigInteger.valueOf(invoice.netTotal)) }
+    val todaySalesTotalFitsLong = todaySalesTotal <= BigInteger.valueOf(Long.MAX_VALUE)
+    val todayConfirmedCount = todayInvoices.count { it.status == SaleStatus.CONFIRMED }
     val sourceInvoices = if (todayOnly) todayInvoices else invoices
     val filteredInvoices = sourceInvoices.filter { invoice ->
         val query = searchQuery.trim()
@@ -201,6 +207,21 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("سجل المبيعات", style = MaterialTheme.typography.headlineLarge)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("إجمالي مبيعات اليوم", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (todaySalesTotalFitsLong) formatCurrencyV9(todaySalesTotal.toLong(), currencySymbol)
+                    else "تجاوز الإجمالي الحد المسموح للعرض",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("$todayConfirmedCount فاتورة مؤكدة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
