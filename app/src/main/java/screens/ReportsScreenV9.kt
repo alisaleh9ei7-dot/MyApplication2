@@ -246,6 +246,10 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                         selectedMovementMonthText = selectedMovementMonth.plusMonths(1).toString()
                         movementMessage = null
                     },
+                    onCurrentMonth = {
+                        selectedMovementMonthText = YearMonth.now(ZoneId.systemDefault()).toString()
+                        movementMessage = null
+                    },
                     onToggleSort = { movementSortBySales = !movementSortBySales },
                     onSharePdf = {
                         try {
@@ -265,7 +269,8 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     error = summaryError,
                     currencySymbol = currencySymbol,
                     onPreviousMonth = { selectedSummaryMonthText = selectedSummaryMonth.minusMonths(1).toString() },
-                    onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() }
+                    onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() },
+                    onCurrentMonth = { selectedSummaryMonthText = YearMonth.now(ZoneId.systemDefault()).toString() }
                 )
                 else -> TopSellingItemsReportV9(
                     rows = topSellingRows,
@@ -277,6 +282,9 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                     },
                     onNextMonth = {
                         selectedTopSellingMonthText = selectedTopSellingMonth.plusMonths(1).toString()
+                    },
+                    onCurrentMonth = {
+                        selectedTopSellingMonthText = YearMonth.now(ZoneId.systemDefault()).toString()
                     }
                 )
             }
@@ -292,7 +300,8 @@ private fun MonthlySummaryReportV9Screen(
     error: String?,
     currencySymbol: String,
     onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit
+    onNextMonth: () -> Unit,
+    onCurrentMonth: () -> Unit
 ) {
     val purchaseTotal = remember(summary) {
         summary?.let { BigInteger.valueOf(it.purchasesTotal).add(BigInteger.valueOf(it.correctionDelta)) } ?: BigInteger.ZERO
@@ -304,6 +313,8 @@ private fun MonthlySummaryReportV9Screen(
             TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
             Text(month.toString(), fontWeight = FontWeight.Bold)
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+        }
+        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) { androidx.compose.material3.CircularProgressIndicator() }
@@ -337,7 +348,8 @@ private fun TopSellingItemsReportV9(
     loading: Boolean,
     error: String?,
     onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit
+    onNextMonth: () -> Unit,
+    onCurrentMonth: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -496,6 +508,7 @@ private fun ItemMovementReportV9(
     currencySymbol: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onCurrentMonth: () -> Unit,
     onToggleSort: () -> Unit,
     onSharePdf: () -> Unit
 ) {
@@ -526,6 +539,7 @@ private fun ItemMovementReportV9(
             Text(month.toString(), fontWeight = FontWeight.Bold)
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
         }
+        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
