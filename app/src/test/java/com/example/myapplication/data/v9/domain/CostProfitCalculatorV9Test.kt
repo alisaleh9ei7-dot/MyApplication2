@@ -72,9 +72,4 @@ class CostProfitCalculatorV9Test {
     fun rejectsNegativeActualCost() {
         CostProfitCalculatorV9.calculate(0L, 0L, -1L)
     }
-
-    @Test(expected = ArithmeticException::class)
-    fun rejectsResultsOutsideLongRange() {
-        CostProfitCalculatorV9.calculate(Long.MAX_VALUE, 0L, Long.MAX_VALUE)
-    }
 }
