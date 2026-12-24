@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -175,7 +177,21 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(openingExpiry, { openingExpiry = it }, label = { Text("الصلاحية MM/YYYY (إن وجدت)") }, singleLine = true)
+                    OutlinedTextField(
+                        value = openingExpiry,
+                        onValueChange = { value ->
+                            val digits = value.filter(Char::isDigit).take(6)
+                            openingExpiry = if (digits.length > 2) {
+                                "${digits.take(2)}/${digits.drop(2)}"
+                            } else {
+                                digits
+                            }
+                        },
+                        label = { Text("الصلاحية MM/YYYY (إن وجدت)") },
+                        placeholder = { Text("032027") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
                     OutlinedTextField(openingNote, { openingNote = it }, label = { Text("ملاحظة (اختيارية)") })
                     if (openingItem!!.requiresExpiry) {
                         Text("هذا الصنف يتطلب إدخال تاريخ صلاحية.", color = MaterialTheme.colorScheme.error)
