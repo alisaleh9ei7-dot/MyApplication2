@@ -98,12 +98,10 @@ class PurchaseDraftServiceV9(
                     expiryDate = draft.expiryDate,
                     paidBoxes = draft.paidBoxes,
                     freeBoxes = draft.freeBoxes,
-                    unitPurchasePrice = draft.unitPurchasePrice
+                    unitPurchasePrice = draft.unitPurchasePrice,
+                    proposedBoxSalePrice = draft.boxSalePrice
                 )
             )
-            if (draft.boxSalePrice != null && database.itemDao().updateBoxSalePrice(draft.itemId, draft.boxSalePrice) != 1) {
-                error("Item sale price update failed")
-            }
             PurchaseDraftResultV9.Updated(purchaseId)
         }
 
@@ -134,12 +132,9 @@ class PurchaseDraftServiceV9(
             ?: return@withTransaction PurchaseDraftResultV9.ArithmeticOverflow
         if (dao.updateDraftLine(
                 lineId, purchaseId, draft.paidBoxes, draft.freeBoxes,
-                draft.unitPurchasePrice, total, draft.expiryDate
+                draft.unitPurchasePrice, total, draft.expiryDate, draft.boxSalePrice
             ) == 1
         ) {
-            if (draft.boxSalePrice != null && database.itemDao().updateBoxSalePrice(draft.itemId, draft.boxSalePrice) != 1) {
-                error("Item sale price update failed")
-            }
             PurchaseDraftResultV9.Updated(purchaseId)
         } else PurchaseDraftResultV9.NotDraft
     }
