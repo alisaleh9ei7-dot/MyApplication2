@@ -66,17 +66,21 @@ class ExpiryDatePolicyTest {
     }
 
     @Test
-    fun expiryDateFormatsAndParsesAsDayMonthYear() {
-        val epochDay = java.time.LocalDate.of(2026, 12, 24).toEpochDay()
+    fun expiryDateFormatsAndParsesAsMonthYearAndStoresMonthEnd() {
+        val epochDay = java.time.LocalDate.of(2026, 12, 31).toEpochDay()
 
-        assertEquals("24/12/2026", ExpiryDatePolicy.formatEpochDay(epochDay))
-        assertEquals(epochDay, ExpiryDatePolicy.parseExpiryDateToEpochDay("24/12/2026"))
+        assertEquals("12/2026", ExpiryDatePolicy.formatEpochDay(epochDay))
+        assertEquals(epochDay, ExpiryDatePolicy.parseExpiryDateToEpochDay("12/2026"))
+        assertEquals(java.time.LocalDate.of(2024, 2, 29).toEpochDay(),
+            ExpiryDatePolicy.parseExpiryDateToEpochDay("02/2024"))
     }
 
     @Test
     fun expiryDateParserRejectsImpossibleDatesAndWrongFormats() {
-        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("31/02/2026"))
-        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("2026-12-24"))
+        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("13/2026"))
+        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("00/2026"))
+        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("2026-12"))
+        assertEquals(null, ExpiryDatePolicy.parseExpiryDateToEpochDay("02/20"))
     }
 
     @Test
