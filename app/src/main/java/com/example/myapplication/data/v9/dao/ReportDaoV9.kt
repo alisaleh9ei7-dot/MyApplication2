@@ -191,7 +191,7 @@ interface ReportDaoV9 {
           COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type IN ('SALE','SALE_CANCEL')
             AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS actualCostOfSales,
           COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type='STOCK_OUT'
-            AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS writeOffLoss,
+            AND reason IN ('EXPIRED','DAMAGED') AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS writeOffLoss,
           COALESCE((SELECT SUM(amount) FROM expenses WHERE status='ACTIVE'
             AND expenseDate>=:fromMillis AND expenseDate<:toMillis),0) AS expensesTotal
     """)
