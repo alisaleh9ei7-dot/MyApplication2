@@ -299,23 +299,42 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
-                                ListItem(
-                                headlineContent = {
-                                    Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                },
-                                supportingContent = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("مدفوع ${line.paidBoxes} • مجاني ${line.freeBoxes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("سعر الشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                                    }
-                                },
-                                trailingContent = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        item?.tradeName ?: "صنف #${line.itemId}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "الكمية المدفوعة: ${line.paidBoxes} • المجانية: ${line.freeBoxes}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "سعر الشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "إجمالي الصنف: ${formatCurrencyV9(line.lineTotal, currencySymbol)}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
                                         TextButton(
                                             enabled = !busy,
-                                            onClick = { editingLine = line }
-                                        ) { Text("تعديل") }
+                                            onClick = { editingLine = line },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("تعديل الصنف") }
                                         TextButton(
                                             enabled = !busy,
                                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -329,11 +348,11 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                                         message = "تعذر حذف الصنف: $result"
                                                     }
                                                 }
-                                            }
-                                        ) { Text("حذف") }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("حذف الصنف") }
                                     }
                                 }
-                                )
                             }
                         }
                         Surface(
@@ -888,36 +907,26 @@ private fun PurchaseLineDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    paid, { paid = it }, label = { Text("الكمية المدفوعة") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    free, { free = it }, label = { Text("الكمية المجانية") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    purchasePrice, { purchasePrice = it }, label = { Text("سعر الشراء") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    salePrice, { salePrice = it }, label = { Text("سعر البيع") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true, enabled = !busy, modifier = Modifier.weight(1f)
-                )
-            }
+            OutlinedTextField(
+                paid, { paid = it }, label = { Text("الكمية المدفوعة") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                free, { free = it }, label = { Text("الكمية المجانية") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                purchasePrice, { purchasePrice = it }, label = { Text("سعر الشراء") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                salePrice, { salePrice = it }, label = { Text("سعر البيع") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth()
+            )
             lastPurchasePriceHint?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
