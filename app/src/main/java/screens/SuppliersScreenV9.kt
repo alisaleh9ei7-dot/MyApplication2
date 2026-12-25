@@ -364,7 +364,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     )
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Row(
@@ -408,7 +408,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("الموردون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(
@@ -463,7 +463,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SupplierSummaryCard(
                 title = "عدد الموردين",
                 value = suppliers.size.toString(),
@@ -499,7 +499,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         } else if (filteredSuppliers.isEmpty()) {
             Text("لا توجد نتائج مطابقة للبحث أو فلتر الرصيد.")
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(filteredSuppliers, key = { it.supplierId }) { supplier ->
                     val balance = balances[supplier.supplierId]
                     Card(
@@ -508,7 +508,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         shape = MaterialTheme.shapes.large
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(supplier.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -603,7 +603,7 @@ private fun SupplierSummaryCard(
         shape = MaterialTheme.shapes.medium
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
