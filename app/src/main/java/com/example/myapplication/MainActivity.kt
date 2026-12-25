@@ -166,7 +166,35 @@ fun AppMainShell(
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background, // استخدمنا لون الخلفية من الثيم
-            topBar = { },
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                "صيدليتي",
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                Icon(
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = "فتح القائمة"
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                        thickness = 1.dp
+                    )
+                }
+            },
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                     bottomNavItems.forEach { item ->
