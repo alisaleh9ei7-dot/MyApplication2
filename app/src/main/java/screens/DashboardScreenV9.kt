@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -258,13 +259,16 @@ fun DashboardScreenV9(
                     salesText,
                     Modifier.weight(1f),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                     valueColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 DashboardMetricCardV9(
                     "فواتير اليوم",
                     data.todayInvoiceCount.toString(),
                     Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -275,14 +279,18 @@ fun DashboardScreenV9(
                     data.lowStockItemCount.toString(),
                     Modifier.weight(1f),
                     onClick = { onNavigate("shortages") },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 DashboardMetricCardV9(
                     "صلاحية خلال ${data.expiryAlertDays} يوماً",
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
                     onClick = { onNavigate("inventory") },
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
             val supplierBalanceText = if (
@@ -295,8 +303,22 @@ fun DashboardScreenV9(
             }
             DashboardSectionTitleV9("ملخص الموردين", Icons.Outlined.LocalShipping)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f))
-                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f))
+                DashboardMetricCardV9(
+                    "الموردون النشطون",
+                    data.activeSupplierCount.toString(),
+                    Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                DashboardMetricCardV9(
+                    "صافي أرصدة الموردين",
+                    supplierBalanceText,
+                    Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Payments)
@@ -305,13 +327,17 @@ fun DashboardScreenV9(
                     "صافي المبيعات",
                     formatDashboardAmountV9(data.monthlySalesNet, currencySymbol),
                     Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 DashboardMetricCardV9(
                     "الربح الأساسي",
                     formatDashboardAmountV9(data.monthlyBasicProfit, currencySymbol),
                     Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -319,13 +345,17 @@ fun DashboardScreenV9(
                     "أرباح التصفية",
                     formatDashboardAmountV9(data.monthlyLiquidationProfit, currencySymbol),
                     Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 DashboardMetricCardV9(
                     "المصاريف",
                     formatCurrencyV9(data.monthlyExpensesTotal, currencySymbol),
                     Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -396,12 +426,13 @@ private fun DashboardMetricCardV9(
         animationSpec = tween(durationMillis = 260),
         label = "dashboard-card-entry"
     )
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(16.dp)
     val cardColor = containerColor ?: MaterialTheme.colorScheme.surface
     val contentColor = valueColor ?: MaterialTheme.colorScheme.onSurface
 
     Card(
         modifier = modifier
+            .defaultMinSize(minHeight = 88.dp)
             .graphicsLayer {
                 alpha = entryProgress
                 translationY = (1f - entryProgress) * 10.dp.toPx()
