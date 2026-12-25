@@ -236,11 +236,11 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (todayOnly) {
-                TextButton(onClick = { todayOnly = false }) { Text("كل المبيعات") }
-                Button(onClick = { todayOnly = true }) { Text("مبيعات اليوم") }
+                TextButton(onClick = { todayOnly = false }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelMedium) }
+                Button(onClick = { todayOnly = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelMedium) }
             } else {
-                Button(onClick = { todayOnly = false }) { Text("كل المبيعات") }
-                TextButton(onClick = { todayOnly = true }) { Text("مبيعات اليوم") }
+                Button(onClick = { todayOnly = false }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelMedium) }
+                TextButton(onClick = { todayOnly = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelMedium) }
             }
         }
         Card(
