@@ -172,7 +172,7 @@ fun AppMainShell(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shadowElevation = 1.dp
                 ) {
-                    Column {
+                    Column(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).heightIn(min = 52.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
