@@ -211,7 +211,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("سجل المبيعات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(
@@ -226,7 +226,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large,
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("إجمالي مبيعات اليوم", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
                     if (todaySalesTotalFitsLong) formatCurrencyV9(todaySalesTotal.toLong(), currencySymbol)
@@ -258,7 +258,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(6.dp),
                 singleLine = true,
                 label = { Text("بحث برقم الفاتورة أو اسم الزبون") },
                 shape = MaterialTheme.shapes.medium
@@ -286,8 +286,8 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -344,7 +344,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             )
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
@@ -363,7 +363,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                             }
                         },
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(invoice.displayNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Surface(
