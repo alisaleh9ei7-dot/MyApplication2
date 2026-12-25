@@ -393,7 +393,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         onValueChange = { search = it },
                         modifier = Modifier.weight(2.2f).height(50.dp),
                         singleLine = true,
-                        label = { Text("بحث", style = MaterialTheme.typography.bodySmall) }
+                        label = { Text("بحث", style = MaterialTheme.typography.bodySmall) },
+                        placeholder = { Text("اسم، مادة، شركة، موقع، باركود", style = MaterialTheme.typography.bodySmall) }
                     )
                     InventorySortDropdownV9(
                         selected = selectedSort,
@@ -548,6 +549,26 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                                         InventoryMetricV9("الطلب", "${itemThreshold}", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                                     }
+                                }
+                                Surface(
+                                    color = statusColor.copy(alpha = 0.12f),
+                                    contentColor = statusColor,
+                                    shape = MaterialTheme.shapes.small
+                                ) {
+                                    Text(
+                                        statusLabel,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        expandedItemId = if (expanded) null else item.itemId
+                                        showHistoricalBatches = false
+                                    },
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         InventoryMetricV9(
                                             "سعر الشراء",
@@ -569,29 +590,19 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         )
                                         Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
                                     }
-                                }
-                                Surface(
-                                    color = statusColor.copy(alpha = 0.12f),
-                                    contentColor = statusColor,
-                                    shape = MaterialTheme.shapes.small
-                                ) {
-                                    Text(
-                                        statusLabel,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
                                 if (expanded && fullItem != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            InfoTileV9("المادة الفعالة", fullItem.activeIngredient.ifBlank { "-" }, Modifier.weight(1f))
-                                            InfoTileV9("الشكل", fullItem.dosageForm.ifBlank { "-" }, Modifier.weight(1f))
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            InfoTileV9("الشركة", fullItem.company.ifBlank { "-" }, Modifier.weight(1f))
-                                            InfoTileV9("الموقع", fullItem.location?.takeIf { it.isNotBlank() } ?: "-", Modifier.weight(1f))
+                                        val itemInfo = listOf(
+                                            "المادة الفعالة" to fullItem.activeIngredient,
+                                            "الشكل" to fullItem.dosageForm,
+                                            "الشركة" to fullItem.company,
+                                            "الموقع" to (fullItem.location ?: "")
+                                        ).filter { (_, value) -> value.isNotBlank() }
+                                        if (itemInfo.isNotEmpty()) {
+                                            Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
+                                            itemInfo.forEach { (label, value) ->
+                                                InfoTileV9(label, value, Modifier.fillMaxWidth())
+                                            }
                                         }
                                         Text("الدفعات المتبقية (${remainingItemBatches.size})", fontWeight = FontWeight.Bold)
                                         if (remainingItemBatches.isEmpty()) {
@@ -826,7 +837,7 @@ private fun InventorySortDropdownV9(
             readOnly = true,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("ترتيب") }
+            label = { Text("ترتيب / تصفية") }
         )
         Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
