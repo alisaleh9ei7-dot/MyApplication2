@@ -353,12 +353,21 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             InventoryStatCardV9("الكميات بالعلب", totalBoxes.toString(), Modifier.weight(1f))
         }
-        InventoryStatCardV9(
-            "قيمة المخزون بسعر الشراء الأساسي",
-            formatCurrencyV9(inventoryValue, currencySymbol),
-            Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("قيمة المخزون بسعر الشراء الأساسي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(formatCurrencyV9(inventoryValue, currencySymbol), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -392,7 +401,14 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+            message?.let {
+                Text(
+                    it,
+                    color = if (it.startsWith("تم ")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
             TextButton(onClick = {
                 showMovementHistory = !showMovementHistory
                 search = ""
@@ -506,6 +522,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         Text(
                                             item.tradeName,
                                             fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.titleMedium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -849,7 +866,7 @@ private fun InventoryStatCardV9(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
     }
