@@ -210,7 +210,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
             Text("الشركة:")
-            OutlinedButton(onClick = { companyMenuExpanded = true }) { Text(selectedCompany) }
+            OutlinedButton(onClick = { companyMenuExpanded = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
             DropdownMenu(expanded = companyMenuExpanded, onDismissRequest = { companyMenuExpanded = false }) {
                 DropdownMenuItem(text = { Text("كل الشركات") }, onClick = {
                     selectedCompany = "كل الشركات"
@@ -224,7 +224,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { showAddItemDialog = true }) { Text("إضافة صنف") }
+            OutlinedButton(onClick = { showAddItemDialog = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("إضافة صنف", style = MaterialTheme.typography.labelSmall) }
             }
         }
 
@@ -321,9 +321,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                         singleLine = true,
-                        label = { Text("ابحث بالاسم أو المادة الفعالة أو الشركة") }
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        label = { Text("ابحث بالاسم أو المادة الفعالة أو الشركة", style = MaterialTheme.typography.bodySmall) }
                     )
                     LazyColumn(Modifier.heightIn(max = 360.dp)) {
                         items(filteredAddItems, key = { it.itemId }) { item ->
