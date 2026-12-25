@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -75,13 +74,14 @@ private data class DashboardSummaryV9(
     val todaySalesTotal: BigInteger,
     val todayInvoiceCount: Int,
     val lowStockItemCount: Int,
-    val expiredBatchCount: Int,
     val expiringBatchCount: Int,
     val expiryAlertDays: Long,
     val activeSupplierCount: Int,
     val suppliersNetBalance: BigInteger,
-    val monthlyExpensesTotal: Long,
-    val monthlyExpensesCount: Int
+    val monthlySalesNet: BigInteger,
+    val monthlyBasicProfit: BigInteger,
+    val monthlyLiquidationProfit: BigInteger,
+    val monthlyExpensesTotal: Long
 )
 
 @Composable
@@ -136,7 +136,11 @@ fun DashboardScreenV9(
                         ?: throw IllegalStateException("تعذر حساب أرصدة الموردين.")
                     total.add(BigInteger.valueOf(balance.balance))
                 }
-                val monthlySummary = reportDao.monthlySummary(monthStart, nextMonthStart)
+                val monthlyProfit = reportDao.monthlyProfitSummary(monthStart, nextMonthStart)
+                val monthlyNetSales = BigInteger.valueOf(monthlyProfit.salesTotal)
+                    .subtract(BigInteger.valueOf(monthlyProfit.cancellationsTotal))
+                val monthlyReferenceCost = BigInteger.valueOf(monthlyProfit.referenceCostOfSales)
+                val monthlyActualCost = BigInteger.valueOf(monthlyProfit.actualCostOfSales)
 
                 DashboardSummaryV9(
                     todaySalesTotal = todaySales.fold(BigInteger.ZERO) { total, invoice ->
@@ -144,13 +148,14 @@ fun DashboardScreenV9(
                     },
                     todayInvoiceCount = todaySales.size,
                     lowStockItemCount = reportDao.lowStockCount(defaultThreshold = lowStockThreshold),
-                    expiredBatchCount = reportDao.expiredBatchRows(todayEpochDay).size,
                     expiringBatchCount = reportDao.expiringBatchCount(todayEpochDay, expiringCutoffEpochDay),
                     expiryAlertDays = expiryAlertDays,
                     activeSupplierCount = activeSuppliers.size,
                     suppliersNetBalance = suppliersNetBalance,
-                    monthlyExpensesTotal = monthlySummary.expensesTotal,
-                    monthlyExpensesCount = monthlySummary.expensesCount
+                    monthlySalesNet = monthlyNetSales,
+                    monthlyBasicProfit = monthlyNetSales.subtract(monthlyReferenceCost),
+                    monthlyLiquidationProfit = monthlyReferenceCost.subtract(monthlyActualCost),
+                    monthlyExpensesTotal = monthlyProfit.expensesTotal
                 )
             }
             summary = loaded
@@ -247,21 +252,23 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
-            DashboardMetricCardV9(
-                "إجمالي المبيعات اليوم",
-                salesText,
-                Modifier.fillMaxWidth(),
-                icon = Icons.Outlined.PointOfSale,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                valueColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            DashboardMetricCardV9(
-                "فواتير اليوم",
-                data.todayInvoiceCount.toString(),
-                Modifier.fillMaxWidth(),
-                icon = Icons.Outlined.ReceiptLong,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9(
+                    "مبيعات اليوم",
+                    salesText,
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.PointOfSale,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    valueColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                DashboardMetricCardV9(
+                    "فواتير اليوم",
+                    data.todayInvoiceCount.toString(),
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.ReceiptLong,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            }
 
             DashboardSectionTitleV9("تنبيهات تحتاج متابعة")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,16 +289,6 @@ fun DashboardScreenV9(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
             }
-            DashboardMetricCardV9(
-                "دفعات منتهية الصلاحية",
-                data.expiredBatchCount.toString(),
-                Modifier.fillMaxWidth(),
-                icon = Icons.Outlined.WarningAmber,
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                labelColor = MaterialTheme.colorScheme.onErrorContainer,
-                valueColor = MaterialTheme.colorScheme.onErrorContainer
-            )
-
             val supplierBalanceText = if (
                 data.suppliersNetBalance >= BigInteger.valueOf(Long.MIN_VALUE) &&
                 data.suppliersNetBalance <= BigInteger.valueOf(Long.MAX_VALUE)
@@ -306,15 +303,38 @@ fun DashboardScreenV9(
                 DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f), icon = Icons.Outlined.AccountBalanceWallet)
             }
 
-            DashboardSectionTitleV9("مصاريف الشهر الحالي")
+            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
-                    "إجمالي المصاريف",
+                    "صافي المبيعات",
+                    formatCurrencyV9(data.monthlySalesNet.toLong(), currencySymbol),
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.PointOfSale,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+                DashboardMetricCardV9(
+                    "الربح الأساسي",
+                    formatCurrencyV9(data.monthlyBasicProfit.toLong(), currencySymbol),
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DashboardMetricCardV9(
+                    "أرباح التصفية",
+                    formatCurrencyV9(data.monthlyLiquidationProfit.toLong(), currencySymbol),
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.Payments,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                )
+                DashboardMetricCardV9(
+                    "المصاريف",
                     formatCurrencyV9(data.monthlyExpensesTotal, currencySymbol),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.Payments
+                    icon = Icons.Outlined.Receipt,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
-                DashboardMetricCardV9("عدد المصاريف", data.monthlyExpensesCount.toString(), Modifier.weight(1f), icon = Icons.Outlined.Receipt)
             }
         }
 
