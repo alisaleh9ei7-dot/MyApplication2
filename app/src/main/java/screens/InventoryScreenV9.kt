@@ -590,6 +590,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                         )
                                         Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
                                     }
+                                }
                                 if (expanded && fullItem != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         val itemInfo = listOf(
