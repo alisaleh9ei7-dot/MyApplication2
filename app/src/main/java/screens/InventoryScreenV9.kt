@@ -373,7 +373,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
@@ -608,7 +608,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                                 ) {
                                                     Column(
-                                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
                                                         verticalArrangement = Arrangement.spacedBy(5.dp)
                                                     ) {
                                                         Text("دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
@@ -686,7 +686,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                                     ) {
                                                         Column(
-                                                            modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                                            modifier = Modifier.fillMaxWidth().padding(10.dp),
                                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
                                                             Text("دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
