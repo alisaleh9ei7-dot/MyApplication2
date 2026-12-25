@@ -338,14 +338,6 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("المخزون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "متابعة الأرصدة والدفعات وتواريخ الصلاحية وحركات المخزون",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { showOpeningPicker = true; message = null },
