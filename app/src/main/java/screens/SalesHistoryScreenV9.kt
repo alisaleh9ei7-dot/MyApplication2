@@ -117,13 +117,15 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             title = { Text("تفاصيل الفاتورة ${detailInvoice.displayNo}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(detailInvoice.customerName?.takeIf { it.isNotBlank() } ?: "زبون نقدي")
+                    Text(detailInvoice.customerName?.takeIf { it.isNotBlank() } ?: "زبون نقدي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("الحالة: " + when (detailInvoice.status) {
                         SaleStatus.PENDING -> "معلقة"
                         SaleStatus.CONFIRMED -> "مؤكدة"
                         SaleStatus.CANCELLED -> "ملغاة"
                     })
-                    Text("الإجمالي: ${formatCurrencyV9(detailInvoice.netTotal, currencySymbol)}", fontWeight = FontWeight.SemiBold)
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+                        Text("الإجمالي: ${formatCurrencyV9(detailInvoice.netTotal, currencySymbol)}", modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.titleSmall)
+                    }
                     when {
                         detailsLoading -> Text("جارٍ تحميل الأصناف...")
                         selectedDetails.isEmpty() -> Text("لا توجد بنود مسجلة لهذه الفاتورة.")
@@ -145,7 +147,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
+                    Button(
                         enabled = !detailsLoading && selectedDetails.isNotEmpty(),
                         onClick = {
                             try {
@@ -219,12 +221,12 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large,
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("إجمالي مبيعات اليوم", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("إجمالي مبيعات اليوم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
                     if (todaySalesTotalFitsLong) formatCurrencyV9(todaySalesTotal.toLong(), currencySymbol)
                     else "تجاوز الإجمالي الحد المسموح للعرض",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -236,11 +238,11 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (todayOnly) {
-                TextButton(onClick = { todayOnly = false }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelMedium) }
-                Button(onClick = { todayOnly = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelMedium) }
+                TextButton(onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
+                Button(onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
             } else {
-                Button(onClick = { todayOnly = false }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelMedium) }
-                TextButton(onClick = { todayOnly = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelMedium) }
+                Button(onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
+                TextButton(onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
             }
         }
         Card(
@@ -251,13 +253,15 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(4.dp).height(50.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp).height(48.dp),
                 singleLine = true,
                 label = { Text("بحث برقم الفاتورة أو اسم الزبون", style = MaterialTheme.typography.bodySmall) },
                 shape = MaterialTheme.shapes.medium
             )
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        message?.let {
+            Text(it, color = if (it.startsWith("تم ")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        }
         if (pendingInvoices.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -286,8 +290,10 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(invoice.displayNo, fontWeight = FontWeight.Bold)
-                                    Text("معلّقة", color = MaterialTheme.colorScheme.error)
+                                    Text(invoice.displayNo, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
+                                        Text("معلّقة", modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    }
                                 }
                                 Text(invoice.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
                                 Text(
@@ -358,7 +364,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(invoice.displayNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(invoice.displayNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Surface(
                                     color = when (invoice.status) {
                                         SaleStatus.CONFIRMED -> MaterialTheme.colorScheme.primaryContainer
@@ -385,7 +391,9 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                             Text(invoice.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
-                            Text("الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}", fontWeight = FontWeight.SemiBold)
+                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+                                Text("الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.titleSmall)
+                            }
                             val timestamp = invoice.confirmedAt ?: invoice.cancelledAt
                             if (timestamp != null) {
                                 Text(
