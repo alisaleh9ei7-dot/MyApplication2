@@ -268,7 +268,7 @@ fun DashboardScreenV9(
                 )
             }
 
-            DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.WarningAmber)
+            DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.Inventory2)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "نواقص المخزون",
@@ -299,7 +299,7 @@ fun DashboardScreenV9(
                 DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f))
             }
 
-            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Assessment)
+            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Payments)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
