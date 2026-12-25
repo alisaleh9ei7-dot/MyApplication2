@@ -132,17 +132,16 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         ) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (supplierSectionExpanded) {
                         var supplierExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = supplierExpanded,
                             onExpandedChange = { supplierExpanded = it },
-                            modifier = Modifier.weight(1.2f)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedTextField(
                                 value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
@@ -172,7 +171,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("المورد") },
-                            modifier = Modifier.weight(1.2f),
+                            modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
                     }
@@ -180,7 +179,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         value = invoiceNo,
                         onValueChange = { invoiceNo = it },
                         label = { Text("رقم الفاتورة") },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                 }
