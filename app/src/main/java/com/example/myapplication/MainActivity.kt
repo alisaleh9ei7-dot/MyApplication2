@@ -171,7 +171,7 @@ fun AppMainShell(
                     TopAppBar(
                         title = {
                             Text(
-                                "صيدليتي",
+                                getScreenTitle(currentScreen),
                                 fontWeight = FontWeight.Bold
                             )
                         },
