@@ -45,6 +45,8 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = OnSurfaceDark,
     surfaceVariant = Color(0xFF49382E),
     onSurfaceVariant = Color(0xFFE8D8C5),
+    secondaryContainer = Color(0xFF49382E),
+    onSecondaryContainer = Color(0xFFF5EBDD),
     error = ErrorRed
 )
 
