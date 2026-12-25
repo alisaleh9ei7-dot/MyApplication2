@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -159,28 +160,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (!pending && !busy) {
-                        if (scannerOpen) {
-                            scannerOpen = false
-                        } else if (cameraGranted) {
-                            scannerOpen = true
-                        } else {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        }
-                    }
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CameraAlt,
-                    contentDescription = if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود"
-                )
-            }
-        },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(
@@ -319,8 +298,9 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             }
         }
     ) { paddingValues ->
+        Box(Modifier.fillMaxSize().padding(paddingValues)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(paddingValues).padding(12.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -587,6 +567,29 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             }
             pendingInvoiceNo?.let {
                 Text("الفاتورة المعلقة: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+            Box(modifier = Modifier.align(AbsoluteAlignment.BottomRight).padding(16.dp)) {
+                FloatingActionButton(
+                    onClick = {
+                        if (!pending && !busy) {
+                            if (scannerOpen) {
+                                scannerOpen = false
+                            } else if (cameraGranted) {
+                                scannerOpen = true
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CameraAlt,
+                        contentDescription = if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود"
+                    )
+                }
             }
         }
     }
