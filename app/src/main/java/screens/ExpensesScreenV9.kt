@@ -182,7 +182,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("المصاريف", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(
@@ -195,7 +195,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             shape = MaterialTheme.shapes.large
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "إجمالي مصاريف الشهر",
                     style = MaterialTheme.typography.labelLarge,
@@ -214,12 +214,12 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedTextField(
                 value = category,
@@ -382,7 +382,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
             ) { Text("مسح الفلاتر") }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (filteredExpenses.isEmpty()) {
                 item {
                     Text(
@@ -402,8 +402,8 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     shape = MaterialTheme.shapes.large
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(expense.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             expense.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Text(
