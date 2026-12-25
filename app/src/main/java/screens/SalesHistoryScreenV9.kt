@@ -250,9 +250,10 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(6.dp),
+                modifier = Modifier.fillMaxWidth().padding(4.dp).height(50.dp),
                 singleLine = true,
-                label = { Text("بحث برقم الفاتورة أو اسم الزبون") },
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("بحث برقم الفاتورة أو اسم الزبون", style = MaterialTheme.typography.bodySmall) },
                 shape = MaterialTheme.shapes.medium
             )
         }
