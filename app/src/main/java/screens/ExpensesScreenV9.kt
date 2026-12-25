@@ -220,7 +220,6 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { category = it },
                 modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("التصنيف", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedTextField(
@@ -228,7 +227,6 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { description = it },
                 modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("الوصف (اختياري)", style = MaterialTheme.typography.labelSmall) }
             )
         }
@@ -238,7 +236,6 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { amountText = it },
                 modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("المبلغ", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedButton(
@@ -316,7 +313,6 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedButton(onClick = { showFilters = !showFilters }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
