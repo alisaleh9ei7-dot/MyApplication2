@@ -2,6 +2,7 @@ package com.example.myapplication.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
-    var quantityText by rememberSaveable { mutableStateOf("1") }
     var customerName by rememberSaveable { mutableStateOf("") }
     var showCustomerField by rememberSaveable { mutableStateOf(false) }
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
@@ -338,13 +338,13 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                                             nextQty > available -> message = "الكمية المتبقية من ${item.tradeName}: $available علبة."
                                                             existing == null -> {
                                                                 cart = cart + SaleLineDraftV9(item.itemId, 1L, price)
-                                                                message = "تمت إضافة ${item.tradeName} إلى السلة."
+                                                                Toast.makeText(context, "تمت إضافة ${item.tradeName} إلى الفاتورة", Toast.LENGTH_SHORT).show()
                                                             }
                                                             else -> {
                                                                 cart = cart.map {
                                                                     if (it.itemId == item.itemId) it.copy(qty = nextQty) else it
                                                                 }
-                                                                message = "زادت كمية ${item.tradeName} إلى $nextQty علبة."
+                                                                Toast.makeText(context, "زادت كمية ${item.tradeName} إلى $nextQty علبة", Toast.LENGTH_SHORT).show()
                                                             }
                                                         }
                                                     }
@@ -389,16 +389,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             shape = MaterialTheme.shapes.small,
                             label = { Text("بحث عن صنف") }
                         )
-                        OutlinedTextField(
-                            value = quantityText,
-                            onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
-                            modifier = Modifier.width(132.dp).align(Alignment.End),
-                            singleLine = true,
-                            enabled = !pending && !busy,
-                            shape = MaterialTheme.shapes.small,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { Text("الكمية بالعلب") }
-                        )
                     }
                 }
             }
@@ -419,14 +409,15 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         scope.launch {
                                             try {
                                                 val price = item.boxSalePrice
-                                                val requestedQty = quantityText.toLongOrNull()
+                                                val requestedQty = 1L
                                                 val available = database.batchDao().totalRemainingForItem(item.itemId)
                                                 val existing = cart.firstOrNull { it.itemId == item.itemId }
-                                                val nextQty = if (requestedQty != null && requestedQty > 0L) {
-                                                    try { Math.addExact(existing?.qty ?: 0L, requestedQty) } catch (_: ArithmeticException) { null }
-                                                } else null
+                                                val nextQty = try {
+                                                    Math.addExact(existing?.qty ?: 0L, requestedQty)
+                                                } catch (_: ArithmeticException) {
+                                                    null
+                                                }
                                                 when {
-                                                    requestedQty == null || requestedQty <= 0L -> message = "أدخل كمية علب صحيحة."
                                                     price == null || price <= 0L -> message = "سعر بيع العلبة غير محدد للصنف ${item.tradeName}."
                                                     available <= 0L -> message = "لا توجد كمية متاحة من ${item.tradeName}."
                                                     nextQty == null -> message = "تجاوزت كمية الصنف الحد المسموح."
@@ -434,10 +425,9 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                                     existing == null -> cart = cart + SaleLineDraftV9(item.itemId, requestedQty, price)
                                                     else -> cart = cart.map { if (it.itemId == item.itemId) it.copy(qty = nextQty) else it }
                                                 }
-                                                if (requestedQty != null && requestedQty > 0L && price != null && price > 0L && available > 0L && nextQty != null && nextQty <= available) {
-                                                    message = "تمت إضافة ${item.tradeName} إلى الفاتورة."
+                                                if (price != null && price > 0L && available > 0L && nextQty != null && nextQty <= available) {
+                                                    Toast.makeText(context, "تمت إضافة ${item.tradeName} إلى الفاتورة", Toast.LENGTH_SHORT).show()
                                                     searchQuery = ""
-                                                    quantityText = "1"
                                                 }
                                             } catch (failure: Exception) { message = failure.message ?: "تعذرت إضافة الصنف." }
                                         }
@@ -563,20 +553,18 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             }
 
             message?.let { currentMessage ->
-                val isSuccess = currentMessage.startsWith("تم تأكيد الفاتورة") ||
-                    currentMessage.startsWith("تمت إضافة") ||
-                    currentMessage.startsWith("زادت كمية")
+                val isConfirmation = currentMessage.startsWith("تم تأكيد الفاتورة")
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = if (isSuccess) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                    color = if (isConfirmation) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
                     shape = MaterialTheme.shapes.medium
                 ) {
                     Text(
                         text = currentMessage,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        color = if (isSuccess) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        color = if (isConfirmation) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (isSuccess) FontWeight.Medium else FontWeight.Normal
+                        fontWeight = if (isConfirmation) FontWeight.Medium else FontWeight.Normal
                     )
                 }
             }
