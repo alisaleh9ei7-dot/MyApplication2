@@ -20,6 +20,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -155,6 +159,28 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    if (!pending && !busy) {
+                        if (scannerOpen) {
+                            scannerOpen = false
+                        } else if (cameraGranted) {
+                            scannerOpen = true
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CameraAlt,
+                    contentDescription = if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود"
+                )
+            }
+        },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(
@@ -304,23 +330,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            Button(
-                onClick = {
-                    if (scannerOpen) {
-                        scannerOpen = false
-                    } else if (cameraGranted) {
-                        scannerOpen = true
-                    } else {
-                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                    }
-                },
-                enabled = !pending && !busy,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text(if (scannerOpen) "إغلاق ماسح الباركود" else "فتح ماسح الباركود", fontWeight = FontWeight.SemiBold)
             }
 
             if (scannerOpen && !pending && !busy) {
