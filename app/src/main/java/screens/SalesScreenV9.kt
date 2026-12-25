@@ -387,7 +387,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     modifier = Modifier.weight(1.7f).height(50.dp),
                     singleLine = true,
                     enabled = !pending && !busy,
-                    textStyle = MaterialTheme.typography.bodyMedium,
                     shape = MaterialTheme.shapes.small,
                     label = { Text("بحث عن صنف", style = MaterialTheme.typography.bodySmall) }
                 )
