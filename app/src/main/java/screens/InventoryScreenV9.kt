@@ -338,16 +338,23 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { showOpeningPicker = true; message = null },
                 modifier = Modifier.weight(1f)
-            ) { Text("＋ رصيد افتتاحي") }
+            ) { Text("＋ رصيد افتتاحي", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
             Button(
                 onClick = { showStockOutPicker = true; message = null },
                 enabled = batches.isNotEmpty(),
                 modifier = Modifier.weight(1f)
-            ) { Text("شطب") }
+            ) { Text("شطب", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+            Button(
+                onClick = {
+                    showMovementHistory = !showMovementHistory
+                    search = ""
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text(if (showMovementHistory) "المخزون" else "سجل الحركات", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
@@ -384,37 +391,25 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1.6f).height(50.dp),
+                        modifier = Modifier.weight(2.2f).height(50.dp),
                         singleLine = true,
                         label = { Text("بحث", style = MaterialTheme.typography.bodySmall) }
                     )
                     InventorySortDropdownV9(
                         selected = selectedSort,
                         onSelected = { selectedSort = it },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(0.8f)
                     )
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            message?.let {
-                Text(
-                    it,
-                    color = if (it.startsWith("تم ")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            TextButton(onClick = {
-                showMovementHistory = !showMovementHistory
-                search = ""
-            }) {
-                Text(if (showMovementHistory) "العودة للمخزون" else "سجل الحركات")
-            }
+        message?.let {
+            Text(
+                it,
+                color = if (it.startsWith("تم ")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
+            )
         }
         if (showMovementHistory) {
             if (filteredMovements.isEmpty()) {
