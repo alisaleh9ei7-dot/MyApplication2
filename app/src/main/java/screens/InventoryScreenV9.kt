@@ -375,9 +375,10 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(1.6f),
+                        modifier = Modifier.weight(1.6f).height(50.dp),
                         singleLine = true,
-                        label = { Text("بحث") }
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        label = { Text("بحث", style = MaterialTheme.typography.bodySmall) }
                     )
                     InventorySortDropdownV9(
                         selected = selectedSort,
