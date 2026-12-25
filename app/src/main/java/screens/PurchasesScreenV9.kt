@@ -130,7 +130,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -222,7 +222,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("تفاصيل مسودة الشراء", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     var draftExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(expanded = draftExpanded, onExpandedChange = { draftExpanded = it }) {
