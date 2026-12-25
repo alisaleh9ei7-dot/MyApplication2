@@ -2,19 +2,37 @@ package com.example.myapplication.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,8 +45,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.dayRangeContaining
@@ -228,6 +249,7 @@ fun DashboardScreenV9(
             DashboardMetricCardV9(
                 "إجمالي المبيعات اليوم",
                 salesText,
+                icon = Icons.Outlined.PointOfSale,
                 Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 valueColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -235,16 +257,18 @@ fun DashboardScreenV9(
             DashboardMetricCardV9(
                 "فواتير اليوم",
                 data.todayInvoiceCount.toString(),
+                icon = Icons.Outlined.ReceiptLong,
                 Modifier.fillMaxWidth(),
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
 
-            Text("تنبيهات تحتاج متابعة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            DashboardSectionTitleV9("تنبيهات تحتاج متابعة")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "نواقص المخزون",
                     data.lowStockItemCount.toString(),
                     Modifier.weight(1f),
+                    icon = Icons.Outlined.Inventory2,
                     onClick = { onNavigate("shortages") },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
@@ -252,6 +276,7 @@ fun DashboardScreenV9(
                     "صلاحية خلال ${data.expiryAlertDays} يوماً",
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
+                    icon = Icons.Outlined.EventAvailable,
                     onClick = { onNavigate("inventory") },
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
@@ -260,6 +285,7 @@ fun DashboardScreenV9(
                 "دفعات منتهية الصلاحية",
                 data.expiredBatchCount.toString(),
                 Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.WarningAmber,
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 labelColor = MaterialTheme.colorScheme.onErrorContainer,
                 valueColor = MaterialTheme.colorScheme.onErrorContainer
@@ -273,20 +299,21 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
-            Text("ملخص الموردين", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            DashboardSectionTitleV9("ملخص الموردين")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f))
-                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f))
+                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f), icon = Icons.Outlined.LocalShipping)
+                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f), icon = Icons.Outlined.AccountBalanceWallet)
             }
 
-            Text("مصاريف الشهر الحالي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            DashboardSectionTitleV9("مصاريف الشهر الحالي")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "إجمالي المصاريف",
                     formatCurrencyV9(data.monthlyExpensesTotal, currencySymbol),
-                    Modifier.weight(1f)
+                    Modifier.weight(1f),
+                    icon = Icons.Outlined.Payments
                 )
-                DashboardMetricCardV9("عدد المصاريف", data.monthlyExpensesCount.toString(), Modifier.weight(1f))
+                DashboardMetricCardV9("عدد المصاريف", data.monthlyExpensesCount.toString(), Modifier.weight(1f), icon = Icons.Outlined.Receipt)
             }
         }
 
@@ -311,38 +338,92 @@ fun DashboardScreenV9(
 }
 
 @Composable
+private fun DashboardSectionTitleV9(title: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier.size(8.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape)
+        )
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 private fun DashboardMetricCardV9(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    icon: ImageVector,
     onClick: (() -> Unit)? = null,
-    containerColor: androidx.compose.ui.graphics.Color? = null,
-    labelColor: androidx.compose.ui.graphics.Color? = null,
-    valueColor: androidx.compose.ui.graphics.Color? = null
+    containerColor: Color? = null,
+    labelColor: Color? = null,
+    valueColor: Color? = null
 ) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val entryProgress by animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = tween(durationMillis = 260),
+        label = "dashboard-card-entry"
+    )
+    val cardShape = RoundedCornerShape(18.dp)
+    val cardColor = containerColor ?: MaterialTheme.colorScheme.surface
+    val contentColor = valueColor ?: MaterialTheme.colorScheme.onSurface
+    val iconTint = labelColor ?: MaterialTheme.colorScheme.primary
+
     Card(
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-        ),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor ?: MaterialTheme.colorScheme.surface
-        )
+        modifier = modifier
+            .graphicsLayer {
+                alpha = entryProgress
+                translationY = (1f - entryProgress) * 10.dp.toPx()
+            }
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                shape = cardShape
+            )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = cardColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                value,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = valueColor ?: MaterialTheme.colorScheme.onSurface
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    value,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.58f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
