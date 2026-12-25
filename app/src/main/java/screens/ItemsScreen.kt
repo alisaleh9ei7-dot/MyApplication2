@@ -1,5 +1,8 @@
 package com.example.myapplication.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -65,6 +69,10 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
     var editingItem by remember { mutableStateOf<ItemEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
+    var scannedItemBarcode by remember { mutableStateOf<String?>(null) }
+    val itemBarcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        scannedItemBarcode = result.contents?.trim()?.takeIf { it.isNotEmpty() }
+    }
 
     val visibleItems = allItems.filter { item ->
         val matchesFilter = when (filter) {
@@ -187,6 +195,18 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
         ItemEditorDialog(
             item = editingItem,
             feedback = feedback,
+            scannedBarcode = scannedItemBarcode,
+            onBarcodeHandled = { scannedItemBarcode = null },
+            onScanBarcode = {
+                itemBarcodeLauncher.launch(
+                    ScanOptions().apply {
+                        setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                        setPrompt("امسح باركود الصنف")
+                        setBeepEnabled(false)
+                        setOrientationLocked(true)
+                    }
+                )
+            },
             onDismiss = { showEditor = false },
             onSave = { draft ->
                 viewModel.save(editingItem?.itemId, draft) { result ->
@@ -319,6 +339,9 @@ private fun ItemCard(
 private fun ItemEditorDialog(
     item: ItemEntity?,
     feedback: String?,
+    scannedBarcode: String?,
+    onBarcodeHandled: () -> Unit,
+    onScanBarcode: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (ItemDraftV9) -> Unit
 ) {
@@ -335,6 +358,11 @@ private fun ItemEditorDialog(
     var requiresPrescription by remember(item?.itemId) { mutableStateOf(item?.requiresPrescription ?: false) }
     var requiresExpiry by remember(item?.itemId) { mutableStateOf(item?.requiresExpiry ?: false) }
     var localError by remember(item?.itemId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(scannedBarcode) {
+        scannedBarcode?.let { barcode = it }
+        if (scannedBarcode != null) onBarcodeHandled()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -362,9 +390,14 @@ private fun ItemEditorDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         trailingIcon = {
-                            if (barcode.isNotEmpty()) {
-                                IconButton(onClick = { barcode = "" }) {
-                                    Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = onScanBarcode) {
+                                    Icon(Icons.Default.CameraAlt, contentDescription = "مسح الباركود بالكاميرا")
+                                }
+                                if (barcode.isNotEmpty()) {
+                                    IconButton(onClick = { barcode = "" }) {
+                                        Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
+                                    }
                                 }
                             }
                         }
