@@ -189,15 +189,15 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             shape = MaterialTheme.shapes.large
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     "إجمالي مصاريف الشهر",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
                     if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(monthTotal.toLong(), currencySymbol) else "تجاوز الحد",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -208,8 +208,8 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -218,25 +218,28 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = category,
                 onValueChange = { category = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                label = { Text("التصنيف") }
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("التصنيف", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                label = { Text("الوصف (اختياري)") }
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("الوصف (اختياري)", style = MaterialTheme.typography.labelSmall) }
             )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                 singleLine = true,
-                label = { Text("المبلغ") }
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("المبلغ", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedButton(
                 modifier = Modifier.weight(1f),
@@ -245,7 +248,12 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     showExpenseDatePicker = true
                 }
             ) {
-                Text("التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)))
+                Text(
+                    "التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
             }
         }
         Button(
@@ -277,10 +285,27 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     }
                 }
             }
-        ) { Text(if (busy) "جارٍ الحفظ..." else "حفظ المصروف") }
+        ) {
+            Text(
+                if (busy) "جارٍ الحفظ..." else "حفظ المصروف",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
             }
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        message?.let { text ->
+            val isErrorMessage = text.startsWith("أدخل") ||
+                text.startsWith("تعذر") ||
+                text.startsWith("حدث") ||
+                text.startsWith("المصروف ملغى")
+            Text(
+                text,
+                color = if (isErrorMessage) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -289,9 +314,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.weight(1f).height(50.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 singleLine = true,
-                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.bodySmall) }
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) }
             )
             OutlinedButton(onClick = { showFilters = !showFilters }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(
@@ -397,23 +423,26 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     shape = MaterialTheme.shapes.large
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(expense.category, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            expense.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(expense.category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            expense.description?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             Text(
                                 DateTimeFormatter.ofPattern("yyyy-MM-dd")
                                     .withZone(zone).format(Instant.ofEpochMilli(expense.expenseDate)),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (expense.status == RecordStatus.CANCELLED) {
-                                Text("ملغى", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                                Text("ملغى", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Column {
                             Text(
                                 formatCurrencyV9(expense.amount, currencySymbol),
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = if (expense.status == RecordStatus.CANCELLED)
                                     MaterialTheme.colorScheme.onSurfaceVariant
