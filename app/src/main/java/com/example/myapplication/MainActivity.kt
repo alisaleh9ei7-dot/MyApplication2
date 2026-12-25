@@ -88,6 +88,7 @@ fun AppMainShell(
     var v9Database by remember { mutableStateOf<PharmacyDatabaseV9?>(null) }
     var itemsLoadError by remember { mutableStateOf<String?>(null) }
     var itemsLoadAttempt by remember { mutableStateOf(0) }
+    var dashboardScanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val context = LocalContext.current
 
     LaunchedEffect(itemsLoadAttempt) {
@@ -167,32 +168,45 @@ fun AppMainShell(
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background, // استخدمنا لون الخلفية من الثيم
             topBar = {
-                Column {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                getScreenTitle(currentScreen),
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                                Icon(
-                                    imageVector = Icons.Default.Menu,
-                                    contentDescription = "فتح القائمة"
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shadowElevation = 1.dp
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (currentScreen == "dashboard") {
+                                Button(
+                                    onClick = { dashboardScanAction?.invoke() },
+                                    enabled = dashboardScanAction != null
+                                ) { Text("مسح باركود") }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    getScreenTitle(currentScreen),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    getScreenSubtitle(currentScreen),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                             }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                            thickness = 1.dp
                         )
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
-                        thickness = 1.dp
-                    )
+                    }
                 }
             },
             bottomBar = {
@@ -226,7 +240,7 @@ fun AppMainShell(
                 when (currentScreen) {
                     "dashboard" -> {
                         when {
-                            v9Database != null -> DashboardScreenV9(database = v9Database!!) { route -> currentScreen = route }
+                            v9Database != null -> DashboardScreenV9(database = v9Database!!, onNavigate = { route -> currentScreen = route }, onScanActionReady = { action -> dashboardScanAction = action })
                             itemsLoadError != null -> Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 verticalArrangement = Arrangement.Center,
@@ -418,6 +432,23 @@ fun PlaceholderScreen(title: String) {
     ) {
         Text(text = title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Text(text = "هنا سنبني الواجهة قريباً", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+    }
+}
+
+fun getScreenSubtitle(route: String): String {
+    return when (route) {
+        "dashboard" -> "نظرة عامة على الصيدلية"
+        "sales" -> "ابحث عن الصنف وأضفه إلى الفاتورة لمراجعة البيع قبل التأكيد."
+        "items" -> "إدارة الأصناف والأسعار والباركود"
+        "shortages" -> "جهّز قائمة طلب للمورد دون تسجيل شراء أو تغيير المخزون."
+        "purchases" -> "تسجيل فواتير الموردين وإضافة الأصناف إلى المخزون"
+        "expenses" -> "سجّل مصاريف الصيدلية، وراجع الإجماليات والحركات السابقة."
+        "inventory" -> "متابعة الأرصدة والدفعات وتواريخ الصلاحية وحركات المخزون"
+        "sales_log" -> "راجع الفواتير وتفاصيلها، وتابع حالات التأكيد والإلغاء."
+        "suppliers" -> "تابع أرصدة الموردين وسجلاتهم، وسجّل الدفعات بوضوح."
+        "reports" -> "ملخص المخزون والمبيعات والحركة والأرباح."
+        "settings" -> "إدارة بيانات الصيدلية والمظهر والتنبيهات والنسخ الاحتياطي."
+        else -> "إدارة الصيدلية"
     }
 }
 
