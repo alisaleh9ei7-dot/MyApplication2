@@ -156,7 +156,19 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                 }
             }
             if (visibleItems.isEmpty()) {
-                Text("لا توجد أصناف مطابقة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val emptyMessage = when {
+                    allItems.isEmpty() -> "لا توجد أصناف بعد. اضغط + لإضافة أول صنف."
+                    query.isNotBlank() -> "لا توجد نتائج تطابق البحث ضمن التصفية الحالية."
+                    filter == ItemFilter.ACTIVE -> "لا توجد أصناف نشطة."
+                    filter == ItemFilter.INACTIVE -> "لا توجد أصناف موقوفة."
+                    else -> "لا توجد أصناف مطابقة."
+                }
+                Text(
+                    emptyMessage,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -227,6 +239,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
     if (feedback != null && !showEditor) {
         AlertDialog(
             onDismissRequest = { feedback = null },
+            title = { Text("حالة الصنف") },
             text = { Text(feedback.orEmpty()) },
             confirmButton = { TextButton(onClick = { feedback = null }) { Text("حسناً") } }
         )
@@ -247,8 +260,8 @@ private fun ItemCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth().padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -368,52 +381,49 @@ private fun ItemEditorDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                Text("بيانات الصنف", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(value = tradeName, onValueChange = { tradeName = it }, label = { Text("الاسم التجاري *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = activeIngredient, onValueChange = { activeIngredient = it }, label = { Text("المادة الفعالة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = barcode,
-                        onValueChange = { barcode = it },
-                        label = { Text("الباركود") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = onScanBarcode) {
-                                    Icon(Icons.Default.CameraAlt, contentDescription = "مسح الباركود بالكاميرا")
-                                }
-                                if (barcode.isNotEmpty()) {
-                                    IconButton(onClick = { barcode = "" }) {
-                                        Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
-                                    }
+                OutlinedTextField(value = strength, onValueChange = { strength = it }, label = { Text("التركيز") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = dosageForm, onValueChange = { dosageForm = it }, label = { Text("الشكل الدوائي") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = company, onValueChange = { company = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("التصنيف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("التعريف والموقع", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = barcode,
+                    onValueChange = { barcode = it },
+                    label = { Text("الباركود") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onScanBarcode) {
+                                Icon(Icons.Default.CameraAlt, contentDescription = "مسح الباركود بالكاميرا")
+                            }
+                            if (barcode.isNotEmpty()) {
+                                IconButton(onClick = { barcode = "" }) {
+                                    Icon(Icons.Default.Clear, contentDescription = "مسح الباركود")
                                 }
                             }
                         }
-                    )
-                    OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = salePrice, onValueChange = { salePrice = it },
-                        label = { Text("سعر بيع العلبة") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = reorderLevel, onValueChange = { reorderLevel = it },
-                        label = { Text("حد إعادة الطلب (علب)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                    }
+                )
+                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("الموقع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("البيع والتنبيهات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = salePrice, onValueChange = { salePrice = it },
+                    label = { Text("سعر بيع العلبة") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = reorderLevel, onValueChange = { reorderLevel = it },
+                    label = { Text("حد إعادة الطلب (علب)") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = requiresExpiry, onCheckedChange = { requiresExpiry = it })
                     Text("يتطلب تاريخ صلاحية")
