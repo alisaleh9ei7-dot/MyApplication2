@@ -73,6 +73,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var paidAmountText by remember { mutableStateOf("0") }
+    var showConfirmPurchaseDialog by remember { mutableStateOf(false) }
+    var showDeleteDraftDialog by remember { mutableStateOf(false) }
     var purchaseLineEntryExpanded by remember(selectedDraftId) { mutableStateOf(true) }
     var scannedPurchaseBarcode by remember { mutableStateOf<String?>(null) }
     var scannedNewItemBarcode by remember { mutableStateOf<String?>(null) }
@@ -368,15 +370,27 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text("الكمية المدفوعة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                         Text(paidBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text("الكمية المجانية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                         Text(freeBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     }
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text("إجمالي العلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                         Text(totalBoxes.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     }
@@ -393,11 +407,6 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                         }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
                         OutlinedTextField(
                             value = paidAmountText,
                             onValueChange = { paidAmountText = it },
@@ -405,7 +414,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             supportingText = null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
-                            modifier = Modifier.weight(0.85f),
+                            modifier = Modifier.fillMaxWidth(),
                             enabled = !busy
                         )
                         Button(
@@ -415,37 +424,15 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 if (paidAmount == null || paidAmount < 0L) {
                                     message = "أدخل مبلغاً مدفوعاً صحيحاً يساوي صفراً أو أكثر."
                                 } else {
-                                    busy = true
-                                    scope.launch {
-                                        when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId, paidAmount)) {
-                                            is PurchaseConfirmationResultV9.Confirmed -> {
-                                                message = "تم تأكيد الشراء. الإجمالي: ${formatCurrencyV9(result.netTotal, currencySymbol)} • المدفوع: ${formatCurrencyV9(paidAmount, currencySymbol)}"
-                                                selectedDraftId = null
-                                            }
-                                            PurchaseConfirmationResultV9.InvalidPaidAmount ->
-                                                message = "مبلغ الدفع غير صحيح."
-                                            PurchaseConfirmationResultV9.ExistingPaymentArtifact ->
-                                                message = "توجد دفعة مرتبطة بهذه الفاتورة مسبقاً؛ أوقفنا التأكيد لتجنب التكرار."
-                                            else -> message = "لم يتم تأكيد الشراء: $result"
-                                        }
-                                        busy = false
-                                    }
+                                    showConfirmPurchaseDialog = true
                                 }
                             },
-                            modifier = Modifier.weight(1.15f)
-                        ) { Text(if (busy) "جارٍ التنفيذ..." else "تأكيد الشراء") }
-                        }
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("تأكيد الشراء") }
                         TextButton(
                             enabled = !busy,
-                            onClick = {
-                                scope.launch {
-                                    val result = draftService.deleteDraft(currentDraft.purchaseId)
-                                    if (result is PurchaseDraftResultV9.Updated) {
-                                        selectedDraftId = null
-                                        message = "تم حذف المسودة"
-                                    } else message = "تعذر حذف المسودة: $result"
-                                }
-                            }
+                            onClick = { showDeleteDraftDialog = true },
+                            modifier = Modifier.fillMaxWidth()
                         ) { Text("حذف المسودة") }
                     }
                 }
@@ -485,6 +472,96 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
+
+    if (showConfirmPurchaseDialog && currentDraft != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showConfirmPurchaseDialog = false },
+            title = { Text("مراجعة الشراء قبل التأكيد") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("المورد: ${suppliers.firstOrNull { it.supplierId == currentDraft.supplierId }?.name ?: "غير معروف"}")
+                    Text("رقم الفاتورة: ${currentDraft.supplierInvoiceNo?.takeIf { it.isNotBlank() } ?: "غير محدد"}")
+                    Text("إجمالي الفاتورة: $totalLabel", fontWeight = FontWeight.SemiBold)
+                    val reviewPaidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
+                    Text(
+                        "المدفوع الآن: ${reviewPaidAmount?.let { formatCurrencyV9(it, currencySymbol) } ?: "مبلغ غير صالح"}",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "راجع البيانات قبل التأكيد النهائي.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && lines.isNotEmpty(),
+                    onClick = {
+                        val paidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
+                        if (paidAmount == null || paidAmount < 0L) {
+                            showConfirmPurchaseDialog = false
+                            message = "أدخل مبلغاً مدفوعاً صحيحاً يساوي صفراً أو أكثر."
+                        } else {
+                            showConfirmPurchaseDialog = false
+                            busy = true
+                            scope.launch {
+                                when (val result = purchaseService.confirmDraftPurchase(currentDraft.purchaseId, paidAmount)) {
+                                    is PurchaseConfirmationResultV9.Confirmed -> {
+                                        message = "تم تأكيد الشراء. الإجمالي: ${formatCurrencyV9(result.netTotal, currencySymbol)} • المدفوع: ${formatCurrencyV9(paidAmount, currencySymbol)}"
+                                        selectedDraftId = null
+                                    }
+                                    PurchaseConfirmationResultV9.InvalidPaidAmount ->
+                                        message = "مبلغ الدفع غير صحيح."
+                                    PurchaseConfirmationResultV9.ExistingPaymentArtifact ->
+                                        message = "توجد دفعة مرتبطة بهذه الفاتورة مسبقاً؛ أوقفنا التأكيد لتجنب التكرار."
+                                    else -> message = "لم يتم تأكيد الشراء: $result"
+                                }
+                                busy = false
+                            }
+                        }
+                    }
+                ) { Text("تأكيد نهائي") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showConfirmPurchaseDialog = false }) {
+                    Text("رجوع")
+                }
+            }
+        )
+    }
+
+    if (showDeleteDraftDialog && currentDraft != null) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDeleteDraftDialog = false },
+            title = { Text("تأكيد حذف المسودة") },
+            text = { Text("هل تريد حذف مسودة الشراء رقم ${currentDraft.purchaseId}؟ لا يمكن التراجع عن هذا الإجراء.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        showDeleteDraftDialog = false
+                        busy = true
+                        scope.launch {
+                            val result = draftService.deleteDraft(currentDraft.purchaseId)
+                            if (result is PurchaseDraftResultV9.Updated) {
+                                selectedDraftId = null
+                                message = "تم حذف المسودة"
+                            } else {
+                                message = "تعذر حذف المسودة: $result"
+                            }
+                            busy = false
+                        }
+                    }
+                ) { Text("حذف المسودة") }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showDeleteDraftDialog = false }) {
+                    Text("إبقاء المسودة")
+                }
+            }
+        )
+    }
 
     if (showNewItemDialog) {
         NewPurchaseItemDialog(
