@@ -384,11 +384,12 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         OutlinedTextField(
                             value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    modifier = Modifier.weight(1.7f),
+                    modifier = Modifier.weight(1.7f).height(50.dp),
                     singleLine = true,
                     enabled = !pending && !busy,
+                    textStyle = MaterialTheme.typography.bodyMedium,
                     shape = MaterialTheme.shapes.small,
-                    label = { Text("بحث عن صنف") }
+                    label = { Text("بحث عن صنف", style = MaterialTheme.typography.bodySmall) }
                 )
                 OutlinedTextField(
                     value = quantityText,
