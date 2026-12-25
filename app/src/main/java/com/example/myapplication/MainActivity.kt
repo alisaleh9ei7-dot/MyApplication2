@@ -178,15 +178,9 @@ fun AppMainShell(
                             horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (currentScreen == "dashboard") {
-                                Button(
-                                    onClick = { dashboardScanAction?.invoke() },
-                                    enabled = dashboardScanAction != null
-                                ) { Text("مسح باركود") }
-                            }
                             Row(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.Start,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -202,6 +196,12 @@ fun AppMainShell(
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(24.dp)
                                 )
+                            }
+                            if (currentScreen == "dashboard") {
+                                Button(
+                                    onClick = { dashboardScanAction?.invoke() },
+                                    enabled = dashboardScanAction != null
+                                ) { Text("مسح باركود") }
                             }
                         }
                         HorizontalDivider(
