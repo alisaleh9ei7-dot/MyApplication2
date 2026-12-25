@@ -104,7 +104,10 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         val threshold = if (it.reorderLevel > 0L) it.reorderLevel else defaultThreshold
         it.qtyRemaining <= threshold
     }
-    val inventoryValue = batchDetails.sumOf { it.costRemaining }
+    val inventoryValue = batchDetails.sumOf { batch ->
+        val referenceBoxPrice = batch.unitPurchasePrice ?: batch.unitCost
+        referenceBoxPrice * batch.qtyRemaining
+    }
     val filtered = remember(inventory, catalog, search, selectedSort, defaultThreshold, todayEpochDay) {
         val query = search.trim()
         val matching = inventory.filter { stockItem ->
@@ -354,16 +357,16 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.weight(1f)
             ) { Text("شطب") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
             InventoryStatCardV9("الكميات بالعلب", totalBoxes.toString(), Modifier.weight(1f))
-            InventoryStatCardV9(
-                "التكلفة الفعلية المتبقية",
-                formatCurrencyV9(inventoryValue, currencySymbol),
-                Modifier.weight(1f),
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            )
         }
+        InventoryStatCardV9(
+            "قيمة المخزون بسعر الشراء الأساسي",
+            formatCurrencyV9(inventoryValue, currencySymbol),
+            Modifier.fillMaxWidth(),
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -372,18 +375,24 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.fillMaxWidth().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("بحث بالاسم أو المادة أو الشركة أو الباركود") }
-                )
-                InventorySortDropdownV9(
-                    selected = selectedSort,
-                    onSelected = { selectedSort = it },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        modifier = Modifier.weight(1.6f),
+                        singleLine = true,
+                        label = { Text("بحث") }
+                    )
+                    InventorySortDropdownV9(
+                        selected = selectedSort,
+                        onSelected = { selectedSort = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
         Row(
