@@ -253,7 +253,6 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth().padding(4.dp).height(50.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("بحث برقم الفاتورة أو اسم الزبون", style = MaterialTheme.typography.bodySmall) },
                 shape = MaterialTheme.shapes.medium
             )
