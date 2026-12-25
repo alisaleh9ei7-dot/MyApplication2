@@ -163,7 +163,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
@@ -281,7 +281,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
                         enabled = cart.isNotEmpty() && !busy,
                         shape = MaterialTheme.shapes.medium
                     ) {
@@ -300,8 +300,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     ) { paddingValues ->
         Box(Modifier.fillMaxSize().padding(paddingValues)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxSize().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("المبيعات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -381,8 +381,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 shape = MaterialTheme.shapes.large
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(
@@ -452,7 +452,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
                                         Text(item.tradeName, fontWeight = FontWeight.Bold)
@@ -504,7 +504,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
