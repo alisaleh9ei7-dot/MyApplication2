@@ -317,7 +317,8 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     )
                 }
                 OutlinedButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                     onClick = {
                         filterEndPickerState.selectedDateMillis =
                             (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
@@ -349,7 +350,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
                         onClick = { selectedStatusFilter = value },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                     ) { Text(label, maxLines = 1) }
                 }
             }
