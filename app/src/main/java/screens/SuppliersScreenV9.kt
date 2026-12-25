@@ -409,14 +409,6 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("الموردون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "تابع أرصدة الموردين وسجلاتهم، وسجّل الدفعات بوضوح.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
         Card(
