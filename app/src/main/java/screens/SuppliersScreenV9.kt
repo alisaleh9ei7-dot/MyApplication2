@@ -423,9 +423,10 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             singleLine = true,
-                    label = { Text("ابحث باسم المورد") },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    label = { Text("ابحث باسم المورد", style = MaterialTheme.typography.bodySmall) },
                     shape = MaterialTheme.shapes.medium
                 )
 
@@ -440,7 +441,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 "ZERO" to "صفر"
             ).forEach { (filter, label) ->
                 TextButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(34.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp),
                     onClick = { selectedBalanceFilter = filter }
                 ) {
                     Text(
