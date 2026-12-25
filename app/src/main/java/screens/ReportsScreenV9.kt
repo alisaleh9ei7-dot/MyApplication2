@@ -231,7 +231,9 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 androidx.compose.material3.FilterChip(
                     selected = selectedTab == index,
                     onClick = { selectedTab = index },
-                    label = { Text(title) }
+                    label = { Text(title, style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
