@@ -291,7 +291,6 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.weight(1f).height(50.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("بحث في المصاريف", style = MaterialTheme.typography.bodySmall) }
             )
             OutlinedButton(onClick = { showFilters = !showFilters }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
