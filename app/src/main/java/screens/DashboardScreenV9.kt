@@ -3,6 +3,7 @@ package com.example.myapplication.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -249,16 +250,16 @@ fun DashboardScreenV9(
             DashboardMetricCardV9(
                 "إجمالي المبيعات اليوم",
                 salesText,
-                icon = Icons.Outlined.PointOfSale,
                 Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.PointOfSale,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 valueColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
             DashboardMetricCardV9(
                 "فواتير اليوم",
                 data.todayInvoiceCount.toString(),
-                icon = Icons.Outlined.ReceiptLong,
                 Modifier.fillMaxWidth(),
+                icon = Icons.Outlined.ReceiptLong,
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
 
