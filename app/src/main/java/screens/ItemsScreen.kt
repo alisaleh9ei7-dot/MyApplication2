@@ -109,7 +109,6 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium,
                 shape = MaterialTheme.shapes.medium,
                 label = { Text("ابحث بالاسم أو المادة أو الباركود", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
@@ -123,21 +122,18 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                     onClick = { filter = ItemFilter.ACTIVE },
                     label = { Text("النشطة", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(34.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
                 FilterChip(
                     selected = filter == ItemFilter.INACTIVE,
                     onClick = { filter = ItemFilter.INACTIVE },
                     label = { Text("الموقوفة", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(34.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
                 FilterChip(
                     selected = filter == ItemFilter.ALL,
                     onClick = { filter = ItemFilter.ALL },
                     label = { Text("الكل", style = MaterialTheme.typography.labelSmall) },
                     modifier = Modifier.height(34.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
             Surface(
