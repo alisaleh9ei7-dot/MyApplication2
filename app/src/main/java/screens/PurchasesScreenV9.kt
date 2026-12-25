@@ -127,7 +127,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     ) {
         Card(
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -301,9 +301,15 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
                                 ListItem(
-                                headlineContent = { Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium) },
+                                headlineContent = {
+                                    Text(item?.tradeName ?: "صنف #${line.itemId}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
                                 supportingContent = {
-                                    Text("مدفوع ${line.paidBoxes} • مجاني ${line.freeBoxes} | شراء ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)} | الإجمالي ${formatCurrencyV9(line.lineTotal, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("مدفوع ${line.paidBoxes} • مجاني ${line.freeBoxes}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("سعر الشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 },
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -313,6 +319,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         ) { Text("تعديل") }
                                         TextButton(
                                             enabled = !busy,
+                                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                             onClick = {
                                                 scope.launch {
                                                     val result = draftService.removeLine(currentDraft.purchaseId, line.lineId)
@@ -358,7 +365,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("إجمالي قيمة الفاتورة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text("إجمالي قيمة الفاتورة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f))
                                     Text(
                                         totalLabel,
                                         style = MaterialTheme.typography.headlineSmall,
@@ -426,7 +433,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        message?.let { Text(
+            it,
+            color = if (it.startsWith("تم ")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium
+        ) }
         }
 
         if (purchaseLineEntryExpanded && currentDraft != null &&
