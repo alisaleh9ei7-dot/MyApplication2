@@ -210,8 +210,18 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { refresh++ }) { Text("تحديث") }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "التقارير",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(onClick = { refresh++ }) {
+                Text("تحديث", style = MaterialTheme.typography.labelLarge)
+            }
         }
         val reportTitles = listOf(
             "المخزون الحالي",
@@ -237,23 +247,13 @@ fun ReportsScreenV9(database: PharmacyDatabaseV9) {
                 )
             }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("التقرير المحدد", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    reportTitles[selectedTab],
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
+        Text(
+            reportTitles[selectedTab],
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
         if (report == null && error == null) {
@@ -355,26 +355,39 @@ private fun MonthlySummaryReportV9Screen(
             Text(month.toString(), fontWeight = FontWeight.Bold)
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
+        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) { androidx.compose.material3.CircularProgressIndicator() }
         else if (summary != null && error == null) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { ReportCardV9 {
                     Text("المبيعات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(money(BigInteger.valueOf(summary.salesTotal)), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        money(BigInteger.valueOf(summary.salesTotal)),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     Text("عدد الفواتير: ${summary.salesCount}", style = MaterialTheme.typography.bodySmall)
                 } }
                 item { ReportCardV9 {
                     Text("المشتريات بعد التصحيحات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(money(purchaseTotal), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        money(purchaseTotal),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text("فواتير الشراء: ${summary.purchasesCount}", style = MaterialTheme.typography.bodySmall)
                     Text("أثر التصحيحات: ${formatCurrencyV9(summary.correctionDelta, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
                     Text("عدد التصحيحات المؤكدة: ${summary.correctionCount}", style = MaterialTheme.typography.bodySmall)
                 } }
                 item { ReportCardV9 {
                     Text("المصاريف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(money(BigInteger.valueOf(summary.expensesTotal)), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        money(BigInteger.valueOf(summary.expensesTotal)),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text("عدد المصاريف: ${summary.expensesCount}", style = MaterialTheme.typography.bodySmall)
                 } }
             }
@@ -400,7 +413,7 @@ private fun MonthlyProfitReportV9Screen(
             Text(month.toString(),fontWeight=FontWeight.Bold)
             TextButton(onClick=onNextMonth){Text("الشهر التالي")}
         }
-        TextButton(onClick=onCurrentMonth){Text("هذا الشهر")}
+        TextButton(onClick=onCurrentMonth){Text("هذا الشهر", style = MaterialTheme.typography.labelLarge)}
         error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
         if(loading) androidx.compose.material3.CircularProgressIndicator()
         else if(summary!=null&&error==null) LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -410,12 +423,22 @@ private fun MonthlyProfitReportV9Screen(
                 Text("عدد الفواتير: ${summary.salesCount}",style=MaterialTheme.typography.bodySmall)
                 Text("إلغاءات الفواتير: ${money(BigInteger.valueOf(summary.cancellationsTotal))}")
                 Text("عدد الإلغاءات: ${summary.cancellationCount}",style=MaterialTheme.typography.bodySmall)
-                Text("صافي المبيعات: ${money(netSales)}",fontWeight=FontWeight.SemiBold)
+                Text(
+                    "صافي المبيعات: ${money(netSales)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Text("تكلفة المبيعات المرجعية: ${money(reference)}")
                 Text("الربح الأساسي: ${money(basic)}",fontWeight=FontWeight.SemiBold)
                 Text("أثر العرض المحقق: ${money(promotion)}")
                 Text("التكلفة الفعلية للمبيعات: ${money(actual)}")
-                Text("الربح النهائي: ${money(finalProfit)}",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text(
+                    "الربح النهائي: ${money(finalProfit)}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }}
             item{ReportCardV9{
                 Text("بنود مستقلة",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -443,7 +466,7 @@ private fun TopSellingItemsReportV9(
             Text(month.toString(), fontWeight = FontWeight.Bold)
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
+        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) {
             androidx.compose.material3.CircularProgressIndicator()
@@ -633,7 +656,7 @@ private fun ItemMovementReportV9(
             Text(month.toString(), fontWeight = FontWeight.Bold)
             TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر") }
+        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
