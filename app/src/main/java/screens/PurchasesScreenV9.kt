@@ -1,6 +1,8 @@
 package com.example.myapplication.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,6 +73,10 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var busy by remember { mutableStateOf(false) }
     var paidAmountText by remember { mutableStateOf("0") }
     var purchaseLineEntryExpanded by remember(selectedDraftId) { mutableStateOf(true) }
+    var scannedPurchaseBarcode by remember { mutableStateOf<String?>(null) }
+    val purchaseBarcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        scannedPurchaseBarcode = result.contents?.trim()?.takeIf { it.isNotEmpty() }
+    }
 
     LaunchedEffect(selectedDraftId) {
         lines = selectedDraftId?.let { database.purchaseDao().linesFor(it) }.orEmpty()
@@ -99,7 +105,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val density = LocalDensity.current
     var spaceBelowScreenPx by remember { mutableIntStateOf(0) }
 
-    Column(
+    Box(Modifier.fillMaxSize()) {
+        Column(
         Modifier
             .fillMaxSize()
             .onGloballyPositioned { coordinates ->
@@ -256,6 +263,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     currencySymbol = currencySymbol,
                                     inline = true,
                                     busy = busy,
+                                    scannedBarcode = scannedPurchaseBarcode,
+                                    onBarcodeHandled = { scannedPurchaseBarcode = null },
                                     onDismiss = {},
                                     onSave = { itemId, paid, free, purchasePrice, salePrice, expiry ->
                                         scope.launch {
@@ -422,6 +431,32 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             }
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        }
+
+        if (purchaseLineEntryExpanded && currentDraft != null &&
+            editingLine == null && !showNewItemDialog && !showSupplierDialog
+        ) {
+            FloatingActionButton(
+                onClick = {
+                    purchaseBarcodeLauncher.launch(
+                        ScanOptions().apply {
+                            setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                            setPrompt("امسح باركود الصنف")
+                            setBeepEnabled(false)
+                            setOrientationLocked(true)
+                        }
+                    )
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CameraAlt,
+                    contentDescription = "مسح باركود الصنف"
+                )
+            }
+        }
     }
 
 
@@ -655,6 +690,8 @@ private fun PurchaseLineDialog(
     initialLine: com.example.myapplication.data.v9.entity.PurchaseLineEntity? = null,
     inline: Boolean = false,
     busy: Boolean = false,
+    scannedBarcode: String? = null,
+    onBarcodeHandled: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (Long, Long, Long, Long, Long?, Long?) -> Unit
 ) {
@@ -704,15 +741,16 @@ private fun PurchaseLineDialog(
         }
     }
 
-    val barcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val scannedBarcode = result.contents?.trim()
-        if (!scannedBarcode.isNullOrEmpty()) {
-            val match = items.firstOrNull { it.barcode?.trim() == scannedBarcode }
+    LaunchedEffect(scannedBarcode, items) {
+        val barcode = scannedBarcode
+        if (!barcode.isNullOrEmpty()) {
+            val match = items.firstOrNull { it.barcode?.trim() == barcode }
             if (match == null) {
                 barcodeScanMessage = "لا يوجد صنف نشط محفوظ بهذا الباركود."
             } else {
                 selectItem(match)
             }
+            onBarcodeHandled()
         }
     }
 
@@ -804,20 +842,6 @@ private fun PurchaseLineDialog(
                             }
                         }
                     }
-                    OutlinedButton(
-                        enabled = !busy,
-                        onClick = {
-                            barcodeScanMessage = null
-                            barcodeLauncher.launch(
-                                ScanOptions().apply {
-                                    setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-                                    setPrompt("امسح باركود الصنف")
-                                    setBeepEnabled(false)
-                                    setOrientationLocked(true)
-                                }
-                            )
-                        }
-                    ) { Text("مسح") }
                 }
                 barcodeScanMessage?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
