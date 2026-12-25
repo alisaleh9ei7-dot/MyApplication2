@@ -366,7 +366,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     )
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Row(
@@ -410,7 +410,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
         Card(
@@ -419,7 +419,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedTextField(
