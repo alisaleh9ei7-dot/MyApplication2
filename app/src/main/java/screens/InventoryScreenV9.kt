@@ -377,7 +377,6 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                         onValueChange = { search = it },
                         modifier = Modifier.weight(1.6f).height(50.dp),
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
                         label = { Text("بحث", style = MaterialTheme.typography.bodySmall) }
                     )
                     InventorySortDropdownV9(
