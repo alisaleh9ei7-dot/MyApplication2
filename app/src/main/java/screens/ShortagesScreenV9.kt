@@ -186,10 +186,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("حد النقص الافتراضي", style = MaterialTheme.typography.bodyMedium)
+                Text("حد النقص الافتراضي", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
                 Text(
                     "$defaultThreshold علبة",
@@ -205,11 +205,11 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-            Text("الشركة:")
+            Text("الشركة:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
             OutlinedButton(onClick = { companyMenuExpanded = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
             DropdownMenu(expanded = companyMenuExpanded, onDismissRequest = { companyMenuExpanded = false }) {
                 DropdownMenuItem(text = { Text("كل الشركات") }, onClick = {
@@ -231,9 +231,14 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         Button(
             onClick = ::addAllShortages,
             enabled = pendingShortagesCount > 0 && !addingAllShortages && addingItemId == null,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp)
         ) {
-            Text(if (addingAllShortages) "جاري إضافة الأصناف..." else "إضافة كل النواقص للطلبية (" + pendingShortagesCount + ")")
+            Text(
+                if (addingAllShortages) "جارٍ إضافة الأصناف..." else "إضافة كل النواقص للطلبية (" + pendingShortagesCount + ")",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         Surface(
@@ -242,10 +247,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("الأصناف الناقصة", fontWeight = FontWeight.SemiBold)
+                Text("الأصناف الناقصة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     shortages.size.toString(),
@@ -270,23 +275,31 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(10.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(row.tradeName, fontWeight = FontWeight.Bold)
-                                Text(row.company, style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    "المخزون: " + row.qtyRemaining + " | حد الطلب: " + threshold + " علبة",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(row.tradeName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text(row.company, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("المخزون: " + row.qtyRemaining + " علبة", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                                    Text("حد الطلب: " + threshold, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             Button(
                                 enabled = !addingAllShortages && canAdd && !alreadyAdded && addingItemId != row.itemId,
                                 onClick = { activeItems.firstOrNull { it.itemId == row.itemId }?.let(::addItem) }
-                            ) { Text(if (alreadyAdded) "مضاف" else "إضافة") }
+                            ) {
+                                Text(
+                                    when {
+                                        alreadyAdded -> "مضاف"
+                                        addingItemId == row.itemId -> "جارٍ..."
+                                        else -> "إضافة"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
                         }
                     }
                 }
@@ -299,10 +312,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("أصناف الطلبية: " + cart.size, fontWeight = FontWeight.Bold)
+                Text("أصناف الطلبية: " + cart.size, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Button(onClick = { showCartSheet = true }) { Text("عرض الطلبية") }
             }
@@ -378,8 +391,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text(line.tradeName, fontWeight = FontWeight.Bold)
-                                            Text(line.company, style = MaterialTheme.typography.bodySmall)
+                                            Text(line.tradeName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text(line.company, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                         TextButton(onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
                                     }
@@ -390,9 +403,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                                 val index = cart.indexOfFirst { it.itemId == line.itemId }
                                                 if (index >= 0) cart[index] = cart[index].copy(quantityText = value)
                                             },
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                                             singleLine = true,
-                                            label = { Text("الكمية بالعلبة") },
+                                            textStyle = MaterialTheme.typography.bodyMedium,
+                                            label = { Text("الكمية بالعلبة", style = MaterialTheme.typography.labelSmall) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
                                         OutlinedTextField(
@@ -401,9 +415,10 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                                 val index = cart.indexOfFirst { it.itemId == line.itemId }
                                                 if (index >= 0) cart[index] = cart[index].copy(priceText = value)
                                             },
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
                                             singleLine = true,
-                                            label = { Text("سعر شراء العلبة") },
+                                            textStyle = MaterialTheme.typography.bodyMedium,
+                                            label = { Text("سعر شراء العلبة", style = MaterialTheme.typography.labelSmall) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                                         )
                                     }
