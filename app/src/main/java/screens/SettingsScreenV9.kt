@@ -246,7 +246,6 @@ fun SettingsScreenV9(
             Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-        Text("الإعدادات اليومية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -267,25 +266,20 @@ fun SettingsScreenV9(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("التنبيهات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Row(
+                OutlinedTextField(
+                    lowStockThreshold,
+                    { lowStockThreshold = it.filter(Char::isDigit) },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    OutlinedTextField(
-                        lowStockThreshold,
-                        { lowStockThreshold = it.filter(Char::isDigit) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("حد النواقص الافتراضي") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        expiryAlertDays,
-                        { expiryAlertDays = it.filter(Char::isDigit) },
-                        modifier = Modifier.weight(1f),
-                        label = { Text("تنبيه الصلاحية بالأيام") },
-                        singleLine = true
-                    )
-                }
+                    label = { Text("حد النواقص الافتراضي") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    expiryAlertDays,
+                    { expiryAlertDays = it.filter(Char::isDigit) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("تنبيه الصلاحية بالأيام") },
+                    singleLine = true
+                )
             }
         }
         Button(
@@ -332,8 +326,16 @@ fun SettingsScreenV9(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("استيراد لمرة واحدة إلى قاعدة V9 الفارغة فقط. اختر ملف الأصناف وملف الدفعات، ثم راجع المعاينة.")
-                Text("وجود أي بيانات محفوظة في V9، حتى إعدادات الصيدلية، يمنع الاستيراد. لا يؤثر هذا على V7 أو V8.")
+                Text(
+                    "استيراد لمرة واحدة إلى قاعدة V9 الفارغة فقط. اختر الملفين، ثم راجع المعاينة قبل التأكيد.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "شرط مهم: وجود أي بيانات محفوظة في V9، حتى إعدادات الصيدلية، يمنع الاستيراد. لا يؤثر هذا على V7 أو V8.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium
+                )
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting,
@@ -389,11 +391,21 @@ fun SettingsScreenV9(
             Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
-                Text(
-                    "الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة، وتتطلب تأكيداً قبل البدء.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Text(
+                        "تنبيه: الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة. راجع اختيارك وأنشئ نسخة احتياطية من بياناتك الحالية قبل المتابعة. سيطلب التطبيق تأكيداً قبل البدء.",
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !backingUp && !restoring && database != null,
