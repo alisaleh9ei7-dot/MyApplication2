@@ -74,6 +74,10 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var paidAmountText by remember { mutableStateOf("0") }
     var purchaseLineEntryExpanded by remember(selectedDraftId) { mutableStateOf(true) }
     var scannedPurchaseBarcode by remember { mutableStateOf<String?>(null) }
+    var scannedNewItemBarcode by remember { mutableStateOf<String?>(null) }
+    val newItemBarcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        scannedNewItemBarcode = result.contents?.trim()?.takeIf { it.isNotEmpty() }
+    }
     val purchaseBarcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         scannedPurchaseBarcode = result.contents?.trim()?.takeIf { it.isNotEmpty() }
     }
@@ -464,6 +468,18 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         NewPurchaseItemDialog(
             busy = busy,
             error = newItemError,
+            scannedBarcode = scannedNewItemBarcode,
+            onBarcodeHandled = { scannedNewItemBarcode = null },
+            onScanBarcode = {
+                newItemBarcodeLauncher.launch(
+                    ScanOptions().apply {
+                        setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                        setPrompt("امسح باركود الصنف")
+                        setBeepEnabled(false)
+                        setOrientationLocked(true)
+                    }
+                )
+            },
             onDismiss = {
                 if (!busy) {
                     showNewItemDialog = false
@@ -563,6 +579,9 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 private fun NewPurchaseItemDialog(
     busy: Boolean,
     error: String?,
+    scannedBarcode: String?,
+    onBarcodeHandled: () -> Unit,
+    onScanBarcode: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (ItemDraftV9) -> Unit
 ) {
@@ -572,6 +591,11 @@ private fun NewPurchaseItemDialog(
     var dosageForm by remember { mutableStateOf("") }
     var company by remember { mutableStateOf("") }
     var barcode by remember { mutableStateOf("") }
+
+    LaunchedEffect(scannedBarcode) {
+        scannedBarcode?.let { barcode = it }
+        if (scannedBarcode != null) onBarcodeHandled()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -623,7 +647,12 @@ private fun NewPurchaseItemDialog(
                     onValueChange = { barcode = it },
                     label = { Text("الباركود (اختياري)") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = onScanBarcode) {
+                            Icon(Icons.Filled.CameraAlt, contentDescription = "مسح الباركود بالكاميرا")
+                        }
+                    }
                 )
                 error?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
