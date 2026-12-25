@@ -184,10 +184,10 @@ fun AppMainShell(
                                     enabled = dashboardScanAction != null
                                 ) { Text("مسح باركود") }
                             }
-                            Column(
+                            Row(
                                 modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     getScreenTitle(currentScreen),
@@ -195,10 +195,12 @@ fun AppMainShell(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
-                                Text(
-                                    getScreenSubtitle(currentScreen),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = getScreenIcon(currentScreen),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
@@ -435,23 +437,6 @@ fun PlaceholderScreen(title: String) {
     }
 }
 
-fun getScreenSubtitle(route: String): String {
-    return when (route) {
-        "dashboard" -> "نظرة عامة على الصيدلية"
-        "sales" -> "ابحث عن الصنف وأضفه إلى الفاتورة لمراجعة البيع قبل التأكيد."
-        "items" -> "إدارة الأصناف والأسعار والباركود"
-        "shortages" -> "جهّز قائمة طلب للمورد دون تسجيل شراء أو تغيير المخزون."
-        "purchases" -> "تسجيل فواتير الموردين وإضافة الأصناف إلى المخزون"
-        "expenses" -> "سجّل مصاريف الصيدلية، وراجع الإجماليات والحركات السابقة."
-        "inventory" -> "متابعة الأرصدة والدفعات وتواريخ الصلاحية وحركات المخزون"
-        "sales_log" -> "راجع الفواتير وتفاصيلها، وتابع حالات التأكيد والإلغاء."
-        "suppliers" -> "تابع أرصدة الموردين وسجلاتهم، وسجّل الدفعات بوضوح."
-        "reports" -> "ملخص المخزون والمبيعات والحركة والأرباح."
-        "settings" -> "إدارة بيانات الصيدلية والمظهر والتنبيهات والنسخ الاحتياطي."
-        else -> "إدارة الصيدلية"
-    }
-}
-
 fun getScreenTitle(route: String): String {
     return when(route) {
         "dashboard" -> "الرئيسية"
@@ -466,5 +451,22 @@ fun getScreenTitle(route: String): String {
         "reports" -> "التقارير"
         "settings" -> "الإعدادات"
         else -> "صيدليتي"
+    }
+}
+
+fun getScreenIcon(route: String): ImageVector {
+    return when (route) {
+        "dashboard" -> Icons.Default.Home
+        "sales" -> Icons.Default.ShoppingCart
+        "items" -> Icons.Default.List
+        "shortages" -> Icons.Default.Warning
+        "purchases" -> Icons.Default.ShoppingCart
+        "expenses" -> Icons.Default.Receipt
+        "inventory" -> Icons.Default.Inventory
+        "sales_log" -> Icons.Default.Receipt
+        "suppliers" -> Icons.Default.LocalShipping
+        "reports" -> Icons.Default.Assessment
+        "settings" -> Icons.Default.Settings
+        else -> Icons.Default.Info
     }
 }
