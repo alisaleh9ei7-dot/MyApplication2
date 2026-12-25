@@ -475,7 +475,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.weight(1f)
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SupplierSummaryCard(
                 title = "إجمالي الدفعات",
                 value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPayments), currencySymbol)}" else "جارٍ الحساب...",
