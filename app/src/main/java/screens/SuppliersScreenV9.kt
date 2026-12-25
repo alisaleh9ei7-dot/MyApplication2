@@ -14,6 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -393,7 +394,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                             Text(
                                                 it,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.error
+                                                color = if (item.isCancelled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                             )
                                         }
                                     }
@@ -504,12 +505,13 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         shape = MaterialTheme.shapes.large
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(supplier.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(supplier.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                             supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("الرصيد", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("الرصيد الحالي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     balance?.let { "${formatCurrencyV9(it.balance, currencySymbol)}" } ?: "جارٍ الحساب...",
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = when {
                                         balance == null -> MaterialTheme.colorScheme.onSurface
@@ -525,7 +527,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         balance.balance < 0L -> "رصيد دائن للصيدلية"
                                         else -> "لا يوجد رصيد مستحق"
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -544,7 +546,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         message = null
                                     }
                                 ) { Text("تسجيل دفعة") }
-                                Button(
+                                FilledTonalButton(
                                     modifier = Modifier.weight(1f),
                                     enabled = balance != null && balance.balance > 0L,
                                     onClick = {
@@ -598,7 +600,7 @@ private fun SupplierSummaryCard(
         shape = MaterialTheme.shapes.medium
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
@@ -608,7 +610,7 @@ private fun SupplierSummaryCard(
             )
             Text(
                 value,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
             )
