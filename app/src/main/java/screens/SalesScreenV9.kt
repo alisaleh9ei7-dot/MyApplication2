@@ -303,15 +303,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("المبيعات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    "ابحث عن الصنف وأضفه إلى الفاتورة لمراجعة البيع قبل التأكيد.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             if (scannerOpen && !pending && !busy) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
