@@ -287,9 +287,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).height(50.dp),
                 singleLine = true,
-                label = { Text("بحث في المصاريف") }
+                textStyle = MaterialTheme.typography.bodyMedium,
+                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.bodySmall) }
             )
             OutlinedButton(onClick = { showFilters = !showFilters }) {
                 Text(
@@ -301,7 +302,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         if (showFilters) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).heightIn(min = 36.dp),
                     onClick = {
                         filterStartPickerState.selectedDateMillis =
                             (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
@@ -342,7 +343,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     Button(
                         modifier = Modifier.weight(1f),
                         onClick = { selectedStatusFilter = value },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                     ) { Text(label, maxLines = 1) }
                 } else {
                     OutlinedButton(
