@@ -407,7 +407,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 Card(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     if (filteredItems.isEmpty()) {
                         Text("لا توجد نتائج", modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -446,11 +446,12 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
-                                        Text(item.tradeName, fontWeight = FontWeight.Bold)
+                                        Text(item.tradeName, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                                         Text(
                                             "سعر العلبة: ${item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد"}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
@@ -490,8 +491,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         val item = activeItems.firstOrNull { it.itemId == line.itemId }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
@@ -499,7 +500,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold)
+                                    Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -533,7 +534,12 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         )
                                         Text("علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Text("الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}", style = MaterialTheme.typography.bodySmall)
+                                    Text(
+                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                     if (showProfitDetails) {
                                         profitEstimates[line.itemId]?.let { (profit, estimated) ->
                                             Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
@@ -549,11 +555,15 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            message?.let {
+            message?.let { currentMessage ->
+                val isSuccess = currentMessage.startsWith("تم تأكيد الفاتورة") ||
+                    currentMessage.startsWith("تمت إضافة") ||
+                    currentMessage.startsWith("زادت كمية")
                 Text(
-                    text = it,
-                    color = if (it.startsWith("تم تأكيد")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    text = currentMessage,
+                    color = if (isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (isSuccess) FontWeight.Medium else FontWeight.Normal
                 )
             }
             pendingInvoiceNo?.let {
