@@ -107,10 +107,11 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
                 singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                label = { Text("ابحث بالاسم أو المادة أو الباركود") },
+                textStyle = MaterialTheme.typography.bodyMedium,
+                shape = MaterialTheme.shapes.medium,
+                label = { Text("ابحث بالاسم أو المادة أو الباركود", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
             )
             Row(
@@ -120,17 +121,23 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                 FilterChip(
                     selected = filter == ItemFilter.ACTIVE,
                     onClick = { filter = ItemFilter.ACTIVE },
-                    label = { Text("النشطة") }
+                    label = { Text("النشطة", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
                 FilterChip(
                     selected = filter == ItemFilter.INACTIVE,
                     onClick = { filter = ItemFilter.INACTIVE },
-                    label = { Text("الموقوفة") }
+                    label = { Text("الموقوفة", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
                 FilterChip(
                     selected = filter == ItemFilter.ALL,
                     onClick = { filter = ItemFilter.ALL },
-                    label = { Text("الكل") }
+                    label = { Text("الكل", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
             Surface(
