@@ -65,7 +65,8 @@ private data class DashboardSummaryV9(
 @Composable
 fun DashboardScreenV9(
     database: PharmacyDatabaseV9,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit,
+    onScanActionReady: ((() -> Unit) -> Unit)
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -161,6 +162,21 @@ fun DashboardScreenV9(
         }
     }
 
+    val scanAction = remember(barcodeLauncher) {
+        {
+            val options = ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                setPrompt("امسح باركود الصنف")
+                setBeepEnabled(false)
+                setOrientationLocked(true)
+            }
+            barcodeLauncher.launch(options)
+        }
+    }
+    LaunchedEffect(scanAction) {
+        onScanActionReady(scanAction)
+    }
+
     if (showDetailsDialog && scannedItem != null) {
         val item = scannedItem!!
         AlertDialog(
@@ -188,28 +204,6 @@ fun DashboardScreenV9(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("الرئيسية", style = MaterialTheme.typography.headlineLarge)
-                Text("نظرة عامة على الصيدلية", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Button(onClick = {
-                val options = ScanOptions().apply {
-                    setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-                    setPrompt("امسح باركود الصنف")
-                    setBeepEnabled(false)
-                    setOrientationLocked(true)
-                }
-                barcodeLauncher.launch(options)
-            }) {
-                Text("مسح باركود")
-            }
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
