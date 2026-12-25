@@ -257,7 +257,6 @@ fun DashboardScreenV9(
                     "مبيعات اليوم",
                     salesText,
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.PointOfSale,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     valueColor = MaterialTheme.colorScheme.onPrimaryContainer
                 )
@@ -265,18 +264,16 @@ fun DashboardScreenV9(
                     "فواتير اليوم",
                     data.todayInvoiceCount.toString(),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.ReceiptLong,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
 
-            DashboardSectionTitleV9("تنبيهات تحتاج متابعة")
+            DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.WarningAmber)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "نواقص المخزون",
                     data.lowStockItemCount.toString(),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.Inventory2,
                     onClick = { onNavigate("shortages") },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
@@ -284,7 +281,6 @@ fun DashboardScreenV9(
                     "صلاحية خلال ${data.expiryAlertDays} يوماً",
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.EventAvailable,
                     onClick = { onNavigate("inventory") },
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
@@ -297,26 +293,24 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
-            DashboardSectionTitleV9("ملخص الموردين")
+            DashboardSectionTitleV9("ملخص الموردين", Icons.Outlined.LocalShipping)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f), icon = Icons.Outlined.LocalShipping)
-                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f), icon = Icons.Outlined.AccountBalanceWallet)
+                DashboardMetricCardV9("الموردون النشطون", data.activeSupplierCount.toString(), Modifier.weight(1f))
+                DashboardMetricCardV9("صافي أرصدة الموردين", supplierBalanceText, Modifier.weight(1f))
             }
 
-            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي")
+            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Assessment)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
                     formatDashboardAmountV9(data.monthlySalesNet, currencySymbol),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.PointOfSale,
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
                 DashboardMetricCardV9(
                     "الربح الأساسي",
                     formatDashboardAmountV9(data.monthlyBasicProfit, currencySymbol),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.AccountBalanceWallet,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
                 )
             }
@@ -325,14 +319,12 @@ fun DashboardScreenV9(
                     "أرباح التصفية",
                     formatDashboardAmountV9(data.monthlyLiquidationProfit, currencySymbol),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.Payments,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 )
                 DashboardMetricCardV9(
                     "المصاريف",
                     formatCurrencyV9(data.monthlyExpensesTotal, currencySymbol),
                     Modifier.weight(1f),
-                    icon = Icons.Outlined.Receipt,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
@@ -371,14 +363,17 @@ private fun formatDashboardAmountV9(amount: BigInteger, currencySymbol: String):
 }
 
 @Composable
-private fun DashboardSectionTitleV9(title: String) {
+private fun DashboardSectionTitleV9(title: String, icon: ImageVector) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier.size(8.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.size(21.dp)
         )
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
@@ -389,7 +384,6 @@ private fun DashboardMetricCardV9(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector,
     onClick: (() -> Unit)? = null,
     containerColor: Color? = null,
     labelColor: Color? = null,
@@ -405,7 +399,6 @@ private fun DashboardMetricCardV9(
     val cardShape = RoundedCornerShape(18.dp)
     val cardColor = containerColor ?: MaterialTheme.colorScheme.surface
     val contentColor = valueColor ?: MaterialTheme.colorScheme.onSurface
-    val iconTint = labelColor ?: MaterialTheme.colorScheme.primary
 
     Card(
         modifier = modifier
@@ -442,19 +435,6 @@ private fun DashboardMetricCardV9(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = contentColor
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.58f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp)
                 )
             }
         }
