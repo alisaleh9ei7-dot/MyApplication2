@@ -550,8 +550,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     modifier = Modifier.weight(1f),
                                     enabled = balance != null && balance.balance > 0L,
                                     onClick = {
-                                        val currentBalance = balance?.balance ?: return@Button
-                                        if (currentBalance <= 0L) return@Button
+                                        val currentBalance = balance?.balance ?: return@FilledTonalButton
+                                        if (currentBalance <= 0L) return@FilledTonalButton
                                         selectedSupplier = supplier
                                         paymentRequestUuid = UUID.randomUUID().toString()
                                         amountText = BigDecimal.valueOf(currentBalance)
