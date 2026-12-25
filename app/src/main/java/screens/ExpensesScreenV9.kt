@@ -294,7 +294,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 textStyle = MaterialTheme.typography.bodyMedium,
                 label = { Text("بحث في المصاريف", style = MaterialTheme.typography.bodySmall) }
             )
-            OutlinedButton(onClick = { showFilters = !showFilters }) {
+            OutlinedButton(onClick = { showFilters = !showFilters }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                 Text(
                     if (showFilters) "إخفاء الفلاتر"
                     else "الفلاتر" + if (filterStartDate != null || filterEndDate != null) " • نشطة" else ""
