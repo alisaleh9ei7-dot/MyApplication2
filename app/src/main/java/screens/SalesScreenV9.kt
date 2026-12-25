@@ -166,22 +166,22 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         TextButton(
                             enabled = !pending && !busy,
-                            onClick = { showCustomerField = !showCustomerField }
+                            onClick = { showCustomerField = !showCustomerField },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
                         ) {
-                            Text(if (showCustomerField) "إخفاء الزبون" else "+ زبون")
+                            Text(if (showCustomerField) "إخفاء بيانات الزبون" else "+ إضافة زبون (اختياري)")
                         }
                         if (showCustomerField) {
                             OutlinedTextField(
                                 value = customerName,
                                 onValueChange = { customerName = it },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 enabled = !pending && !busy,
                                 shape = MaterialTheme.shapes.small,
@@ -376,28 +376,28 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedTextField(
                             value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.weight(1.7f).height(50.dp),
-                    singleLine = true,
-                    enabled = !pending && !busy,
-                    shape = MaterialTheme.shapes.small,
-                    label = { Text("بحث عن صنف", style = MaterialTheme.typography.bodySmall) }
-                )
-                OutlinedTextField(
-                    value = quantityText,
-                    onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
-                            modifier = Modifier.weight(0.7f),
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
                             singleLine = true,
                             enabled = !pending && !busy,
                             shape = MaterialTheme.shapes.small,
-                            label = { Text("الكمية") }
+                            label = { Text("بحث عن صنف") }
+                        )
+                        OutlinedTextField(
+                            value = quantityText,
+                            onValueChange = { quantityText = it.filter(Char::isDigit).take(9) },
+                            modifier = Modifier.width(132.dp).align(Alignment.End),
+                            singleLine = true,
+                            enabled = !pending && !busy,
+                            shape = MaterialTheme.shapes.small,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text("الكمية بالعلب") }
                         )
                     }
                 }
@@ -495,59 +495,66 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(item?.tradeName ?: "صنف غير متاح", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        var quantityDraft by remember(line.itemId, line.qty) {
-                                            mutableStateOf(line.qty.toString())
-                                        }
-                                        LaunchedEffect(quantityDraft, line.itemId) {
-                                            val requestedQty = quantityDraft.toLongOrNull()
-                                            if (requestedQty != null && requestedQty > 0L) {
-                                                val available = database.batchDao().totalRemainingForItem(line.itemId)
-                                                if (requestedQty > available) {
-                                                    message = "الكمية المتاحة: $available علبة."
-                                                } else {
-                                                    cart = cart.map {
-                                                        if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
-                                                    }
-                                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(item?.tradeName ?: "صنف غير متاح", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TextButton(
+                                        enabled = !pending && !busy,
+                                        onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) { Text("حذف") }
+                                }
+                                var quantityDraft by remember(line.itemId, line.qty) {
+                                    mutableStateOf(line.qty.toString())
+                                }
+                                LaunchedEffect(quantityDraft, line.itemId) {
+                                    val requestedQty = quantityDraft.toLongOrNull()
+                                    if (requestedQty != null && requestedQty > 0L) {
+                                        val available = database.batchDao().totalRemainingForItem(line.itemId)
+                                        if (requestedQty > available) {
+                                            message = "الكمية المتاحة: $available علبة."
+                                        } else {
+                                            cart = cart.map {
+                                                if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
                                             }
                                         }
-                                        OutlinedTextField(
-                                            value = quantityDraft,
-                                            onValueChange = { raw ->
-                                                quantityDraft = raw.filter(Char::isDigit).take(9)
-                                            },
-                                            modifier = Modifier.width(76.dp),
-                                            singleLine = true,
-                                            enabled = !pending && !busy,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            label = { Text("الكمية") }
-                                        )
-                                        Text("علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    Text(
-                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    if (showProfitDetails) {
-                                        profitEstimates[line.itemId]?.let { (profit, estimated) ->
-                                            Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                        } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TextButton(enabled = !pending && !busy, onClick = { cart = cart.filterNot { it.itemId == line.itemId } }) { Text("حذف") }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = quantityDraft,
+                                        onValueChange = { raw ->
+                                            quantityDraft = raw.filter(Char::isDigit).take(9)
+                                        },
+                                        modifier = Modifier.width(104.dp),
+                                        singleLine = true,
+                                        enabled = !pending && !busy,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        label = { Text("الكمية") }
+                                    )
+                                    Text("علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text(
+                                    "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (showProfitDetails) {
+                                    profitEstimates[line.itemId]?.let { (profit, estimated) ->
+                                        Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                                    } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -559,12 +566,19 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 val isSuccess = currentMessage.startsWith("تم تأكيد الفاتورة") ||
                     currentMessage.startsWith("تمت إضافة") ||
                     currentMessage.startsWith("زادت كمية")
-                Text(
-                    text = currentMessage,
-                    color = if (isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = if (isSuccess) FontWeight.Medium else FontWeight.Normal
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (isSuccess) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Text(
+                        text = currentMessage,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        color = if (isSuccess) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (isSuccess) FontWeight.Medium else FontWeight.Normal
+                    )
+                }
             }
             pendingInvoiceNo?.let {
                 Text("الفاتورة المعلقة: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
