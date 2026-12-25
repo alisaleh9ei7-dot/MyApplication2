@@ -217,7 +217,7 @@ fun SettingsScreenV9(
         modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-undefined        Text("المظهر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("المظهر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
