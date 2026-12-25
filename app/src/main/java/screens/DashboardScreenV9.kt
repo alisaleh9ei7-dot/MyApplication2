@@ -307,14 +307,14 @@ fun DashboardScreenV9(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
-                    formatCurrencyV9(data.monthlySalesNet.toLong(), currencySymbol),
+                    formatDashboardAmountV9(data.monthlySalesNet, currencySymbol),
                     Modifier.weight(1f),
                     icon = Icons.Outlined.PointOfSale,
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
                 DashboardMetricCardV9(
                     "الربح الأساسي",
-                    formatCurrencyV9(data.monthlyBasicProfit.toLong(), currencySymbol),
+                    formatDashboardAmountV9(data.monthlyBasicProfit, currencySymbol),
                     Modifier.weight(1f),
                     icon = Icons.Outlined.AccountBalanceWallet,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -323,7 +323,7 @@ fun DashboardScreenV9(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DashboardMetricCardV9(
                     "أرباح التصفية",
-                    formatCurrencyV9(data.monthlyLiquidationProfit.toLong(), currencySymbol),
+                    formatDashboardAmountV9(data.monthlyLiquidationProfit, currencySymbol),
                     Modifier.weight(1f),
                     icon = Icons.Outlined.Payments,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
@@ -355,6 +355,18 @@ fun DashboardScreenV9(
             Button(onClick = { onNavigate("suppliers") }, modifier = Modifier.weight(1f)) { Text("الموردون") }
             Button(onClick = { onNavigate("reports") }, modifier = Modifier.weight(1f)) { Text("التقارير") }
         }
+    }
+}
+
+
+private fun formatDashboardAmountV9(amount: BigInteger, currencySymbol: String): String {
+    return if (
+        amount >= BigInteger.valueOf(Long.MIN_VALUE) &&
+        amount <= BigInteger.valueOf(Long.MAX_VALUE)
+    ) {
+        formatCurrencyV9(amount.toLong(), currencySymbol)
+    } else {
+        "—"
     }
 }
 
