@@ -335,8 +335,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("المخزون", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -372,8 +372,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -420,7 +420,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(filteredMovements, key = { it.movementId }) { movement ->
                         Card(
@@ -428,8 +428,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(movement.itemName, fontWeight = FontWeight.Bold)
                                 Text(
@@ -469,7 +469,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(filtered, key = { it.itemId }) { item ->
                     val fullItem = catalog.firstOrNull { it.itemId == item.itemId }
@@ -502,7 +502,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                 modifier = Modifier.width(5.dp).fillMaxHeight().background(statusColor)
                             )
                             Column(
-                                modifier = Modifier.weight(1f).padding(11.dp),
+                                modifier = Modifier.weight(1f).padding(9.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
@@ -579,7 +579,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                     )
                                 }
                                 if (expanded && fullItem != null) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             InfoTileV9("المادة الفعالة", fullItem.activeIngredient.ifBlank { "-" }, Modifier.weight(1f))
@@ -599,8 +599,8 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
                                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                                 ) {
                                                     Column(
-                                                        modifier = Modifier.fillMaxWidth().padding(9.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(5.dp)
                                                     ) {
                                                         Text("دفعة #${batch.batchId} • ${batchSourceLabelV9(batch.source)}", fontWeight = FontWeight.Bold)
                                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -776,7 +776,7 @@ private fun InfoTileV9(label: String, value: String, modifier: Modifier = Modifi
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
