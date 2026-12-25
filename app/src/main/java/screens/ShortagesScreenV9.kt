@@ -179,7 +179,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("طلبية النواقص", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
@@ -194,7 +194,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("حد النقص الافتراضي", style = MaterialTheme.typography.bodyMedium)
@@ -213,7 +213,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -250,7 +250,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("الأصناف الناقصة", fontWeight = FontWeight.SemiBold)
@@ -267,7 +267,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             Text("لا توجد أصناف عند حد إعادة الطلب لهذه الشركة.")
             Spacer(Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shortages, key = { it.itemId }) { row ->
                     val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
                     val canAdd = activeItems.any { it.itemId == row.itemId }
@@ -278,9 +278,9 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(row.tradeName, fontWeight = FontWeight.Bold)
