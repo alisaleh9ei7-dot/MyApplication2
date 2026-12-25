@@ -832,8 +832,9 @@ private fun PurchaseLineDialog(
                             },
                             label = { Text("ابحث عن صنف") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
+                            modifier = Modifier.fillMaxWidth().height(50.dp).menuAnchor(MenuAnchorType.PrimaryEditable),
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium,
                             enabled = !busy
                         )
                         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
