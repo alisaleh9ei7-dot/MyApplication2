@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -581,7 +584,7 @@ fun InventoryScreenV9(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                                 Column(
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        expandedItemId = if (expanded) null else item.itemId
+                                        expandedItemId = item.itemId
                                         showHistoricalBatches = false
                                     },
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -605,7 +608,7 @@ fun InventoryScreenV9(
                                 }
                                 Column(
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        expandedItemId = if (expanded) null else item.itemId
+                                        expandedItemId = item.itemId
                                         showHistoricalBatches = false
                                     },
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -629,11 +632,23 @@ fun InventoryScreenV9(
                                             MaterialTheme.colorScheme.primary,
                                             Modifier.weight(1f)
                                         )
-                                        Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
+                                        Text("التفاصيل", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
                                 if (expanded && fullItem != null) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    AlertDialog(
+                                        onDismissRequest = {
+                                            expandedItemId = null
+                                            showHistoricalBatches = false
+                                        },
+                                        title = { Text(fullItem.tradeName, fontWeight = FontWeight.Bold) },
+                                        text = {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth()
+                                                    .heightIn(max = 500.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
                                         val itemInfo = listOf(
                                             "المادة الفعالة" to fullItem.activeIngredient,
                                             "الشكل" to fullItem.dosageForm,
@@ -706,6 +721,7 @@ fun InventoryScreenV9(
                                                             onClick = {
                                                                 val selected = batches.firstOrNull { it.batchId == batch.batchId }
                                                                 if (selected != null) {
+                                                                    expandedItemId = null
                                                                     selectedBatch = selected
                                                                     stockOutQty = "1"
                                                                     stockOutReason = StockOutReasonV9.DAMAGED.name
@@ -784,7 +800,16 @@ fun InventoryScreenV9(
                                                 }
                                             }
                                         }
-                                    }
+                                    
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                expandedItemId = null
+                                                showHistoricalBatches = false
+                                            }) { Text("إغلاق") }
+                                        }
+                                    )
                                 }
                             }
                         }
