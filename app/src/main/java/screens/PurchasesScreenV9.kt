@@ -151,7 +151,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         ) {
             Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     var supplierExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = supplierExpanded,
@@ -203,7 +203,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         enabled = selectedDraftId != null && !busy
                     )
                 }
-                TextButton(onClick = { showSupplierDialog = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                TextButton(shape = RoundedCornerShape(12.dp), onClick = { showSupplierDialog = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text("مورد +")
                 }
             }
@@ -226,7 +226,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                     if (drafts.size > 1) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             drafts.forEach { draft ->
-                                TextButton(enabled = !busy, onClick = { selectedDraftId = draft.purchaseId }) {
+                                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = { selectedDraftId = draft.purchaseId }) {
                                     Text("مسودة #${draft.purchaseId}")
                                 }
                             }
@@ -296,7 +296,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier.weight(1f),
@@ -324,12 +324,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         horizontalAlignment = Alignment.End,
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        TextButton(
+                                        TextButton(shape = RoundedCornerShape(12.dp), 
                                             enabled = !busy,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                             onClick = { editingLine = line }
                                         ) { Text("تعديل", style = MaterialTheme.typography.labelMedium) }
-                                        TextButton(
+                                        TextButton(shape = RoundedCornerShape(12.dp), 
                                             enabled = !busy,
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -359,7 +359,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                    TextButton(shape = RoundedCornerShape(12.dp), onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                                         Text(if (purchaseSummaryExpanded) "إخفاء تفاصيل الكميات ↑" else "إظهار تفاصيل الكميات ↓")
                                     }
                                 }
@@ -450,7 +450,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("تأكيد الشراء") }
-                        TextButton(
+                        TextButton(shape = RoundedCornerShape(12.dp), 
                             enabled = !busy,
                             onClick = { showDeleteDraftDialog = true },
                             modifier = Modifier.fillMaxWidth()
@@ -516,7 +516,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(
+                TextButton(shape = RoundedCornerShape(12.dp), 
                     enabled = !busy && lines.isNotEmpty(),
                     onClick = {
                         val paidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
@@ -545,7 +545,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 ) { Text("تأكيد نهائي") }
             },
             dismissButton = {
-                TextButton(enabled = !busy, onClick = { showConfirmPurchaseDialog = false }) {
+                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = { showConfirmPurchaseDialog = false }) {
                     Text("رجوع")
                 }
             }
@@ -558,7 +558,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             title = { Text("تأكيد حذف المسودة") },
             text = { Text("هل تريد حذف مسودة الشراء رقم ${currentDraft.purchaseId}؟ لا يمكن التراجع عن هذا الإجراء.") },
             confirmButton = {
-                TextButton(
+                TextButton(shape = RoundedCornerShape(12.dp), 
                     enabled = !busy,
                     onClick = {
                         showDeleteDraftDialog = false
@@ -577,7 +577,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 ) { Text("حذف المسودة") }
             },
             dismissButton = {
-                TextButton(enabled = !busy, onClick = { showDeleteDraftDialog = false }) {
+                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = { showDeleteDraftDialog = false }) {
                     Text("إبقاء المسودة")
                 }
             }
@@ -788,7 +788,7 @@ private fun NewPurchaseItemDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            TextButton(shape = RoundedCornerShape(12.dp), 
                 enabled = !busy && tradeName.isNotBlank(),
                 onClick = {
                     onSave(
@@ -805,7 +805,7 @@ private fun NewPurchaseItemDialog(
             ) { Text(if (busy) "جارٍ الحفظ..." else "حفظ الصنف") }
         },
         dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") }
+            TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = onDismiss) { Text("إلغاء") }
         }
     )
 }
@@ -829,12 +829,12 @@ private fun SupplierCreateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = {
                 val amount = Money.parse(opening, allowNegative = true) ?: 0L
                 if (name.isNotBlank()) onSave(name, phone.ifBlank { null }, amount)
             }) { Text("حفظ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+        dismissButton = { TextButton(shape = RoundedCornerShape(12.dp), onClick = onDismiss) { Text("إلغاء") } }
     )
 }
 
@@ -1030,7 +1030,7 @@ private fun PurchaseLineDialog(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedTextField(
                     purchasePrice, { purchasePrice = it }, label = { Text("سعر الشراء") },
@@ -1099,9 +1099,9 @@ private fun PurchaseLineDialog(
             title = { Text("تعديل صنف في المسودة") },
             text = { fields() },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = saveLine) { Text(if (busy) "جارٍ الحفظ..." else "حفظ التعديل") }
+                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = saveLine) { Text(if (busy) "جارٍ الحفظ..." else "حفظ التعديل") }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
+            dismissButton = { TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
         )
     }
 
