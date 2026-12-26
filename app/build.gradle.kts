@@ -88,7 +88,6 @@ dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.paging:paging-runtime:3.2.1")
-    implementation("androidx.paging:paging-compose:3.2.1")
     implementation(libs.androidx.room.paging)
 
     androidTestImplementation("androidx.room:room-testing:2.8.4")
