@@ -48,7 +48,11 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ExpensesScreenV9(database: PharmacyDatabaseV9, addExpenseRequest: Int = 0) {
+fun ExpensesScreenV9(
+    database: PharmacyDatabaseV9,
+    addExpenseRequest: Int = 0,
+    onAddExpenseRequestHandled: () -> Unit = {}
+) {
     val currencySymbol = rememberCurrencySymbolV9(database)
     val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -70,7 +74,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9, addExpenseRequest: Int = 0) {
     var selectedStatusFilter by rememberSaveable { mutableStateOf("all") }
 
     LaunchedEffect(addExpenseRequest) {
-        if (addExpenseRequest > 0) showAddForm = true
+        if (addExpenseRequest > 0) {
+            showAddForm = true
+            onAddExpenseRequestHandled()
+        }
     }
 
     val zone = ZoneId.systemDefault()
