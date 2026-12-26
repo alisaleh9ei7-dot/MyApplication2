@@ -431,7 +431,6 @@ private fun DashboardMetricCardV9(
     val contentColor = valueColor ?: MaterialTheme.colorScheme.onSurface
 
     Card(
-        shape = RoundedCornerShape(18.dp),
         modifier = modifier
             .defaultMinSize(minHeight = 88.dp)
             .graphicsLayer {
