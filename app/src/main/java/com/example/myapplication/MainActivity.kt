@@ -94,6 +94,7 @@ fun AppMainShell(
     var reportsSelectedTab by rememberSaveable { mutableIntStateOf(0) }
     var reportsRefreshRequest by remember { mutableIntStateOf(0) }
     var reportsMenuExpanded by remember { mutableStateOf(false) }
+    var expensesAddRequest by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     LaunchedEffect(itemsLoadAttempt) {
@@ -239,6 +240,11 @@ fun AppMainShell(
                                             }
                                         )
                                     }
+                                }
+                            }
+                            if (currentScreen == "expenses") {
+                                IconButton(onClick = { expensesAddRequest++ }) {
+                                    Icon(Icons.Default.Add, contentDescription = "إضافة مصروف")
                                 }
                             }
                             if (currentScreen == "reports") {
@@ -389,7 +395,7 @@ fun AppMainShell(
                     }
                     "expenses" -> {
                         when {
-                            v9Database != null -> ExpensesScreenV9(database = v9Database!!)
+                            v9Database != null -> ExpensesScreenV9(database = v9Database!!, addExpenseRequest = expensesAddRequest)
                             itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات المصاريف V9: ${itemsLoadError}")
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
