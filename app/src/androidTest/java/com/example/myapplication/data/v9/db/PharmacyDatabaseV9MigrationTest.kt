@@ -142,8 +142,8 @@ class PharmacyDatabaseV9MigrationTest {
                 requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
             ) VALUES('Expiry Item','','','','','',0,0,1,1,1)""")
             execSQL("""INSERT INTO purchase_invoices(
-                supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt
-            ) VALUES(1,'DRAFT',1,0,0,'expiry-migration-test',1)""")
+                supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(1,'CONFIRMED',1,0,300,'expiry-migration-test',1,2)""")
             execSQL("""INSERT INTO purchase_lines(
                 lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
                 expiryDate,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
@@ -158,6 +158,10 @@ class PharmacyDatabaseV9MigrationTest {
                 (1,1,'PURCHASE',1,NULL,1,1,0,100,100,0,200,$legacyMillis,1,1),
                 (1,1,'PURCHASE',2,NULL,1,1,0,100,100,0,200,$epochDay,1,1),
                 (1,1,'PURCHASE',3,NULL,1,1,0,100,100,0,200,NULL,1,1)""")
+            execSQL("""CREATE TRIGGER trg_v9_purchase_line_posted_immutable
+                BEFORE UPDATE ON purchase_lines
+                WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
+                BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE'); END""")
             close()
         }
 
@@ -182,7 +186,15 @@ class PharmacyDatabaseV9MigrationTest {
                 assertTrue(it.isNull(0))
             }
 
-            // The migration's range guard makes a second application a no-op.
+            var postedLineUpdateRejected = false
+            try {
+                migrated.execSQL("UPDATE purchase_lines SET expiryDate = " + (epochDay + 1) + " WHERE lineId = 1")
+            } catch (_: Exception) {
+                postedLineUpdateRejected = true
+            }
+            assertTrue("Posted purchase-line protection must be restored after migration", postedLineUpdateRejected)
+
+            // The migration remains safe to rerun while the posted-line guard is present.
             PharmacyDatabaseV9.MIGRATION_12_13.migrate(migrated)
             migrated.query("SELECT expiryDate FROM batches ORDER BY batchId").use {
                 assertTrue(it.moveToFirst())
@@ -196,6 +208,62 @@ class PharmacyDatabaseV9MigrationTest {
         }
     }
 
+
+    @Test
+    fun migration14To15NormalizesConfirmedPurchaseExpiryAndRestoresPostedLineProtection() {
+        context.deleteDatabase(testDb)
+        val expiryDay = LocalDate.of(2030, 1, 15).toEpochDay()
+        val expectedMonthEnd = LocalDate.of(2030, 1, 31).toEpochDay()
+
+        helper.createDatabase(testDb, 14).apply {
+            execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Expiry Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                itemId,tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES(1,'Expiry Item','','','','','',0,0,1,1,1)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(1,1,'CONFIRMED',1,0,100,'expiry-month-end-test',1,2)""")
+            execSQL("""INSERT INTO purchase_lines(
+                lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                expiryDate,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(1,1,1,1,1,0,100,0,$expiryDay,0,1,0,100,100,0)""")
+            execSQL("""INSERT INTO batches(
+                batchId,itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,qtyReceived,qtyRemaining,
+                qtySupplierReturned,costRemaining,unitCost,costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+            ) VALUES(1,1,1,'PURCHASE',1,NULL,1,1,0,100,100,0,200,$expiryDay,1,1)""")
+            execSQL("""CREATE TRIGGER trg_v9_purchase_line_posted_immutable
+                BEFORE UPDATE ON purchase_lines
+                WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
+                BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE'); END""")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 15, true, PharmacyDatabaseV9.MIGRATION_14_15
+        )
+        try {
+            migrated.query("SELECT expiryDate FROM purchase_lines WHERE lineId=1").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(expectedMonthEnd, it.getLong(0))
+            }
+            migrated.query("SELECT expiryDate FROM batches WHERE batchId=1").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(expectedMonthEnd, it.getLong(0))
+            }
+
+            var postedLineUpdateRejected = false
+            try {
+                migrated.execSQL("UPDATE purchase_lines SET expiryDate = " + (expectedMonthEnd + 1) + " WHERE lineId = 1")
+            } catch (_: Exception) {
+                postedLineUpdateRejected = true
+            }
+            assertTrue("Posted purchase-line protection must be restored after migration", postedLineUpdateRejected)
+        } finally {
+            migrated.close()
+            context.deleteDatabase(testDb)
+        }
+    }
 
     @Test
     fun migration15To16FreezesReferenceCostForPurchasedAndOpeningAllocations() {
