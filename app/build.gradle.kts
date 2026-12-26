@@ -56,9 +56,6 @@ android {
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
 
-    // توحيد Kotlin Serialization على 1.8.1
-    implementation(platform("org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1"))
-
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
