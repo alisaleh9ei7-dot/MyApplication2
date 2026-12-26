@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -148,6 +149,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        shape = RoundedCornerShape(12.dp),
                         enabled = !detailsLoading && selectedDetails.isNotEmpty(),
                         onClick = {
                             try {
@@ -158,7 +160,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                     ) { Text("مشاركة PDF") }
-                    Button(onClick = { detailSaleId = null }) { Text("إغلاق") }
+                    Button(shape = RoundedCornerShape(12.dp), onClick = { detailSaleId = null }) { Text("إغلاق") }
                 }
             }
         )
@@ -180,7 +182,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
@@ -210,18 +212,18 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                     }
                 }) { Text(if (busy) "جارٍ الإلغاء..." else "تأكيد الإلغاء") }
             },
-            dismissButton = { TextButton(onClick = { selectedSaleId = null; message = null }) { Text("رجوع") } }
+            dismissButton = { TextButton(shape = RoundedCornerShape(12.dp), onClick = { selectedSaleId = null; message = null }) { Text("رجوع") } }
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(18.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("إجمالي مبيعات اليوم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(
                     if (todaySalesTotalFitsLong) formatCurrencyV9(todaySalesTotal.toLong(), currencySymbol)
@@ -238,25 +240,25 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (todayOnly) {
-                TextButton(onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
-                Button(onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
+                TextButton(shape = RoundedCornerShape(12.dp), onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
+                Button(shape = RoundedCornerShape(12.dp), onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
             } else {
-                Button(onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
-                TextButton(onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
+                Button(shape = RoundedCornerShape(12.dp), onClick = { todayOnly = false }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("كل المبيعات", style = MaterialTheme.typography.labelLarge) }
+                TextButton(shape = RoundedCornerShape(12.dp), onClick = { todayOnly = true }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) { Text("مبيعات اليوم", style = MaterialTheme.typography.labelLarge) }
             }
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = MaterialTheme.shapes.large
+            shape = RoundedCornerShape(16.dp)
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp).height(48.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp).height(46.dp),
                 singleLine = true,
                 label = { Text("بحث برقم الفاتورة أو اسم الزبون", style = MaterialTheme.typography.bodySmall) },
-                shape = MaterialTheme.shapes.medium
+                shape = RoundedCornerShape(14.dp)
             )
         }
         message?.let {
@@ -271,7 +273,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 )
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 200.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     items(pendingInvoices, key = { it.saleId }) { invoice ->
                         Card(
@@ -283,8 +285,8 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                             shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.fillMaxWidth().padding(7.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -300,7 +302,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     "الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}",
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Button(enabled = !busy, onClick = {
+                                Button(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
                                     busy = true
                                     message = null
                                     scope.launch {
@@ -343,7 +345,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             )
         } else {
-            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
@@ -411,7 +413,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     message = null
                                 }) { Text("إلغاء الفاتورة كاملة") }
                             } else if (invoice.status == SaleStatus.PENDING) {
-                                Button(enabled = !busy, onClick = {
+                                Button(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
                                     busy = true
                                     scope.launch {
                                         try {
