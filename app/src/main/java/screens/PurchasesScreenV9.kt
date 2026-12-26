@@ -106,6 +106,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     val totalBoxes = paidBoxesTotal + freeBoxesTotal
     val total = lines.fold(BigInteger.ZERO) { acc, line -> acc + BigInteger.valueOf(line.lineTotal) }
     val totalLabel = runCatching { formatCurrencyV9(total.longValueExact(), currencySymbol) }.getOrElse { "تجاوز الحد المسموح" }
+    val parsedPaidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
+    val balanceAfterPaymentLabel = parsedPaidAmount?.let { paid ->
+        runCatching {
+            formatCurrencyV9(total.subtract(BigInteger.valueOf(paid)).longValueExact(), currencySymbol)
+        }.getOrElse { "تجاوز الحد المسموح" }
+    } ?: "أدخل مبلغاً صحيحاً"
 
     // Space already taken below this screen (bottom navigation). The keyboard covers
     // that area first, so only the remaining part of the IME needs padding here.
@@ -297,48 +303,49 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         lines.forEach { line ->
                             val item = items.firstOrNull { it.itemId == line.itemId }
                             Card(
-                                shape = MaterialTheme.shapes.small,
+                                shape = MaterialTheme.shapes.medium,
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        item?.tradeName ?: "صنف #${line.itemId}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "الكمية المدفوعة: ${line.paidBoxes} • المجانية: ${line.freeBoxes}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "سعر الشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "إجمالي الصنف: ${formatCurrencyV9(line.lineTotal, currencySymbol)}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            item?.tradeName ?: "صنف #${line.itemId}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            "مدفوع: ${line.paidBoxes} • مجاني: ${line.freeBoxes} • سعر الشراء: ${formatCurrencyV9(line.unitPurchasePrice, currencySymbol)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            "الإجمالي: ${formatCurrencyV9(line.lineTotal, currencySymbol)}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         TextButton(
                                             enabled = !busy,
-                                            onClick = { editingLine = line },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("تعديل الصنف") }
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            onClick = { editingLine = line }
+                                        ) { Text("تعديل", style = MaterialTheme.typography.labelMedium) }
                                         TextButton(
                                             enabled = !busy,
+                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                             onClick = {
                                                 scope.launch {
@@ -350,9 +357,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                                         message = "تعذر حذف الصنف: $result"
                                                     }
                                                 }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("حذف الصنف") }
+                                            }
+                                        ) { Text("حذف", style = MaterialTheme.typography.labelMedium) }
                                     }
                                 }
                             }
@@ -401,6 +407,24 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                     Text(
                                         totalLabel,
                                         style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "المتبقي / رصيد المورد",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        balanceAfterPaymentLabel,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
