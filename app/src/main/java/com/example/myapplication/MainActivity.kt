@@ -395,7 +395,11 @@ fun AppMainShell(
                     }
                     "expenses" -> {
                         when {
-                            v9Database != null -> ExpensesScreenV9(database = v9Database!!, addExpenseRequest = expensesAddRequest)
+                            v9Database != null -> ExpensesScreenV9(
+                                database = v9Database!!,
+                                addExpenseRequest = expensesAddRequest,
+                                onAddExpenseRequestHandled = { expensesAddRequest = 0 }
+                            )
                             itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات المصاريف V9: ${itemsLoadError}")
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
