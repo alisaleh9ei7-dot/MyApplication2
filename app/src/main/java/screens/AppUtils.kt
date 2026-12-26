@@ -1,9 +1,5 @@
 package com.example.myapplication.ui.screens
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.OutlinedTextField as Material3OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -47,16 +43,6 @@ fun formatCurrencyV9(amount: Long, currencySymbol: String): String =
 
 fun appendCurrencySymbolV9(amount: String, currencySymbol: String): String =
     "$amount ${currencySymbol.trim().ifEmpty { DEFAULT_CURRENCY_SYMBOL_V9 }}"
-
-fun vibratePhone(context: Context) {
-    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
-    } else {
-        @Suppress("DEPRECATION")
-        vibrator.vibrate(100)
-    }
-}
 
 
 /**
