@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -197,8 +198,8 @@ fun ExpensesScreenV9(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -210,10 +211,12 @@ fun ExpensesScreenV9(
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) }
+                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) },
+                shape = RoundedCornerShape(14.dp)
             )
             OutlinedButton(
                 onClick = { showFilters = !showFilters },
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 36.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)
             ) {
@@ -226,15 +229,16 @@ fun ExpensesScreenV9(
         AnimatedVisibility(visible = showFilters) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = MaterialTheme.shapes.large
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(9.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            shape = RoundedCornerShape(12.dp),
                             onClick = {
                                 filterStartPickerState.selectedDateMillis =
                                     (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
@@ -251,6 +255,7 @@ fun ExpensesScreenV9(
                         }
                         OutlinedButton(
                             modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            shape = RoundedCornerShape(12.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                             onClick = {
                                 filterEndPickerState.selectedDateMillis =
@@ -276,13 +281,17 @@ fun ExpensesScreenV9(
                                 val selected = selectedStatusFilter == value
                                 if (selected) {
                                     Button(
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
                                         onClick = { selectedStatusFilter = value },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
                                     ) { Text(label, maxLines = 1) }
                                 } else {
                                     OutlinedButton(
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(12.dp),
                                         onClick = { selectedStatusFilter = value },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
                                     ) { Text(label, maxLines = 1) }
@@ -321,7 +330,7 @@ fun ExpensesScreenV9(
             shape = MaterialTheme.shapes.large
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
             ) {
@@ -346,8 +355,8 @@ fun ExpensesScreenV9(
                 shape = MaterialTheme.shapes.large
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -365,6 +374,7 @@ fun ExpensesScreenV9(
                             value = category,
                             onValueChange = { category = it },
                             modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             label = { Text("التصنيف", style = MaterialTheme.typography.labelSmall) }
                         )
@@ -402,6 +412,7 @@ fun ExpensesScreenV9(
                     }
                     Button(
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
                         enabled = !busy,
                         onClick = {
                             val amount = Money.parse(amountText)
@@ -456,7 +467,7 @@ fun ExpensesScreenV9(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             if (filteredExpenses.isEmpty()) {
                 item {
@@ -478,7 +489,7 @@ fun ExpensesScreenV9(
                     shape = MaterialTheme.shapes.large
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
