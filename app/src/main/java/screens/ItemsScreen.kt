@@ -69,6 +69,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(ItemFilter.ACTIVE) }
     var editingItem by remember { mutableStateOf<ItemEntity?>(null) }
+    var detailsItem by remember { mutableStateOf<ItemEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var scannedItemBarcode by remember { mutableStateOf<String?>(null) }
@@ -179,25 +180,37 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                         ItemCard(
                             item = item,
                             currencySymbol = currencySymbol,
-                            onEdit = {
-                                editingItem = item
-                                feedback = null
-                                showEditor = true
-                            },
-                            onToggleActive = { active ->
-                                viewModel.setActive(item.itemId, active) { result ->
-                                    feedback = when (result) {
-                                        ItemActiveResultV9.Updated -> if (active) "تم تفعيل الصنف." else "تم إيقاف الصنف."
-                                        ItemActiveResultV9.Unchanged -> "حالة الصنف لم تتغير."
-                                        ItemActiveResultV9.ItemNotFound -> "الصنف غير موجود."
-                                    }
-                                }
-                            }
+                            onClick = { detailsItem = item }
                         )
                     }
                 }
             }
         }
+    }
+
+    detailsItem?.let { item ->
+        ItemDetailsDialog(
+            item = item,
+            currencySymbol = currencySymbol,
+            onDismiss = { detailsItem = null },
+            onEdit = {
+                detailsItem = null
+                editingItem = item
+                feedback = null
+                showEditor = true
+            },
+            onToggleActive = {
+                val newActive = !item.isActive
+                viewModel.setActive(item.itemId, newActive) { result ->
+                    feedback = when (result) {
+                        ItemActiveResultV9.Updated -> if (newActive) "تم تفعيل الصنف." else "تم إيقاف الصنف."
+                        ItemActiveResultV9.Unchanged -> "حالة الصنف لم تتغير."
+                        ItemActiveResultV9.ItemNotFound -> "الصنف غير موجود."
+                    }
+                }
+                detailsItem = null
+            }
+        )
     }
 
     if (showEditor) {
@@ -251,97 +264,120 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
 private fun ItemCard(
     item: ItemEntity,
     currencySymbol: String,
-    onEdit: () -> Unit,
-    onToggleActive: (Boolean) -> Unit
+    onClick: () -> Unit
 ) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        item.tradeName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    val details = listOf(item.activeIngredient, item.strength, item.dosageForm, item.company)
-                        .filter { it.isNotBlank() }.joinToString(" • ")
-                    if (details.isNotBlank()) {
-                        Text(
-                            details,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (item.isActive) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Text(
-                        if (item.isActive) "نشط" else "موقوف",
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (item.isActive) MaterialTheme.colorScheme.onSecondaryContainer
-                        else MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    item.tradeName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    item.strength.ifBlank { item.dosageForm.ifBlank { "—" } },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "السعر غير محدد",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (item.isActive) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.errorContainer
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("سعر بيع العلبة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("حد إعادة الطلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        "${item.reorderLevel} علبة",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                Text(
+                    if (item.isActive) "نشط" else "موقوف",
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (item.isActive) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onErrorContainer
+                )
             }
-            Text(
-                "الباركود: ${item.barcode ?: "—"}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Icon(
+                imageVector = Icons.Default.Edit,
+                contentDescription = "عرض التفاصيل",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(shape = RoundedCornerShape(12.dp), onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = null)
-                    Text("تعديل")
-                }
-                TextButton(shape = RoundedCornerShape(12.dp), onClick = { onToggleActive(!item.isActive) }) {
-                    Text(if (item.isActive) "إيقاف" else "تفعيل")
-                }
-            }
         }
     }
+}
+
+@Composable
+private fun ItemDetailsDialog(
+    item: ItemEntity,
+    currencySymbol: String,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleActive: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(item.tradeName, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                ItemDetailRowV9("المادة الفعالة", item.activeIngredient)
+                ItemDetailRowV9("التركيز", item.strength)
+                ItemDetailRowV9("الشكل الدوائي", item.dosageForm)
+                ItemDetailRowV9("الشركة", item.company)
+                ItemDetailRowV9("التصنيف", item.category)
+                ItemDetailRowV9("الموقع", item.location)
+                ItemDetailRowV9("سعر بيع العلبة", item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد")
+                ItemDetailRowV9("حد إعادة الطلب", "${item.reorderLevel} علبة")
+                ItemDetailRowV9("الباركود", item.barcode ?: "—")
+                ItemDetailRowV9("يتطلب وصفة", if (item.requiresPrescription) "نعم" else "لا")
+                ItemDetailRowV9("يتطلب متابعة الصلاحية", if (item.requiresExpiry) "نعم" else "لا")
+                ItemDetailRowV9("الحالة", if (item.isActive) "نشط" else "موقوف")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onEdit) {
+                Icon(Icons.Default.Edit, contentDescription = null)
+                Text("تعديل")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onToggleActive) {
+                    Text(if (item.isActive) "إيقاف الصنف" else "تفعيل الصنف")
+                }
+                TextButton(onClick = onDismiss) { Text("إغلاق") }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ItemDetailRowV9(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
