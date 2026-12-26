@@ -91,6 +91,9 @@ fun AppMainShell(
     var dashboardScanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var inventoryTopBarAction by remember { mutableStateOf<InventoryTopBarAction?>(null) }
     var inventoryMenuExpanded by remember { mutableStateOf(false) }
+    var reportsSelectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var reportsRefreshRequest by remember { mutableIntStateOf(0) }
+    var reportsMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(itemsLoadAttempt) {
@@ -235,6 +238,37 @@ fun AppMainShell(
                                                 inventoryTopBarAction = InventoryTopBarAction.TOGGLE_MOVEMENT_HISTORY
                                             }
                                         )
+                                    }
+                                }
+                            }
+                            if (currentScreen == "reports") {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box {
+                                        TextButton(onClick = { reportsMenuExpanded = true }) {
+                                            Text(
+                                                V9_REPORT_TITLES.getOrElse(reportsSelectedTab) { "التقارير" },
+                                                maxLines = 1,
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
+                                            Icon(Icons.Default.ExpandMore, contentDescription = "اختيار التقرير")
+                                        }
+                                        DropdownMenu(
+                                            expanded = reportsMenuExpanded,
+                                            onDismissRequest = { reportsMenuExpanded = false }
+                                        ) {
+                                            V9_REPORT_TITLES.forEachIndexed { index, title ->
+                                                DropdownMenuItem(
+                                                    text = { Text(title) },
+                                                    onClick = {
+                                                        reportsSelectedTab = index
+                                                        reportsMenuExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(onClick = { reportsRefreshRequest++ }) {
+                                        Icon(Icons.Default.Refresh, contentDescription = "تحديث التقارير")
                                     }
                                 }
                             }
@@ -418,7 +452,11 @@ fun AppMainShell(
                     }
                     "reports" -> {
                         when {
-                            v9Database != null -> ReportsScreenV9(database = v9Database!!)
+                            v9Database != null -> ReportsScreenV9(
+                                database = v9Database!!,
+                                selectedTab = reportsSelectedTab,
+                                refreshRequest = reportsRefreshRequest
+                            )
                             itemsLoadError != null -> Text("تعذر فتح قاعدة بيانات التقارير V9: ${itemsLoadError}")
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                         }
