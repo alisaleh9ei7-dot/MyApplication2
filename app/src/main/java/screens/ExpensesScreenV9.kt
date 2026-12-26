@@ -1,11 +1,11 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +24,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,11 +45,10 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Date
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
+fun ExpensesScreenV9(database: PharmacyDatabaseV9, addExpenseRequest: Int = 0) {
     val currencySymbol = rememberCurrencySymbolV9(database)
     val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -57,6 +57,7 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var description by rememberSaveable { mutableStateOf("") }
     var selectedExpenseDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var showExpenseDatePicker by remember { mutableStateOf(false) }
+    var showAddForm by rememberSaveable { mutableStateOf(false) }
     var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
@@ -67,6 +68,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
     var showFilterEndPicker by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var selectedStatusFilter by rememberSaveable { mutableStateOf("all") }
+
+    LaunchedEffect(addExpenseRequest) {
+        if (addExpenseRequest > 0) showAddForm = true
+    }
 
     val zone = ZoneId.systemDefault()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
@@ -184,113 +189,251 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) }
+            )
+            OutlinedButton(
+                onClick = { showFilters = !showFilters },
+                modifier = Modifier.heightIn(min = 36.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+            ) {
+                Text(if (showFilters) "إخفاء" else "الفلاتر" + if (
+                    filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
+                ) " • نشطة" else "")
+            }
+        }
+
+        AnimatedVisibility(visible = showFilters) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            onClick = {
+                                filterStartPickerState.selectedDateMillis =
+                                    (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                                showFilterStartPicker = true
+                            }
+                        ) {
+                            Text(
+                                filterStartDate?.let {
+                                    "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                        .withZone(zone).format(Instant.ofEpochMilli(it))
+                                } ?: "من تاريخ",
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            onClick = {
+                                filterEndPickerState.selectedDateMillis =
+                                    (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
+                                showFilterEndPicker = true
+                            }
+                        ) {
+                            Text(
+                                filterEndDate?.let {
+                                    "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                        .withZone(zone).format(Instant.ofEpochMilli(it))
+                                } ?: "إلى تاريخ",
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("all" to "الكل", "active" to "النشطة", "cancelled" to "الملغاة")
+                            .forEach { (value, label) ->
+                                val selected = selectedStatusFilter == value
+                                if (selected) {
+                                    Button(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedStatusFilter = value },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
+                                    ) { Text(label, maxLines = 1) }
+                                } else {
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { selectedStatusFilter = value },
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
+                                    ) { Text(label, maxLines = 1) }
+                                }
+                            }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
+                            else "النتائج: ${filteredExpenses.size} من ${expenses.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = {
+                                searchQuery = ""
+                                filterStartDate = null
+                                filterEndDate = null
+                                selectedStatusFilter = "all"
+                            },
+                            enabled = searchQuery.isNotEmpty() || filterStartDate != null ||
+                                filterEndDate != null || selectedStatusFilter != "all"
+                        ) { Text("مسح") }
+                    }
+                }
+            }
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             shape = MaterialTheme.shapes.large
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
                 Text(
                     "إجمالي مصاريف الشهر",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(monthTotal.toLong(), currencySymbol) else "تجاوز الحد",
-                    style = MaterialTheme.typography.headlineMedium,
+                    if (monthTotal <= java.math.BigInteger.valueOf(Long.MAX_VALUE))
+                        formatCurrencyV9(monthTotal.toLong(), currencySymbol) else "تجاوز الحد",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
         }
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = MaterialTheme.shapes.large
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+
+        AnimatedVisibility(visible = showAddForm) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = MaterialTheme.shapes.large
             ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            OutlinedTextField(
-                value = category,
-                onValueChange = { category = it },
-                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                singleLine = true,
-                label = { Text("التصنيف", style = MaterialTheme.typography.labelSmall) }
-            )
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                singleLine = true,
-                label = { Text("الوصف (اختياري)", style = MaterialTheme.typography.labelSmall) }
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { amountText = it },
-                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
-                singleLine = true,
-                label = { Text("المبلغ", style = MaterialTheme.typography.labelSmall) }
-            )
-            OutlinedButton(
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    datePickerState.selectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone)
-                    showExpenseDatePicker = true
-                }
-            ) {
-                Text(
-                    "التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-            }
-        }
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy,
-            onClick = {
-                val amount = Money.parse(amountText)
-                if (amount == null || amount <= 0L || category.isBlank()) {
-                    message = "أدخل تصنيفاً ومبلغاً صحيحاً أكبر من صفر."
-                } else {
-                    busy = true
-                    scope.launch {
-                        try {
-                            when (ExpenseServiceV9(database).add(amount, category, description, selectedExpenseDate)) {
-                                is ExpenseResultV9.Saved -> {
-                                    amountText = ""
-                                    category = ""
-                                    description = ""
-                                    selectedExpenseDate = System.currentTimeMillis()
-                                    message = "تم حفظ المصروف."
-                                }
-                                else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text("مصروف جديد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        TextButton(onClick = { showAddForm = false }) { Text("إغلاق") }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = { category = it },
+                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                            singleLine = true,
+                            label = { Text("التصنيف", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                            singleLine = true,
+                            label = { Text("الوصف (اختياري)", style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = amountText,
+                            onValueChange = { amountText = it },
+                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                            singleLine = true,
+                            label = { Text("المبلغ", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                datePickerState.selectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone)
+                                showExpenseDatePicker = true
                             }
-                        } catch (failure: Exception) {
-                            message = failure.message ?: "حدث خطأ أثناء حفظ المصروف."
-                        } finally {
-                            busy = false
+                        ) {
+                            Text(
+                                "التاريخ: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                    .withZone(zone).format(Instant.ofEpochMilli(selectedExpenseDate)),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
+                            )
                         }
+                    }
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        onClick = {
+                            val amount = Money.parse(amountText)
+                            if (amount == null || amount <= 0L || category.isBlank()) {
+                                message = "أدخل تصنيفاً ومبلغاً صحيحاً أكبر من صفر."
+                            } else {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        when (ExpenseServiceV9(database).add(amount, category, description, selectedExpenseDate)) {
+                                            is ExpenseResultV9.Saved -> {
+                                                amountText = ""
+                                                category = ""
+                                                description = ""
+                                                selectedExpenseDate = System.currentTimeMillis()
+                                                showAddForm = false
+                                                message = "تم حفظ المصروف."
+                                            }
+                                            else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
+                                        }
+                                    } catch (failure: Exception) {
+                                        message = failure.message ?: "حدث خطأ أثناء حفظ المصروف."
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (busy) "جارٍ الحفظ..." else "حفظ المصروف",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
-        ) {
-            Text(
-                if (busy) "جارٍ الحفظ..." else "حفظ المصروف",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
-            )
         }
-            }
-        }
+
         message?.let { text ->
             val isErrorMessage = text.startsWith("أدخل") ||
                 text.startsWith("تعذر") ||
@@ -303,103 +446,11 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                 fontWeight = FontWeight.Medium
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                singleLine = true,
-                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) }
-            )
-            OutlinedButton(onClick = { showFilters = !showFilters }, modifier = Modifier.heightIn(min = 36.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(
-                    if (showFilters) "إخفاء الفلاتر"
-                    else "الفلاتر" + if (filterStartDate != null || filterEndDate != null) " • نشطة" else ""
-                )
-            }
-        }
-        if (showFilters) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                    onClick = {
-                        filterStartPickerState.selectedDateMillis =
-                            (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                        showFilterStartPicker = true
-                    }
-                ) {
-                    Text(
-                        filterStartDate?.let {
-                            "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                                .withZone(zone).format(Instant.ofEpochMilli(it))
-                        } ?: "من تاريخ"
-                    )
-                }
-                OutlinedButton(
-                    modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                    onClick = {
-                        filterEndPickerState.selectedDateMillis =
-                            (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                        showFilterEndPicker = true
-                    }
-                ) {
-                    Text(
-                        filterEndDate?.let {
-                            "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                                .withZone(zone).format(Instant.ofEpochMilli(it))
-                        } ?: "إلى تاريخ"
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf("all" to "الكل", "active" to "النشطة", "cancelled" to "الملغاة").forEach { (value, label) ->
-                val selected = selectedStatusFilter == value
-                if (selected) {
-                    Button(
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedStatusFilter = value },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
-                    ) { Text(label, maxLines = 1) }
-                } else {
-                    OutlinedButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedStatusFilter = value },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
-                    ) { Text(label, maxLines = 1) }
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
-                else "النتائج: ${filteredExpenses.size} من ${expenses.size}",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = {
-                    searchQuery = ""
-                    filterStartDate = null
-                    filterEndDate = null
-                    selectedStatusFilter = "all"
-                },
-                enabled = searchQuery.isNotEmpty() || filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
-            ) { Text("مسح الفلاتر") }
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (filteredExpenses.isEmpty()) {
                 item {
                     Text(
@@ -419,23 +470,37 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     shape = MaterialTheme.shapes.large
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(expense.category, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             expense.description?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                             }
-                            Text(
-                                DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                                    .withZone(zone).format(Instant.ofEpochMilli(expense.expenseDate)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (expense.status == RecordStatus.CANCELLED) {
-                                Text("ملغى", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(
+                                    DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                        .withZone(zone).format(Instant.ofEpochMilli(expense.expenseDate)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (expense.status == RecordStatus.CANCELLED) {
+                                    Text(
+                                        " • ملغى",
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
-                        Column {
+                        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                             Text(
                                 formatCurrencyV9(expense.amount, currencySymbol),
                                 style = MaterialTheme.typography.titleSmall,
@@ -445,7 +510,10 @@ fun ExpensesScreenV9(database: PharmacyDatabaseV9) {
                                 else MaterialTheme.colorScheme.primary
                             )
                             if (expense.status == RecordStatus.ACTIVE) {
-                                TextButton(onClick = { selectedForCancel = expense }) { Text("إلغاء") }
+                                TextButton(
+                                    onClick = { selectedForCancel = expense },
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) { Text("إلغاء") }
                             }
                         }
                     }
