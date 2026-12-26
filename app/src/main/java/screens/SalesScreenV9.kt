@@ -285,6 +285,16 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             modifier = Modifier.fillMaxSize().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                singleLine = true,
+                enabled = !pending && !busy,
+                shape = MaterialTheme.shapes.small,
+                label = { Text("بحث عن صنف") }
+            )
+
             if (scannerOpen && !pending && !busy) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -348,15 +358,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                singleLine = true,
-                enabled = !pending && !busy,
-                shape = MaterialTheme.shapes.small,
-                label = { Text("بحث عن صنف") }
-            )
 
             if (searchQuery.isNotBlank()) {
                 Card(
