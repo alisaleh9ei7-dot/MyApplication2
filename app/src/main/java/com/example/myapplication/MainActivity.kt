@@ -89,6 +89,8 @@ fun AppMainShell(
     var itemsLoadError by remember { mutableStateOf<String?>(null) }
     var itemsLoadAttempt by remember { mutableStateOf(0) }
     var dashboardScanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var inventoryTopBarAction by remember { mutableStateOf<InventoryTopBarAction?>(null) }
+    var inventoryMenuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(itemsLoadAttempt) {
@@ -202,6 +204,39 @@ fun AppMainShell(
                                     onClick = { dashboardScanAction?.invoke() },
                                     enabled = dashboardScanAction != null
                                 ) { Text("مسح باركود") }
+                            }
+                            if (currentScreen == "inventory") {
+                                Box {
+                                    IconButton(onClick = { inventoryMenuExpanded = true }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "إجراءات المخزون")
+                                    }
+                                    DropdownMenu(
+                                        expanded = inventoryMenuExpanded,
+                                        onDismissRequest = { inventoryMenuExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("رصيد افتتاحي") },
+                                            onClick = {
+                                                inventoryMenuExpanded = false
+                                                inventoryTopBarAction = InventoryTopBarAction.OPENING_STOCK
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("شطب") },
+                                            onClick = {
+                                                inventoryMenuExpanded = false
+                                                inventoryTopBarAction = InventoryTopBarAction.STOCK_OUT
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("سجل الحركات / العودة للمخزون") },
+                                            onClick = {
+                                                inventoryMenuExpanded = false
+                                                inventoryTopBarAction = InventoryTopBarAction.TOGGLE_MOVEMENT_HISTORY
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                         HorizontalDivider(
@@ -327,7 +362,11 @@ fun AppMainShell(
                     }
                     "inventory" -> {
                         when {
-                            v9Database != null -> InventoryScreenV9(database = v9Database!!)
+                            v9Database != null -> InventoryScreenV9(
+                                database = v9Database!!,
+                                topBarAction = inventoryTopBarAction,
+                                onTopBarActionHandled = { inventoryTopBarAction = null }
+                            )
                             itemsLoadError != null -> Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 verticalArrangement = Arrangement.Center,
