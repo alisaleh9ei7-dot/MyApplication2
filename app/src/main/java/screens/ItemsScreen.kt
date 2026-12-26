@@ -311,10 +311,10 @@ private fun ItemCard(
                     else MaterialTheme.colorScheme.onErrorContainer
                 )
             }
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = "عرض التفاصيل",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                "التفاصيل",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
