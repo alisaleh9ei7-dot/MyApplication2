@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -171,8 +172,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -180,7 +181,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         shape = MaterialTheme.shapes.medium
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -194,6 +195,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                     Button(
+                        shape = RoundedCornerShape(12.dp),
                         onClick = {
                             if (cart.isEmpty() || busy) return@Button
                             scannerOpen = false
@@ -282,8 +284,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
     ) { paddingValues ->
         Box(Modifier.fillMaxSize().padding(paddingValues)) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             OutlinedTextField(
                 value = searchQuery,
@@ -297,12 +299,13 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
             if (scannerOpen && !pending && !busy) {
                 Card(
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text("وجّه الكاميرا نحو باركود الصنف.")
                         Box(modifier = Modifier.fillMaxWidth().height(180.dp)) {
@@ -361,16 +364,18 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
             if (searchQuery.isNotBlank()) {
                 Card(
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     if (filteredItems.isEmpty()) {
-                        Text("لا توجد نتائج", modifier = Modifier.padding(14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("لا توجد نتائج", modifier = Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         LazyColumn {
                             items(filteredItems, key = { it.itemId }) { item ->
                                 TextButton(
+                        shape = RoundedCornerShape(12.dp),
                                     onClick = {
                                         scope.launch {
                                             try {
@@ -430,11 +435,12 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     items(cart, key = { it.itemId }) { line ->
                         val item = activeItems.firstOrNull { it.itemId == line.itemId }
                         Card(
+                    shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -457,9 +463,9 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
@@ -501,6 +507,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                         label = { Text("الكمية") }
                                     )
                                     TextButton(
+                        shape = RoundedCornerShape(12.dp),
                                         enabled = !pending && !busy,
                                         onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
@@ -521,7 +528,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 ) {
                     Text(
                         text = currentMessage,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                         color = if (isConfirmation) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = if (isConfirmation) FontWeight.Medium else FontWeight.Normal
