@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,9 +56,8 @@ class MainActivity : ComponentActivity() {
         val themePreferences = getSharedPreferences("app_preferences", MODE_PRIVATE)
 
         setContent {
-            val systemDarkTheme = isSystemInDarkTheme()
             var darkTheme by remember {
-                mutableStateOf(themePreferences.getBoolean("dark_theme", systemDarkTheme))
+                mutableStateOf(themePreferences.getBoolean("dark_theme", true))
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MyApplication2Theme(darkTheme = darkTheme) {
