@@ -4,31 +4,41 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Apothecary mortar -->
     <path
         android:fillColor="#FAF5ED"
-        android:pathData="M39,10H69C73.4,10 77,13.6 77,18V35H94C98.4,35 102,38.6 102,43V65C102,69.4 98.4,73 94,73H77V90C77,94.4 73.4,98 69,98H39C34.6,98 31,94.4 31,90V73H14C9.6,73 6,69.4 6,65V43C6,38.6 9.6,35 14,35H31V18C31,13.6 34.6,10 39,10Z"/>
+        android:pathData="M18,49 C20,70 32,87 54,89 C76,87 88,70 90,49 L18,49 Z" />
     <path
         android:fillColor="#674737"
-        android:pathData="M30,48L58,39L84,48L56,58Z"/>
-    <path
-        android:fillColor="#E8D8C5"
-        android:pathData="M30,48L56,58V88L30,78Z"/>
-    <path
-        android:fillColor="#C9A78D"
-        android:pathData="M56,58L84,48V78L56,88Z"/>
+        android:pathData="M18,48 C18,40 34,35 54,35 C74,35 90,40 90,48 C90,56 74,61 54,61 C34,61 18,56 18,48 Z" />
     <path
         android:fillColor="#38271F"
-        android:pathData="M30,48L58,39L84,48L56,58Z"/>
-    <path
-        android:fillColor="#A77B5B"
-        android:pathData="M37,72C37,68 40,65 44,65H69C76,65 81,70 81,76C81,82 76,87 69,87H44C40,87 37,83 37,79Z"/>
+        android:pathData="M26,48 C26,43 38,40 54,40 C70,40 82,43 82,48 C82,53 70,56 54,56 C38,56 26,53 26,48 Z" />
     <path
         android:fillColor="#FAF5ED"
-        android:pathData="M37,72C37,68 40,65 44,65H56V87H44C40,87 37,83 37,79Z"/>
-    <path
-        android:fillColor="#FAF5ED"
-        android:pathData="M77,83C77,78.6 80.6,75 85,75C89.4,75 93,78.6 93,83C93,87.4 89.4,91 85,91C80.6,91 77,87.4 77,83Z"/>
+        android:pathData="M31,87 C39,91 69,91 77,87 L74,94 C67,98 41,98 34,94 Z" />
+    <!-- Leaves -->
     <path
         android:fillColor="#C9A78D"
-        android:pathData="M80,82L90,82V84L80,84Z"/>
+        android:pathData="M48,47 C34,42 27,30 28,18 C41,20 51,29 52,42 C47,34 41,29 35,27 C40,34 45,40 48,47 Z" />
+    <path
+        android:fillColor="#E8D8C5"
+        android:pathData="M53,45 C53,31 62,22 76,19 C77,32 70,43 56,48 C62,39 66,32 69,26 C62,32 57,39 53,45 Z" />
+    <!-- Pestle -->
+    <path
+        android:fillColor="#FAF5ED"
+        android:pathData="M61,48 L78,24 C81,20 87,19 91,22 C95,25 95,31 92,35 L73,57 Z" />
+    <path
+        android:fillColor="#A77B5B"
+        android:pathData="M77,25 L82,18 C86,13 93,14 97,18 C101,22 100,29 96,33 L91,38 Z" />
+    <!-- Capsule -->
+    <path
+        android:fillColor="#FAF5ED"
+        android:pathData="M67,78 C61,72 62,64 68,58 L78,48 C84,42 92,43 97,48 C102,53 101,61 95,67 L85,77 C80,82 72,83 67,78 Z" />
+    <path
+        android:fillColor="#A77B5B"
+        android:pathData="M81,51 L91,61 L95,57 C98,54 97,50 94,47 C91,44 87,44 84,47 Z" />
+    <path
+        android:fillColor="#674737"
+        android:pathData="M78,54 L88,64" />
 </vector>
