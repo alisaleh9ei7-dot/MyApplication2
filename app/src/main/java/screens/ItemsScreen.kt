@@ -128,13 +128,13 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                     selected = filter == ItemFilter.INACTIVE,
                     onClick = { filter = ItemFilter.INACTIVE },
                     label = { Text("الموقوفة", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.height(34.dp),
+                    modifier = Modifier.height(32.dp),
                 )
                 FilterChip(
                     selected = filter == ItemFilter.ALL,
                     onClick = { filter = ItemFilter.ALL },
                     label = { Text("الكل", style = MaterialTheme.typography.labelSmall) },
-                    modifier = Modifier.height(34.dp),
+                    modifier = Modifier.height(32.dp),
                 )
             }
             Surface(
