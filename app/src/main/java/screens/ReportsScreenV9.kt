@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -227,7 +228,7 @@ fun ReportsScreenV9(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val report = data
         if (report == null && error == null) {
@@ -324,13 +325,13 @@ private fun MonthlySummaryReportV9Screen(
     fun money(value: BigInteger): String =
         if (value >= BigInteger.valueOf(Long.MIN_VALUE) && value <= BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(value.toLong(), currencySymbol) else "—"
     var showSummaryDetails by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onPreviousMonth) { Text("الشهر السابق") }
             Text(month.toString(), fontWeight = FontWeight.Bold)
-            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
+        TextButton(shape = RoundedCornerShape(12.dp), onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) { androidx.compose.material3.CircularProgressIndicator() }
         else if (summary != null && error == null) {
@@ -339,7 +340,7 @@ private fun MonthlySummaryReportV9Screen(
                 onToggle = { showSummaryDetails = !showSummaryDetails },
                 label = "تفاصيل الملخص الشهري"
             )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 item { ReportCardV9 {
                     Text("المبيعات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
@@ -398,11 +399,11 @@ private fun MonthlyProfitReportV9Screen(
     var showProfitDetails by rememberSaveable { mutableStateOf(false) }
     Column(modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            TextButton(onClick=onPreviousMonth){Text("الشهر السابق")}
+            TextButton(shape = RoundedCornerShape(12.dp), onClick=onPreviousMonth){Text("الشهر السابق")}
             Text(month.toString(),fontWeight=FontWeight.Bold)
-            TextButton(onClick=onNextMonth){Text("الشهر التالي")}
+            TextButton(shape = RoundedCornerShape(12.dp), onClick=onNextMonth){Text("الشهر التالي")}
         }
-        TextButton(onClick=onCurrentMonth){Text("هذا الشهر", style = MaterialTheme.typography.labelLarge)}
+        TextButton(shape = RoundedCornerShape(12.dp), onClick=onCurrentMonth){Text("هذا الشهر", style = MaterialTheme.typography.labelLarge)}
         error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
         if(loading) androidx.compose.material3.CircularProgressIndicator()
         else if(summary!=null&&error==null) {
@@ -460,7 +461,7 @@ private fun ReportDetailsToggleV9(
     onToggle: () -> Unit,
     label: String
 ) {
-    TextButton(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
+    TextButton(shape = RoundedCornerShape(12.dp), onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -485,13 +486,13 @@ private fun TopSellingItemsReportV9(
     onNextMonth: () -> Unit,
     onCurrentMonth: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onPreviousMonth) { Text("الشهر السابق") }
             Text(month.toString(), fontWeight = FontWeight.Bold)
-            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
+        TextButton(shape = RoundedCornerShape(12.dp), onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) {
             androidx.compose.material3.CircularProgressIndicator()
@@ -500,7 +501,7 @@ private fun TopSellingItemsReportV9(
         } else if (error == null) {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 item {
                     Text("عدد الأصناف التي حققت مبيعاً: ${rows.size}", fontWeight = FontWeight.Bold)
@@ -532,7 +533,7 @@ private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
     if (rows.isEmpty()) {
         Text("لا توجد أصناف في المخزون.")
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             item { Text("عدد الأصناف: ${rows.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(rows, key = { it.itemId }) { row ->
                 ReportCardV9 {
@@ -559,7 +560,7 @@ private fun ExpiryReportV9(
     if (rows.isEmpty()) {
         Text("لا توجد دفعات ضمن فترة تنبيه الصلاحية.")
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(rows, key = { it.batchId }) { row ->
                 val expiry = ExpiryDatePolicy.formatEpochDay(row.expiryDate)
                 val daysLeft = row.expiryDate - todayEpochDay
@@ -582,7 +583,7 @@ private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
         Text("لا توجد دفعات منتهية الصلاحية ولديها رصيد متبقٍ.")
     } else {
         Text("عدد الدفعات المنتهية: ${rows.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(rows, key = { it.batchId }) { row ->
                 ReportCardV9 {
                     Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -607,7 +608,7 @@ private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>, currencySymbol
     if (rows.isEmpty()) {
         Text("لا توجد مبيعات مؤكدة اليوم.")
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             items(rows, key = { it.saleId }) { row ->
                 ReportCardV9 {
                     Text(row.displayNo, fontWeight = FontWeight.Bold)
@@ -626,11 +627,12 @@ private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>, currencySymbol
 private fun ReportCardV9(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             content()
@@ -672,24 +674,24 @@ private fun ItemMovementReportV9(
     val totalSales = remember(rows) {
         rows.fold(BigInteger.ZERO) { total, row -> total.add(BigInteger.valueOf(row.sales)) }
     }
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = onPreviousMonth) { Text("الشهر السابق") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onPreviousMonth) { Text("الشهر السابق") }
             Text(month.toString(), fontWeight = FontWeight.Bold)
-            TextButton(onClick = onNextMonth) { Text("الشهر التالي") }
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onNextMonth) { Text("الشهر التالي") }
         }
-        TextButton(onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
+        TextButton(shape = RoundedCornerShape(12.dp), onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            TextButton(onClick = onToggleSort) {
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onToggleSort) {
                 Text(if (sortBySales) "الترتيب: المبيعات" else "الترتيب: الكمية")
             }
-            TextButton(enabled = rows.isNotEmpty() && !loading, onClick = onSharePdf) {
+            TextButton(shape = RoundedCornerShape(12.dp), enabled = rows.isNotEmpty() && !loading, onClick = onSharePdf) {
                 Text("مشاركة PDF")
             }
         }
@@ -702,7 +704,7 @@ private fun ItemMovementReportV9(
         } else if (error == null) {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 item {
                     val totalText = if (totalSales <= BigInteger.valueOf(Long.MAX_VALUE)) {
