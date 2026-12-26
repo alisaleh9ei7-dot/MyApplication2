@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -72,6 +73,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var busy by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedBalanceFilter by rememberSaveable { mutableStateOf("ALL") }
+    var summaryExpanded by rememberSaveable { mutableStateOf(false) }
     var historySupplier by remember { mutableStateOf<SupplierEntity?>(null) }
     var historyItems by remember { mutableStateOf<List<SupplierHistoryDisplayItem>>(emptyList()) }
     var historyLoading by remember { mutableStateOf(false) }
@@ -425,7 +427,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     label = { Text("ابحث باسم المورد", style = MaterialTheme.typography.bodySmall) },
@@ -466,23 +468,35 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 modifier = Modifier.weight(1f)
             )
             SupplierSummaryCard(
-                title = "إجمالي المشتريات",
-                value = if (balancesReady) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPurchases), currencySymbol)}" else "جارٍ الحساب...",
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SupplierSummaryCard(
-                title = "إجمالي الدفعات",
-                value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPayments), currencySymbol)}" else "جارٍ الحساب...",
-                modifier = Modifier.weight(1f)
-            )
-            SupplierSummaryCard(
                 title = "صافي أرصدة الموردين",
                 value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(netBalance), currencySymbol)}" else "جارٍ الحساب...",
                 modifier = Modifier.weight(1f),
                 highlighted = true
             )
+        }
+        TextButton(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp),
+            onClick = { summaryExpanded = !summaryExpanded }
+        ) {
+            Text(
+                if (summaryExpanded) "إخفاء تفاصيل الحسابات ↑" else "إظهار إجمالي المشتريات والدفعات ↓",
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+        AnimatedVisibility(visible = summaryExpanded) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SupplierSummaryCard(
+                    title = "إجمالي المشتريات",
+                    value = if (balancesReady) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPurchases), currencySymbol)}" else "جارٍ الحساب...",
+                    modifier = Modifier.weight(1f)
+                )
+                SupplierSummaryCard(
+                    title = "إجمالي الدفعات",
+                    value = if (balancesReady || suppliers.isEmpty()) "${appendCurrencySymbolV9(formatSupplierAggregate(totalPayments), currencySymbol)}" else "جارٍ الحساب...",
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
         Text(
             "الرصيد الموجب: مبلغ مستحق للمورد على الصيدلية • الرصيد السالب: رصيد دائن للصيدلية.",
@@ -504,39 +518,62 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         shape = MaterialTheme.shapes.large
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(supplier.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            supplier.phone?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("الرصيد الحالي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(
-                                    balance?.let { "${formatCurrencyV9(it.balance, currencySymbol)}" } ?: "جارٍ الحساب...",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = when {
-                                        balance == null -> MaterialTheme.colorScheme.onSurface
-                                        balance.balance > 0L -> MaterialTheme.colorScheme.error
-                                        balance.balance < 0L -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.onSurface
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        supplier.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    supplier.phone?.takeIf { it.isNotBlank() }?.let {
+                                        Text(it, style = MaterialTheme.typography.bodySmall)
                                     }
-                                )
-                                Text(
-                                    when {
-                                        balance == null -> "جارٍ حساب الرصيد..."
-                                        balance.balance > 0L -> "مستحق للمورد على الصيدلية"
-                                        balance.balance < 0L -> "رصيد دائن للصيدلية"
-                                        else -> "لا يوجد رصيد مستحق"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                }
+                                Column(
+                                    horizontalAlignment = androidx.compose.ui.Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        balance?.let { formatCurrencyV9(it.balance, currencySymbol) } ?: "جارٍ الحساب...",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            balance == null -> MaterialTheme.colorScheme.onSurface
+                                            balance.balance > 0L -> MaterialTheme.colorScheme.error
+                                            balance.balance < 0L -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                    Text(
+                                        when {
+                                            balance == null -> "جارٍ حساب الرصيد..."
+                                            balance.balance > 0L -> "مستحق للمورد"
+                                            balance.balance < 0L -> "رصيد دائن للصيدلية"
+                                            else -> "لا يوجد رصيد مستحق"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Button(
+                                TextButton(
                                     modifier = Modifier.weight(1f),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
                                     onClick = {
                                         selectedSupplier = supplier
                                         paymentRequestUuid = UUID.randomUUID().toString()
@@ -545,13 +582,14 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         noteText = ""
                                         message = null
                                     }
-                                ) { Text("تسجيل دفعة") }
-                                FilledTonalButton(
+                                ) { Text("دفعة", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                TextButton(
                                     modifier = Modifier.weight(1f),
                                     enabled = balance != null && balance.balance > 0L,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
                                     onClick = {
-                                        val currentBalance = balance?.balance ?: return@FilledTonalButton
-                                        if (currentBalance <= 0L) return@FilledTonalButton
+                                        val currentBalance = balance?.balance ?: return@TextButton
+                                        if (currentBalance <= 0L) return@TextButton
                                         selectedSupplier = supplier
                                         paymentRequestUuid = UUID.randomUUID().toString()
                                         amountText = BigDecimal.valueOf(currentBalance)
@@ -562,19 +600,24 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         noteText = "تسديد كامل الرصيد"
                                         message = null
                                     }
-                                ) { Text("تسديد كامل الرصيد") }
+                                ) { Text("تسديد", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                TextButton(
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
+                                    onClick = { historySupplier = supplier }
+                                ) { Text("السجل", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                                TextButton(
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
+                                    onClick = {
+                                        editingSupplier = supplier
+                                        editNameText = supplier.name
+                                        editPhoneText = supplier.phone.orEmpty()
+                                        editNotesText = supplier.notes.orEmpty()
+                                        editError = null
+                                    }
+                                ) { Text("تعديل", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                             }
-
-                            TextButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    editingSupplier = supplier
-                                    editNameText = supplier.name
-                                    editPhoneText = supplier.phone.orEmpty()
-                                    editNotesText = supplier.notes.orEmpty()
-                                    editError = null
-                                }
-                            ) { Text("تعديل بيانات المورد") }
                         }
                     }
                 }
