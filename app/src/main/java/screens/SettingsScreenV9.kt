@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -144,6 +145,8 @@ fun SettingsScreenV9(
             },
             confirmButton = {
                 TextButton(
+                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(12.dp),
                     enabled = !restoring && !backingUp,
                     onClick = {
                         pendingRestoreUri = null
@@ -177,6 +180,8 @@ fun SettingsScreenV9(
             text = { Text("سيُنشئ التطبيق نسخة احتياطية من قاعدة V9 أولاً، ثم يستورد الأصناف والدفعات في معاملة واحدة. لن يتم الاستيراد إذا فشل النسخ الاحتياطي أو لم تعد القاعدة فارغة.") },
             confirmButton = {
                 TextButton(
+                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(12.dp),
                     enabled = !csvImporting,
                     onClick = {
                         csvConfirming = false
@@ -214,17 +219,18 @@ fun SettingsScreenV9(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text("المظهر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(
+                shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -247,11 +253,12 @@ fun SettingsScreenV9(
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Card(
+                shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("بيانات الصيدلية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(pharmacyName, { pharmacyName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم الصيدلية") }, singleLine = true)
                 OutlinedTextField(pharmacyPhone, { pharmacyPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("الهاتف") }, singleLine = true)
@@ -260,11 +267,12 @@ fun SettingsScreenV9(
             }
         }
         Card(
+                shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("التنبيهات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     lowStockThreshold,
@@ -283,6 +291,7 @@ fun SettingsScreenV9(
             }
         }
         Button(
+                shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving && database != null,
             onClick = {
@@ -320,11 +329,12 @@ fun SettingsScreenV9(
 
         Text("إدارة البيانات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(
+                shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("استيراد الأصناف والرصيد الافتتاحي (CSV)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "استيراد لمرة واحدة إلى قاعدة V9 الفارغة فقط. اختر الملفين، ثم راجع المعاينة قبل التأكيد.",
@@ -337,16 +347,21 @@ fun SettingsScreenV9(
                     fontWeight = FontWeight.Medium
                 )
                 OutlinedButton(
+                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting,
                     onClick = { itemsCsvLauncher.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
                 ) { Text(if (itemsCsvText.isBlank()) "اختيار ملف الأصناف CSV" else "تم تحميل ملف الأصناف ✓") }
                 OutlinedButton(
+                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting,
                     onClick = { batchesCsvLauncher.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
                 ) { Text(if (batchesCsvText.isBlank()) "اختيار ملف الدفعات CSV" else "تم تحميل ملف الدفعات ✓") }
                 Button(
+                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting &&
                         itemsCsvText.isNotBlank() && batchesCsvText.isNotBlank(),
@@ -375,6 +390,7 @@ fun SettingsScreenV9(
                     }
                     preview.warnings.forEach { Text("• $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Button(
+                shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         enabled = preview.canImport && !csvImporting && !csvBusy,
                         onClick = { csvConfirming = true }
@@ -384,14 +400,16 @@ fun SettingsScreenV9(
             }
         }
         Card(
+                shape = RoundedCornerShape(18.dp),
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
                 Card(
+                shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
@@ -400,13 +418,14 @@ fun SettingsScreenV9(
                 ) {
                     Text(
                         "تنبيه: الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة. راجع اختيارك وأنشئ نسخة احتياطية من بياناتك الحالية قبل المتابعة. سيطلب التطبيق تأكيداً قبل البدء.",
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(8.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
                 Button(
+                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !backingUp && !restoring && database != null,
                     onClick = {
@@ -433,6 +452,8 @@ fun SettingsScreenV9(
                     }
                 ) { Text(if (backingUp) "جارٍ إنشاء النسخة..." else "إنشاء نسخة V9") }
                 OutlinedButton(
+                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !backingUp && !restoring,
                     onClick = { restoreLauncher.launch("application/zip") }
