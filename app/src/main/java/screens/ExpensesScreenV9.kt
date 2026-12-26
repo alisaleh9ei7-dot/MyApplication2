@@ -283,7 +283,6 @@ fun ExpensesScreenV9(
                                     Button(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp),
                                         onClick = { selectedStatusFilter = value },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
                                     ) { Text(label, maxLines = 1) }
@@ -291,7 +290,6 @@ fun ExpensesScreenV9(
                                     OutlinedButton(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(12.dp),
                                         onClick = { selectedStatusFilter = value },
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 3.dp, vertical = 4.dp)
                                     ) { Text(label, maxLines = 1) }
