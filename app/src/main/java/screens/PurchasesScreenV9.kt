@@ -637,9 +637,18 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 scope.launch {
                     when (val result = supplierService.create(SupplierSetupDraftV9(name, phone, openingBalance = opening))) {
                         is SupplierSetupResultV9.Created -> {
-                            selectedSupplierId = result.supplierId
-                            message = "تمت إضافة المورد"
                             showSupplierDialog = false
+                            busy = true
+                            when (val draftResult = draftService.createDraft(result.supplierId, System.currentTimeMillis(), null)) {
+                                is PurchaseDraftResultV9.Created -> {
+                                    selectedSupplierId = result.supplierId
+                                    selectedDraftId = draftResult.purchaseId
+                                    invoiceNo = ""
+                                    message = "تمت إضافة المورد وبدأت مسودة الشراء"
+                                }
+                                else -> message = "تمت إضافة المورد، لكن تعذر بدء مسودة الشراء: $draftResult"
+                            }
+                            busy = false
                         }
                         else -> message = "تعذرت إضافة المورد: $result"
                     }
