@@ -146,7 +146,6 @@ fun SettingsScreenV9(
             confirmButton = {
                 TextButton(
                 shape = RoundedCornerShape(12.dp),
-                shape = RoundedCornerShape(12.dp),
                     enabled = !restoring && !backingUp,
                     onClick = {
                         pendingRestoreUri = null
@@ -180,7 +179,6 @@ fun SettingsScreenV9(
             text = { Text("سيُنشئ التطبيق نسخة احتياطية من قاعدة V9 أولاً، ثم يستورد الأصناف والدفعات في معاملة واحدة. لن يتم الاستيراد إذا فشل النسخ الاحتياطي أو لم تعد القاعدة فارغة.") },
             confirmButton = {
                 TextButton(
-                shape = RoundedCornerShape(12.dp),
                 shape = RoundedCornerShape(12.dp),
                     enabled = !csvImporting,
                     onClick = {
@@ -348,13 +346,11 @@ fun SettingsScreenV9(
                 )
                 OutlinedButton(
                 shape = RoundedCornerShape(12.dp),
-                shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting,
                     onClick = { itemsCsvLauncher.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel")) }
                 ) { Text(if (itemsCsvText.isBlank()) "اختيار ملف الأصناف CSV" else "تم تحميل ملف الأصناف ✓") }
                 OutlinedButton(
-                shape = RoundedCornerShape(12.dp),
                 shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = database != null && !csvBusy && !csvImporting,
@@ -452,7 +448,6 @@ fun SettingsScreenV9(
                     }
                 ) { Text(if (backingUp) "جارٍ إنشاء النسخة..." else "إنشاء نسخة V9") }
                 OutlinedButton(
-                shape = RoundedCornerShape(12.dp),
                 shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !backingUp && !restoring,
