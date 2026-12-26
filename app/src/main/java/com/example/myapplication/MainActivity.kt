@@ -405,8 +405,9 @@ fun AppMainShell(
                     }
                     "inventory" -> {
                         when {
-                            v9Database != null -> InventoryScreenV9(
+                            itemsViewModel != null && v9Database != null -> InventoryScreenV9(
                                 database = v9Database!!,
+                                viewModel = itemsViewModel!!,
                                 topBarAction = inventoryTopBarAction,
                                 onTopBarActionHandled = { inventoryTopBarAction = null }
                             )
