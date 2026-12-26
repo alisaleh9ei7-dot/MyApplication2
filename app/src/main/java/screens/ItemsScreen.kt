@@ -382,7 +382,7 @@ private fun ItemDetailRowV9(label: String, value: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ItemEditorDialog(
+internal fun ItemEditorDialog(
     item: ItemEntity?,
     feedback: String?,
     scannedBarcode: String?,
