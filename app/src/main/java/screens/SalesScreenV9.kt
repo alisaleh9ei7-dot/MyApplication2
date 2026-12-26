@@ -51,6 +51,7 @@ import com.example.myapplication.core.Money
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.domain.BatchCostAllocatorV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.service.SaleConfirmationResultV9
 import com.example.myapplication.data.v9.service.SaleDraftResultV9
@@ -73,11 +74,8 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
-    var customerName by rememberSaveable { mutableStateOf("") }
-    var showCustomerField by rememberSaveable { mutableStateOf(false) }
     var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
     var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
-    var showProfitDetails by rememberSaveable { mutableStateOf(false) }
     // The cart itself is not restored after process recreation, so its request key
     // and in-memory pending pointer must not outlive that cart either.
     var cartUuid by remember { mutableStateOf(UUID.randomUUID().toString()) }
@@ -134,22 +132,32 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             val today = Instant.ofEpochMilli(now).atZone(SystemAppClock.timeZone().toZoneId()).toLocalDate().toEpochDay()
             cart.forEach { line ->
                 var qtyLeft = line.qty
-                var cost = BigInteger.ZERO
+                var referenceCost = BigInteger.ZERO
                 var estimated = false
                 database.batchDao().sellableFefo(line.itemId, today).forEach { batch ->
                     if (qtyLeft > 0L) {
                         val take = minOf(qtyLeft, batch.qtyRemaining)
-                        val allocated = BatchCostAllocatorV9.allocate(batch.costRemaining, batch.qtyRemaining, take)
-                        if (allocated != null) {
-                            cost = cost.add(BigInteger.valueOf(allocated))
+                        val batchReferenceCost = when (batch.source) {
+                            BatchSource.PURCHASE -> database.purchaseDao()
+                                .unitPurchasePriceForBatch(batch.batchId)
+                                ?.let { BigInteger.valueOf(it).multiply(BigInteger.valueOf(take)) }
+                            BatchSource.OPENING -> BatchCostAllocatorV9.allocate(
+                                batch.costRemaining, batch.qtyRemaining, take
+                            )?.let(BigInteger::valueOf)
+                            else -> null
+                        }
+                        if (batchReferenceCost != null && batchReferenceCost.signum() >= 0) {
+                            referenceCost = referenceCost.add(batchReferenceCost)
                             estimated = estimated || batch.costIsEstimated
                             qtyLeft -= take
+                        } else {
+                            qtyLeft = -1L
                         }
                     }
                 }
                 if (qtyLeft == 0L) {
                     val revenue = BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice))
-                    val profit = revenue.subtract(cost)
+                    val profit = revenue.subtract(referenceCost)
                     if (profit >= BigInteger.valueOf(Long.MIN_VALUE) && profit <= BigInteger.valueOf(Long.MAX_VALUE)) {
                         estimates[line.itemId] = profit.toLong() to estimated
                     }
@@ -166,29 +174,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        TextButton(
-                            enabled = !pending && !busy,
-                            onClick = { showCustomerField = !showCustomerField },
-                            contentPadding = PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text(if (showCustomerField) "إخفاء بيانات الزبون" else "+ إضافة زبون (اختياري)")
-                        }
-                        if (showCustomerField) {
-                            OutlinedTextField(
-                                value = customerName,
-                                onValueChange = { customerName = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                enabled = !pending && !busy,
-                                shape = MaterialTheme.shapes.small,
-                                label = { Text("اسم الزبون (اختياري)") }
-                            )
-                        }
-                    }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -219,7 +204,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                     val saleId = pendingSaleId ?: run {
                                         when (val created = SaleDraftServiceV9(database).createPendingSale(
                                             cartUuid = cartUuid,
-                                            customerName = customerName.trim().takeIf { it.isNotEmpty() },
+                                            customerName = null,
                                             lines = cart
                                         )) {
                                             is SaleDraftResultV9.Created -> {
@@ -258,9 +243,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                                             is SaleConfirmationResultV9.Confirmed, SaleConfirmationResultV9.AlreadyConfirmed -> {
                                                 message = "تم تأكيد الفاتورة ${pendingInvoiceNo ?: ""} بنجاح."
                                                 cart = emptyList()
-                                                customerName = ""
-                                                showCustomerField = false
-                                                showProfitDetails = false
                                                 selectedItem = null
                                                 searchQuery = ""
                                                 pendingSaleId = null
@@ -366,32 +348,15 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                            singleLine = true,
-                            enabled = !pending && !busy,
-                            shape = MaterialTheme.shapes.small,
-                            label = { Text("بحث عن صنف") }
-                        )
-                    }
-                }
-            }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                singleLine = true,
+                enabled = !pending && !busy,
+                shape = MaterialTheme.shapes.small,
+                label = { Text("بحث عن صنف") }
+            )
 
             if (searchQuery.isNotBlank()) {
                 Card(
@@ -451,18 +416,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("سلة الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                if (cart.isNotEmpty()) {
-                    TextButton(onClick = { showProfitDetails = !showProfitDetails }) {
-                        Text(if (showProfitDetails) "إخفاء الربح" else "عرض الربح")
-                    }
-                }
-            }
+            Text("سلة الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             if (cart.isEmpty()) {
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -485,66 +439,71 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(item?.tradeName ?: "صنف غير متاح", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    TextButton(
-                                        enabled = !pending && !busy,
-                                        onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
-                                        contentPadding = PaddingValues(horizontal = 8.dp)
-                                    ) { Text("حذف") }
-                                }
-                                var quantityDraft by remember(line.itemId, line.qty) {
-                                    mutableStateOf(line.qty.toString())
-                                }
-                                LaunchedEffect(quantityDraft, line.itemId) {
-                                    val requestedQty = quantityDraft.toLongOrNull()
-                                    if (requestedQty != null && requestedQty > 0L) {
-                                        val available = database.batchDao().totalRemainingForItem(line.itemId)
-                                        if (requestedQty > available) {
-                                            message = "الكمية المتاحة: $available علبة."
-                                        } else {
-                                            cart = cart.map {
-                                                if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
-                                            }
+                            var quantityDraft by remember(line.itemId, line.qty) {
+                                mutableStateOf(line.qty.toString())
+                            }
+                            LaunchedEffect(quantityDraft, line.itemId) {
+                                val requestedQty = quantityDraft.toLongOrNull()
+                                if (requestedQty != null && requestedQty > 0L) {
+                                    val available = database.batchDao().totalRemainingForItem(line.itemId)
+                                    if (requestedQty > available) {
+                                        message = "الكمية المتاحة: $available علبة."
+                                    } else {
+                                        cart = cart.map {
+                                            if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
                                         }
                                     }
                                 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        item?.tradeName ?: "صنف غير متاح",
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        "سعر العلبة: ${formatCurrencyV9(line.unitPrice, currencySymbol)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    val profitEstimate = profitEstimates[line.itemId]
+                                    Text(
+                                        profitEstimate?.let { (profit, estimated) ->
+                                            "الربح: ${formatCurrencyV9(profit, currencySymbol)}${if (estimated) " (تقديري)" else ""}"
+                                        } ?: "الربح: غير متاح",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = profitEstimate?.first?.let {
+                                            if (it >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                        } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     OutlinedTextField(
                                         value = quantityDraft,
-                                        onValueChange = { raw ->
-                                            quantityDraft = raw.filter(Char::isDigit).take(9)
-                                        },
-                                        modifier = Modifier.width(104.dp),
+                                        onValueChange = { raw -> quantityDraft = raw.filter(Char::isDigit).take(9) },
+                                        modifier = Modifier.width(82.dp),
                                         singleLine = true,
                                         enabled = !pending && !busy,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         label = { Text("الكمية") }
                                     )
-                                    Text("علبة × ${formatCurrencyV9(line.unitPrice, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Text(
-                                    "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                if (showProfitDetails) {
-                                    profitEstimates[line.itemId]?.let { (profit, estimated) ->
-                                        Text("الربح التقديري${if (estimated) " (بعض التكاليف تقديرية)" else ""}: ${formatCurrencyV9(profit, currencySymbol)}", style = MaterialTheme.typography.bodySmall, color = if (profit >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                                    } ?: Text("الربح التقديري غير متاح حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    TextButton(
+                                        enabled = !pending && !busy,
+                                        onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                    ) { Text("حذف") }
                                 }
                             }
                         }
