@@ -267,7 +267,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         enabled = cart.isNotEmpty() && !busy,
-                        shape = MaterialTheme.shapes.medium
                     ) {
                         Text(
                             when {
