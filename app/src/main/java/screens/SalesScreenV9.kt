@@ -288,7 +288,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
+                modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !pending && !busy,
                 shape = MaterialTheme.shapes.small,
