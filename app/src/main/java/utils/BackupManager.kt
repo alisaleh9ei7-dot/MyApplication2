@@ -16,7 +16,6 @@ import com.example.myapplication.data.local.AppDatabase
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.db.DatabasePreflightV9
 import com.example.myapplication.data.v9.db.DatabaseVerifierV9
-import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.db.V9RestoreJournal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
