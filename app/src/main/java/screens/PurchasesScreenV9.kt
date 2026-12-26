@@ -99,9 +99,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
     val currentDraft: PurchaseInvoiceEntity? = drafts.firstOrNull { it.purchaseId == selectedDraftId }
     LaunchedEffect(currentDraft?.purchaseId) {
-        currentDraft?.let {
-            selectedSupplierId = it.supplierId
-            invoiceNo = it.supplierInvoiceNo.orEmpty()
+        if (currentDraft == null) {
+            selectedSupplierId = null
+            invoiceNo = ""
+        } else {
+            selectedSupplierId = currentDraft.supplierId
+            invoiceNo = currentDraft.supplierInvoiceNo.orEmpty()
         }
     }
     val paidBoxesTotal = lines.fold(BigInteger.ZERO) { acc, line ->
