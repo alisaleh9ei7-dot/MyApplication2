@@ -261,15 +261,19 @@ object BackupManager {
         }
     }
 
+    /**
+     * Checks a staged or rollback V9 database without changing it.
+     * Room performs schema migrations only after the candidate is installed; the normal
+     * Room callback reconciles the current trigger set after those migrations complete.
+     */
     private fun isCompatibleV9Database(context: Context, file: File): Boolean {
         if (!DatabasePreflightV9.hasValidSqliteHeader(file)) return false
-        if (DatabasePreflightV9.verify(context, file) !is DatabasePreflightV9.Result.VerifiedExisting) return false
+        val preflight = DatabasePreflightV9.verify(context, file)
+            as? DatabasePreflightV9.Result.VerifiedExisting ?: return false
+        if (preflight.schemaVersion !in 11..16) return false
         return try {
-            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
-                DatabaseTriggersV9.ensureTriggers(db)
-                val checkpoint = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
-                isCheckpointComplete(checkpoint) &&
-                    db.version in 11..16 && DatabaseVerifierV9.verify(db).isValid
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                DatabaseVerifierV9.verify(db).isValid
             }
         } catch (failure: Exception) {
             failure.printStackTrace()
