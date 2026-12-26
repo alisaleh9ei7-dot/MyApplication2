@@ -285,17 +285,21 @@ fun InventoryScreenV9(
             onDismissRequest = { showStockOutPicker = false },
             title = { Text("اختر دفعة للشطب") },
             text = {
-                LazyColumn {
-                    items(batches, key = { it.batchId }) { batch ->
-                        val itemName = catalog.firstOrNull { it.itemId == batch.itemId }?.tradeName ?: "صنف #${batch.itemId}"
-                        TextButton(onClick = {
-                            selectedBatch = batch
-                            showStockOutPicker = false
-                            showStockOutForm = true
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(itemName, fontWeight = FontWeight.Bold)
-                                Text("المتبقي: ${batch.qtyRemaining} علبة • الدفعة #${batch.batchId}", style = MaterialTheme.typography.bodySmall)
+                if (batches.isEmpty()) {
+                    Text("لا توجد دفعات متبقية للشطب.")
+                } else {
+                    LazyColumn {
+                        items(batches, key = { it.batchId }) { batch ->
+                            val itemName = catalog.firstOrNull { it.itemId == batch.itemId }?.tradeName ?: "صنف #${batch.itemId}"
+                            TextButton(onClick = {
+                                selectedBatch = batch
+                                showStockOutPicker = false
+                                showStockOutForm = true
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(itemName, fontWeight = FontWeight.Bold)
+                                    Text("المتبقي: ${batch.qtyRemaining} علبة • الدفعة #${batch.batchId}", style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
