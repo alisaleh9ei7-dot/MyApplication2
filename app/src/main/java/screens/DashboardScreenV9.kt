@@ -2,6 +2,7 @@ package com.example.myapplication.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,10 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -46,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
@@ -77,7 +81,8 @@ private data class DashboardSummaryV9(
     val monthlySalesNet: BigInteger,
     val monthlyBasicProfit: BigInteger,
     val monthlyLiquidationProfit: BigInteger,
-    val monthlyExpensesTotal: Long
+    val monthlyExpensesTotal: Long,
+    val monthlyDailySales: List<BigInteger>
 )
 
 @Composable
@@ -124,6 +129,15 @@ fun DashboardScreenV9(
                     dayRange.startInclusive,
                     dayRange.endExclusive
                 )
+                val monthSalesRows = reportDao.todaySalesRows(monthStart, nextMonthStart)
+                val dailySales = MutableList(currentMonth.lengthOfMonth()) { BigInteger.ZERO }
+                monthSalesRows.forEach { invoice ->
+                    val localDate = Instant.ofEpochMilli(invoice.confirmedAt).atZone(zoneId).toLocalDate()
+                    val dayIndex = localDate.dayOfMonth - 1
+                    if (dayIndex in dailySales.indices) {
+                        dailySales[dayIndex] = dailySales[dayIndex].add(BigInteger.valueOf(invoice.netTotal))
+                    }
+                }
                 val monthlyProfit = reportDao.monthlyProfitSummary(monthStart, nextMonthStart)
                 val monthlyNetSales = BigInteger.valueOf(monthlyProfit.salesTotal)
                     .subtract(BigInteger.valueOf(monthlyProfit.cancellationsTotal))
@@ -141,7 +155,8 @@ fun DashboardScreenV9(
                     monthlySalesNet = monthlyNetSales,
                     monthlyBasicProfit = monthlyNetSales.subtract(monthlyReferenceCost),
                     monthlyLiquidationProfit = monthlyReferenceCost.subtract(monthlyActualCost),
-                    monthlyExpensesTotal = monthlyProfit.expensesTotal
+                    monthlyExpensesTotal = monthlyProfit.expensesTotal,
+                    monthlyDailySales = dailySales
                 )
             }
             summary = loaded
@@ -257,29 +272,6 @@ fun DashboardScreenV9(
                 )
             }
 
-            DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.Inventory2)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                DashboardMetricCardV9(
-                    "نواقص المخزون",
-                    data.lowStockItemCount.toString(),
-                    Modifier.weight(1f),
-                    onClick = { onNavigate("shortages") },
-                    compact = true,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
-                    valueColor = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                DashboardMetricCardV9(
-                    "صلاحية خلال ${data.expiryAlertDays} يوماً",
-                    data.expiringBatchCount.toString(),
-                    Modifier.weight(1f),
-                    onClick = { onNavigate("inventory") },
-                    compact = true,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
-                    valueColor = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
@@ -316,6 +308,32 @@ fun DashboardScreenV9(
                     valueColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            DashboardSalesChartV9(data.monthlyDailySales, currencySymbol)
+
+            DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.Inventory2)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                DashboardMetricCardV9(
+                    "نواقص المخزون",
+                    data.lowStockItemCount.toString(),
+                    Modifier.weight(1f),
+                    onClick = { onNavigate("shortages") },
+                    compact = true,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                DashboardMetricCardV9(
+                    "صلاحية خلال ${data.expiryAlertDays} يوماً",
+                    data.expiringBatchCount.toString(),
+                    Modifier.weight(1f),
+                    onClick = { onNavigate("inventory") },
+                    compact = true,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
+                    valueColor = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
         }
 
         lastUpdatedAt?.let { timestamp ->
@@ -333,6 +351,90 @@ fun DashboardScreenV9(
     }
 }
 
+
+
+@Composable
+private fun DashboardSalesChartV9(values: List<BigInteger>, currencySymbol: String) {
+    var selectedDay by remember(values.size) {
+        mutableIntStateOf(values.indexOfLast { it > BigInteger.ZERO }.coerceAtLeast(0))
+    }
+    val selectedAmount = values.getOrNull(selectedDay) ?: BigInteger.ZERO
+    val maxAmount = values.maxOrNull() ?: BigInteger.ZERO
+    val dayCount = values.size
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text("المبيعات اليومية – الشهر الحالي", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "اليوم ${selectedDay + 1}: ${formatDashboardAmountV9(selectedAmount, currencySymbol)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+            Canvas(
+                modifier = Modifier.fillMaxWidth().height(150.dp)
+                    .pointerInput(values) {
+                        detectTapGestures { tap ->
+                            if (dayCount > 1) {
+                                val sidePadding = 12.dp.toPx()
+                                val usableWidth = (size.width - sidePadding * 2).coerceAtLeast(1f)
+                                val fraction = ((tap.x - sidePadding) / usableWidth).coerceIn(0f, 1f)
+                                selectedDay = (fraction * (dayCount - 1)).toInt().coerceIn(0, dayCount - 1)
+                            }
+                        }
+                    }
+            ) {
+                val left = 12.dp.toPx()
+                val right = size.width - 12.dp.toPx()
+                val top = 10.dp.toPx()
+                val bottom = size.height - 10.dp.toPx()
+                val chartHeight = (bottom - top).coerceAtLeast(1f)
+                val chartWidth = (right - left).coerceAtLeast(1f)
+                val maxValue = maxAmount.toDouble().takeIf { it > 0.0 } ?: 1.0
+                val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                val lineColor = MaterialTheme.colorScheme.primary
+                val pointColor = MaterialTheme.colorScheme.tertiary
+                for (line in 0..3) {
+                    val y = top + chartHeight * line / 3f
+                    drawLine(gridColor, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
+                }
+                val points = values.mapIndexed { index, amount ->
+                    val x = if (dayCount <= 1) left else left + chartWidth * index / (dayCount - 1)
+                    val ratio = (amount.toDouble() / maxValue).coerceIn(0.0, 1.0).toFloat()
+                    Offset(x, bottom - chartHeight * ratio)
+                }
+                points.zipWithNext().forEach { (start, end) ->
+                    drawLine(lineColor, start, end, strokeWidth = 2.5.dp.toPx())
+                }
+                points.forEachIndexed { index, point ->
+                    drawCircle(
+                        color = if (index == selectedDay) pointColor else lineColor,
+                        radius = if (index == selectedDay) 5.dp.toPx() else 2.5.dp.toPx(),
+                        center = point
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                val labels = listOf(1, ((dayCount - 1) / 3 + 1), ((dayCount - 1) * 2 / 3 + 1), dayCount).distinct()
+                labels.forEach { day ->
+                    Text(day.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Text("اضغط على المخطط لعرض مبيعات أي يوم.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
 
 private fun formatDashboardAmountV9(amount: BigInteger, currencySymbol: String): String {
     return if (
