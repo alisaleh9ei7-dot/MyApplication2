@@ -96,26 +96,28 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
          */
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL(
-                    """UPDATE purchase_lines
-                       SET expiryDate = CASE
-                           WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
-                               THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
-                           ELSE CAST(expiryDate / 86400000 AS INTEGER)
-                       END
-                       WHERE expiryDate IS NOT NULL
-                         AND (expiryDate > 100000 OR expiryDate < -100000)"""
-                )
-                database.execSQL(
-                    """UPDATE batches
-                       SET expiryDate = CASE
-                           WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
-                               THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
-                           ELSE CAST(expiryDate / 86400000 AS INTEGER)
-                       END
-                       WHERE expiryDate IS NOT NULL
-                         AND (expiryDate > 100000 OR expiryDate < -100000)"""
-                )
+                DatabaseTriggersV9.withPostedPurchaseLineImmutabilitySuspended(database) {
+                    database.execSQL(
+                        """UPDATE purchase_lines
+                           SET expiryDate = CASE
+                               WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
+                                   THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
+                               ELSE CAST(expiryDate / 86400000 AS INTEGER)
+                           END
+                           WHERE expiryDate IS NOT NULL
+                             AND (expiryDate > 100000 OR expiryDate < -100000)"""
+                    )
+                    database.execSQL(
+                        """UPDATE batches
+                           SET expiryDate = CASE
+                               WHEN expiryDate < 0 AND expiryDate % 86400000 != 0
+                                   THEN CAST(expiryDate / 86400000 AS INTEGER) - 1
+                               ELSE CAST(expiryDate / 86400000 AS INTEGER)
+                           END
+                           WHERE expiryDate IS NOT NULL
+                             AND (expiryDate > 100000 OR expiryDate < -100000)"""
+                    )
+                }
             }
         }
 
@@ -143,8 +145,10 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         """
                     )
                 }
-                normalizeToMonthEnd("purchase_lines")
-                normalizeToMonthEnd("batches")
+                DatabaseTriggersV9.withPostedPurchaseLineImmutabilitySuspended(database) {
+                    normalizeToMonthEnd("purchase_lines")
+                    normalizeToMonthEnd("batches")
+                }
             }
         }
 
