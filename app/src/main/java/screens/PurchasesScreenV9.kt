@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -141,14 +142,14 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Card(
-            shape = MaterialTheme.shapes.large,
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     var supplierExpanded by remember { mutableStateOf(false) }
@@ -158,6 +159,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         modifier = Modifier.weight(1.2f)
                     ) {
                         OutlinedTextField(
+                            shape = RoundedCornerShape(14.dp),
                             value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
                             onValueChange = {}, readOnly = true, label = { Text("اختيار المورد") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
@@ -188,6 +190,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                     }
                     OutlinedTextField(
+                        shape = RoundedCornerShape(14.dp),
                         value = invoiceNo,
                         onValueChange = { value ->
                             invoiceNo = value
@@ -208,11 +211,11 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
         if (drafts.isNotEmpty()) {
             Card(
-                shape = MaterialTheme.shapes.large,
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("تفاصيل مسودة الشراء", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (currentDraft != null) {
                         Text(
@@ -231,6 +234,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                     }
                     if (currentDraft != null) {
                         OutlinedButton(
+                            shape = RoundedCornerShape(14.dp),
                             onClick = {
                                 newItemError = null
                                 showNewItemDialog = true
@@ -274,6 +278,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         } else {
                             OutlinedButton(
+                                shape = RoundedCornerShape(14.dp),
                                 enabled = !busy,
                                 onClick = { purchaseLineEntryExpanded = true },
                                 modifier = Modifier.fillMaxWidth()
@@ -284,12 +289,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         lines.forEach { line ->
                             val item = items.firstOrNull { it.itemId == line.itemId }
                             Card(
-                                shape = MaterialTheme.shapes.medium,
+                                shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -346,12 +351,12 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         }
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.large,
+                            shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     TextButton(onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
@@ -421,6 +426,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             }
                         }
                         OutlinedTextField(
+                            shape = RoundedCornerShape(14.dp),
                             value = paidAmountText,
                             onValueChange = { paidAmountText = it },
                             label = { Text("المدفوع الآن") },
@@ -431,6 +437,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             enabled = !busy
                         )
                         Button(
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             enabled = !busy && lines.isNotEmpty(),
                             onClick = {
                                 val paidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
@@ -917,7 +925,7 @@ private fun PurchaseLineDialog(
     val fields: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth().then(if (inline) Modifier else Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (initialLine == null) {
                 val matchingItems = remember(items, itemSearchQuery) {
@@ -940,7 +948,7 @@ private fun PurchaseLineDialog(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ExposedDropdownMenuBox(
                         expanded = expanded,
@@ -960,7 +968,7 @@ private fun PurchaseLineDialog(
                             },
                             label = { Text("ابحث عن صنف") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier.fillMaxWidth().height(50.dp).menuAnchor(MenuAnchorType.PrimaryEditable),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).menuAnchor(MenuAnchorType.PrimaryEditable),
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium,
                             enabled = !busy
@@ -1007,7 +1015,7 @@ private fun PurchaseLineDialog(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 OutlinedTextField(
                     paid, { paid = it }, label = { Text("الكمية المدفوعة") },
@@ -1069,12 +1077,12 @@ private fun PurchaseLineDialog(
 
     if (inline) {
         Card(
-            shape = MaterialTheme.shapes.medium,
+            shape = RoundedCornerShape(14.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                Modifier.fillMaxWidth().padding(7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 fields()
