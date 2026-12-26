@@ -397,7 +397,7 @@ private fun MonthlyProfitReportV9Screen(
     val finalProfit=netSales.subtract(actual)
     fun money(v:BigInteger)=if(v>=BigInteger.valueOf(Long.MIN_VALUE)&&v<=BigInteger.valueOf(Long.MAX_VALUE))formatCurrencyV9(v.toLong(),currencySymbol) else "—"
     var showProfitDetails by rememberSaveable { mutableStateOf(false) }
-    Column(modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    Column(modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             TextButton(shape = RoundedCornerShape(12.dp), onClick=onPreviousMonth){Text("الشهر السابق")}
             Text(month.toString(),fontWeight=FontWeight.Bold)
@@ -412,7 +412,7 @@ private fun MonthlyProfitReportV9Screen(
                 onToggle = { showProfitDetails = !showProfitDetails },
                 label = "تفاصيل حساب الربح"
             )
-            LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
                 item{ReportCardV9{
                     Text("حساب الربح الشهري",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                     Text(
