@@ -22,6 +22,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class BackupManagerV9Test {
@@ -160,6 +161,102 @@ class BackupManagerV9Test {
                 assertTrue(it.isNull(2))
             }
             assertTrue(marker.readText().contains("version=16"))
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            database = null
+            context.deleteDatabase(legacyName)
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreSchema14Backup_migratesConfirmedPurchaseAndKeepsPostedLineImmutable() = runBlocking {
+        val legacyName = "backup_manager_v9_schema14_purchase_fixture.db"
+        context.deleteDatabase(legacyName)
+        val expiryDay = LocalDate.of(2030, 1, 15).toEpochDay()
+        val expectedMonthEnd = LocalDate.of(2030, 1, 31).toEpochDay()
+
+        migrationHelper.createDatabase(legacyName, 14).apply {
+            execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Restore Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                itemId,tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES(1,'Restore Item','','','','','',0,0,1,1,1)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(1,1,'CONFIRMED',1,0,100,'restore-schema14-purchase',1,2)""")
+            execSQL("""INSERT INTO purchase_lines(
+                lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                expiryDate,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(1,1,1,1,1,0,100,0,$expiryDay,0,1,0,100,100,0)""")
+            execSQL("""INSERT INTO batches(
+                batchId,itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,qtyReceived,qtyRemaining,
+                qtySupplierReturned,costRemaining,unitCost,costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+            ) VALUES(1,1,1,'PURCHASE',1,NULL,1,1,0,100,100,0,200,$expiryDay,1,1)""")
+            execSQL("""INSERT INTO stock_movements(
+                movementId,movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef
+            ) VALUES(1,2,'PURCHASE',1,1,1,100,'PUR-1')""")
+            execSQL("""CREATE TRIGGER trg_v9_purchase_line_posted_immutable
+                BEFORE UPDATE ON purchase_lines
+                WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
+                BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE'); END""")
+            close()
+        }
+
+        val legacyFile = context.getDatabasePath(legacyName)
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_schema14_restore")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val archive = File(isolatedContext.cacheDir, "schema14_purchase_backup.zip")
+        val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        marker.delete()
+
+        try {
+            ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry(PharmacyDatabaseV9.DATABASE_NAME))
+                legacyFile.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+
+            assertTrue(
+                "Schema 14 backup with a confirmed purchase should restore through Room migrations",
+                BackupManager.restoreBackupV9(isolatedContext, Uri.fromFile(archive))
+            )
+
+            val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            database = restored
+            val sqlite = restored.openHelper.writableDatabase
+            assertEquals(16, sqlite.version)
+
+            sqlite.query("SELECT expiryDate,lineTotal,paidQty FROM purchase_lines WHERE lineId=1").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(expectedMonthEnd, it.getLong(0))
+                assertEquals(100L, it.getLong(1))
+                assertEquals(1L, it.getLong(2))
+            }
+            sqlite.query("SELECT qtyReceived,qtyRemaining,costRemaining,expiryDate FROM batches WHERE batchId=1").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1L, it.getLong(0))
+                assertEquals(1L, it.getLong(1))
+                assertEquals(100L, it.getLong(2))
+                assertEquals(expectedMonthEnd, it.getLong(3))
+            }
+            sqlite.query("SELECT COUNT(*) FROM stock_movements WHERE type='PURCHASE' AND invoiceRef='PUR-1'").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1L, it.getLong(0))
+            }
+
+            var postedLineUpdateRejected = false
+            try {
+                sqlite.execSQL("UPDATE purchase_lines SET expiryDate = " + (expectedMonthEnd + 1) + " WHERE lineId=1")
+            } catch (_: Exception) {
+                postedLineUpdateRejected = true
+            }
+            assertTrue("Posted purchase-line protection must be active after restore", postedLineUpdateRejected)
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null
