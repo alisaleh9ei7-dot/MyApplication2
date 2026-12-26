@@ -24,6 +24,9 @@ interface PurchaseDaoV9 {
     @Query("SELECT * FROM purchase_invoices WHERE status = 'DRAFT' ORDER BY invoiceDate DESC, purchaseId DESC")
     fun observeDrafts(): kotlinx.coroutines.flow.Flow<List<PurchaseInvoiceEntity>>
 
+    @Query("UPDATE purchase_invoices SET supplierInvoiceNo = :invoiceNo WHERE purchaseId = :purchaseId AND status = 'DRAFT'")
+    suspend fun updateDraftSupplierInvoiceNo(purchaseId: Long, invoiceNo: String?): Int
+
     @Query("""
         SELECT pl.unitPurchasePrice
         FROM purchase_lines pl
