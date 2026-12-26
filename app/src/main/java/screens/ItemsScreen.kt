@@ -341,7 +341,7 @@ private fun ItemDetailsDialog(
                 ItemDetailRowV9("الشكل الدوائي", item.dosageForm)
                 ItemDetailRowV9("الشركة", item.company)
                 ItemDetailRowV9("التصنيف", item.category)
-                ItemDetailRowV9("الموقع", item.location)
+                ItemDetailRowV9("الموقع", item.location ?: "—")
                 ItemDetailRowV9("سعر بيع العلبة", item.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير محدد")
                 ItemDetailRowV9("حد إعادة الطلب", "${item.reorderLevel} علبة")
                 ItemDetailRowV9("الباركود", item.barcode ?: "—")
