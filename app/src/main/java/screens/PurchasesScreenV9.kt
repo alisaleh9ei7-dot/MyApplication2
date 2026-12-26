@@ -141,7 +141,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             .consumeWindowInsets(PaddingValues(bottom = with(density) { spaceBelowScreenPx.toDp() }))
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(10.dp),
+            .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Card(
@@ -471,6 +471,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             editingLine == null && !showNewItemDialog && !showSupplierDialog
         ) {
             FloatingActionButton(
+                shape = RoundedCornerShape(18.dp),
                 onClick = {
                     purchaseBarcodeLauncher.launch(
                         ScanOptions().apply {
