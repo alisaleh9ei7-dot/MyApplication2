@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.animation.AnimatedVisibility
@@ -368,8 +369,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     )
                                 ) {
                                     Column(
-                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -412,17 +413,17 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            shape = MaterialTheme.shapes.large
+            shape = RoundedCornerShape(18.dp)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 OutlinedTextField(
             value = searchQuery,
@@ -431,7 +432,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
             singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     label = { Text("ابحث باسم المورد", style = MaterialTheme.typography.bodySmall) },
-                    shape = MaterialTheme.shapes.medium
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 Row(
@@ -445,6 +446,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 "ZERO" to "صفر"
             ).forEach { (filter, label) ->
                 TextButton(
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).height(34.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 2.dp),
                     onClick = { selectedBalanceFilter = filter }
@@ -516,11 +518,11 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                         onClick = { historySupplier = supplier },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        shape = MaterialTheme.shapes.large
+                        shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -572,6 +574,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 TextButton(
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
                                     onClick = {
@@ -584,6 +587,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 ) { Text("دفعة", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                                 TextButton(
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f),
                                     enabled = balance != null && balance.balance > 0L,
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
@@ -602,11 +606,13 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     }
                                 ) { Text("تسديد", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                                 TextButton(
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
                                     onClick = { historySupplier = supplier }
                                 ) { Text("السجل", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                                 TextButton(
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 1.dp, vertical = 2.dp),
                                     onClick = {
@@ -640,11 +646,11 @@ private fun SupplierSummaryCard(
             containerColor = if (highlighted) MaterialTheme.colorScheme.primaryContainer
             else MaterialTheme.colorScheme.surfaceVariant
         ),
-        shape = MaterialTheme.shapes.medium
+        shape = RoundedCornerShape(14.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
                 title,
