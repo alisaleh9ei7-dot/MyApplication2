@@ -1,5 +1,13 @@
 package com.example.myapplication.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.ui.window.DialogProperties
+import com.example.myapplication.ui.ItemsViewModel
+import com.example.myapplication.data.v9.service.ItemDraftV9
+import com.example.myapplication.data.v9.service.ItemSaveResultV9
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -82,6 +90,7 @@ enum class InventoryTopBarAction { OPENING_STOCK, STOCK_OUT, TOGGLE_MOVEMENT_HIS
 @Composable
 fun InventoryScreenV9(
     database: PharmacyDatabaseV9,
+    viewModel: ItemsViewModel,
     topBarAction: InventoryTopBarAction? = null,
     onTopBarActionHandled: () -> Unit = {}
 ) {
@@ -94,6 +103,14 @@ fun InventoryScreenV9(
     val movementHistory by remember(database) { database.stockMovementDao().observeHistory() }.collectAsState(initial = emptyList())
     val activeItems = remember(catalog) { catalog.filter { it.isActive } }
     val scope = rememberCoroutineScope()
+    var scannedItemBarcode by remember { mutableStateOf<String?>(null) }
+    val inventoryBarcodeLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        scannedItemBarcode = result.contents?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    var editingItem by remember { mutableStateOf<ItemEntity?>(null) }
+    var showItemEditor by rememberSaveable { mutableStateOf(false) }
+    var itemEditorFeedback by remember { mutableStateOf<String?>(null) }
 
     var search by rememberSaveable { mutableStateOf("") }
     var selectedSort by rememberSaveable { mutableStateOf(InventorySortOptionV9.ALPHABETICAL) }
@@ -540,6 +557,10 @@ fun InventoryScreenV9(
                     }
                     val latestBatch = remainingItemBatches.firstOrNull() ?: itemBatches.firstOrNull()
                     Card(
+                        onClick = {
+                            expandedItemId = item.itemId
+                            showHistoricalBatches = false
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         shape = MaterialTheme.shapes.medium,
@@ -583,10 +604,7 @@ fun InventoryScreenV9(
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        expandedItemId = item.itemId
-                                        showHistoricalBatches = false
-                                    },
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -607,10 +625,7 @@ fun InventoryScreenV9(
                                     )
                                 }
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        expandedItemId = item.itemId
-                                        showHistoricalBatches = false
-                                    },
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -641,24 +656,38 @@ fun InventoryScreenV9(
                                             expandedItemId = null
                                             showHistoricalBatches = false
                                         },
+                                        modifier = Modifier.fillMaxWidth(0.96f),
+                                        properties = DialogProperties(usePlatformDefaultWidth = false),
                                         title = { Text(fullItem.tradeName, fontWeight = FontWeight.Bold) },
                                         text = {
                                             Column(
                                                 modifier = Modifier.fillMaxWidth()
-                                                    .heightIn(max = 500.dp)
+                                                    .heightIn(max = 680.dp)
                                                     .verticalScroll(rememberScrollState()),
                                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
+                                        Text("بيانات الصنف", fontWeight = FontWeight.Bold)
                                         val itemInfo = listOf(
+                                            "الاسم التجاري" to fullItem.tradeName,
                                             "المادة الفعالة" to fullItem.activeIngredient,
-                                            "الشكل" to fullItem.dosageForm,
+                                            "التركيز" to fullItem.strength,
+                                            "الشكل الدوائي" to fullItem.dosageForm,
                                             "الشركة" to fullItem.company,
-                                            "الموقع" to (fullItem.location ?: "")
-                                        ).filter { (_, value) -> value.isNotBlank() }
-                                        if (itemInfo.isNotEmpty()) {
-                                            Text("تفاصيل الصنف", fontWeight = FontWeight.Bold)
-                                            itemInfo.forEach { (label, value) ->
-                                                InfoTileV9(label, value, Modifier.fillMaxWidth())
+                                            "التصنيف" to fullItem.category,
+                                            "الموقع" to (fullItem.location ?: ""),
+                                            "سعر بيع العلبة" to (fullItem.boxSalePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: ""),
+                                            "حد إعادة الطلب" to "${fullItem.reorderLevel} علبة",
+                                            "الباركود" to (fullItem.barcode ?: ""),
+                                            "يتطلب وصفة طبية" to if (fullItem.requiresPrescription) "نعم" else "لا",
+                                            "يتطلب متابعة الصلاحية" to if (fullItem.requiresExpiry) "نعم" else "لا",
+                                            "الحالة" to if (fullItem.isActive) "نشط" else "موقوف"
+                                        )
+                                        itemInfo.chunked(2).forEach { pair ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                pair.forEach { (label, value) ->
+                                                    InfoTileV9(label, value.ifBlank { "غير محدد" }, Modifier.weight(1f))
+                                                }
+                                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                                             }
                                         }
                                         Text("الدفعات المتبقية (${remainingItemBatches.size})", fontWeight = FontWeight.Bold)
@@ -804,10 +833,19 @@ fun InventoryScreenV9(
                                             }
                                         },
                                         confirmButton = {
-                                            TextButton(onClick = {
-                                                expandedItemId = null
-                                                showHistoricalBatches = false
-                                            }) { Text("إغلاق") }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                TextButton(onClick = {
+                                                    editingItem = fullItem
+                                                    itemEditorFeedback = null
+                                                    expandedItemId = null
+                                                    showHistoricalBatches = false
+                                                    showItemEditor = true
+                                                }) { Text("تعديل الصنف") }
+                                                TextButton(onClick = {
+                                                    expandedItemId = null
+                                                    showHistoricalBatches = false
+                                                }) { Text("إغلاق") }
+                                            }
                                         }
                                     )
                                 }
@@ -817,6 +855,47 @@ fun InventoryScreenV9(
                 }
             }
         }
+    }
+
+    if (showItemEditor && editingItem != null) {
+        ItemEditorDialog(
+            item = editingItem,
+            feedback = itemEditorFeedback,
+            scannedBarcode = scannedItemBarcode,
+            onBarcodeHandled = { scannedItemBarcode = null },
+            onScanBarcode = {
+                inventoryBarcodeLauncher.launch(
+                    ScanOptions().apply {
+                        setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+                        setPrompt("امسح باركود الصنف")
+                        setBeepEnabled(false)
+                        setOrientationLocked(true)
+                    }
+                )
+            },
+            onDismiss = {
+                showItemEditor = false
+                editingItem = null
+            },
+            onSave = { draft: ItemDraftV9 ->
+                viewModel.save(editingItem!!.itemId, draft) { result ->
+                    when (result) {
+                        is ItemSaveResultV9.Saved -> {
+                            message = "تم تعديل بيانات الصنف."
+                            showItemEditor = false
+                            editingItem = null
+                        }
+                        ItemSaveResultV9.ItemNotFound -> itemEditorFeedback = "الصنف غير موجود."
+                        ItemSaveResultV9.InvalidName -> itemEditorFeedback = "اسم الصنف مطلوب."
+                        ItemSaveResultV9.InvalidReorderLevel -> itemEditorFeedback = "حد الطلب يجب أن يكون صفراً أو أكبر."
+                        ItemSaveResultV9.InvalidSalePrice -> itemEditorFeedback = "سعر البيع يجب أن يكون أكبر من صفر."
+                        ItemSaveResultV9.DuplicateNaturalKey -> itemEditorFeedback = "يوجد صنف مطابق بالاسم والمادة والتركيز والشكل والشركة."
+                        ItemSaveResultV9.DuplicateBarcode -> itemEditorFeedback = "هذا الباركود مستخدم لصنف آخر."
+                        ItemSaveResultV9.InvalidClock -> itemEditorFeedback = "تعذر قراءة وقت الجهاز."
+                    }
+                }
+            }
+        )
     }
 }
 
