@@ -362,6 +362,9 @@ private fun DashboardSalesChartV9(values: List<BigInteger>, currencySymbol: Stri
     val selectedAmount = values.getOrNull(selectedDay) ?: BigInteger.ZERO
     val maxAmount = values.maxOrNull() ?: BigInteger.ZERO
     val dayCount = values.size
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val lineColor = MaterialTheme.colorScheme.primary
+    val pointColor = MaterialTheme.colorScheme.tertiary
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -400,9 +403,6 @@ private fun DashboardSalesChartV9(values: List<BigInteger>, currencySymbol: Stri
                 val chartHeight = (bottom - top).coerceAtLeast(1f)
                 val chartWidth = (right - left).coerceAtLeast(1f)
                 val maxValue = maxAmount.toDouble().takeIf { it > 0.0 } ?: 1.0
-                val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                val lineColor = MaterialTheme.colorScheme.primary
-                val pointColor = MaterialTheme.colorScheme.tertiary
                 for (line in 0..3) {
                     val y = top + chartHeight * line / 3f
                     drawLine(gridColor, Offset(left, y), Offset(right, y), strokeWidth = 1.dp.toPx())
