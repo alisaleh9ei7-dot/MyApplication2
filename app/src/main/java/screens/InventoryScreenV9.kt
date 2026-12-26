@@ -49,12 +49,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.myapplication.core.Money
+import com.example.myapplication.ui.theme.ErrorRed
+import com.example.myapplication.ui.theme.SuccessGreen
+import com.example.myapplication.ui.theme.WarningAmber
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.BatchEntity
@@ -528,9 +530,9 @@ fun InventoryScreenV9(
                         else -> "متوفر"
                     }
                     val statusColor = when {
-                        item.qtyRemaining == 0L || isExpired -> Color(0xFFD65353)
-                        item.qtyRemaining <= itemThreshold -> Color(0xFFE8A23A)
-                        else -> Color(0xFF3D956B)
+                        item.qtyRemaining == 0L || isExpired -> ErrorRed
+                        item.qtyRemaining <= itemThreshold -> WarningAmber
+                        else -> SuccessGreen
                     }
                     val latestBatch = remainingItemBatches.firstOrNull() ?: itemBatches.firstOrNull()
                     Card(
