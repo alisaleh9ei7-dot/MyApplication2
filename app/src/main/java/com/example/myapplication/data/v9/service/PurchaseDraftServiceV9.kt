@@ -66,6 +66,19 @@ class PurchaseDraftServiceV9(
         PurchaseDraftResultV9.Created(id)
     }
 
+    suspend fun updateSupplierInvoiceNo(purchaseId: Long, invoiceNo: String): PurchaseDraftResultV9 =
+        database.withTransaction {
+            val invoice = database.purchaseDao().getInvoice(purchaseId)
+                ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
+            if (invoice.status != PurchaseStatus.DRAFT || invoice.confirmedAt != null) {
+                return@withTransaction PurchaseDraftResultV9.NotDraft
+            }
+            val normalized = invoiceNo.trim().takeIf { it.isNotEmpty() }
+            if (database.purchaseDao().updateDraftSupplierInvoiceNo(purchaseId, normalized) == 1) {
+                PurchaseDraftResultV9.Updated(purchaseId)
+            } else PurchaseDraftResultV9.NotDraft
+        }
+
     suspend fun addLine(purchaseId: Long, draft: PurchaseLineDraftV9): PurchaseDraftResultV9 =
         database.withTransaction {
             val dao = database.purchaseDao()
