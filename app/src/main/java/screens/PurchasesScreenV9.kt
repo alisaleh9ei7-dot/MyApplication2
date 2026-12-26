@@ -144,16 +144,17 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (invoiceDetailsExpanded) {
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (supplierSectionExpanded) {
                             var supplierExpanded by remember { mutableStateOf(false) }
                             ExposedDropdownMenuBox(
                                 expanded = supplierExpanded,
                                 onExpandedChange = { supplierExpanded = it },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.weight(1.2f)
                             ) {
                                 OutlinedTextField(
                                     value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
@@ -183,7 +184,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("المورد") },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.weight(1.2f),
                                 singleLine = true
                             )
                         }
@@ -191,7 +192,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             value = invoiceNo,
                             onValueChange = { invoiceNo = it },
                             label = { Text("رقم الفاتورة") },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             singleLine = true
                         )
                     }
