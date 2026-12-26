@@ -1,6 +1,7 @@
 package com.example.myapplication.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 
@@ -63,6 +64,8 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
 
     var selectedSupplierId by remember { mutableStateOf<Long?>(null) }
     var supplierSectionExpanded by remember { mutableStateOf(true) }
+    var invoiceDetailsExpanded by remember { mutableStateOf(true) }
+    var purchaseSummaryExpanded by remember { mutableStateOf(false) }
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
@@ -140,86 +143,98 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
         ) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("بيانات الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (supplierSectionExpanded) {
-                        var supplierExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
-                            expanded = supplierExpanded,
-                            onExpandedChange = { supplierExpanded = it },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                if (invoiceDetailsExpanded) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (supplierSectionExpanded) {
+                            var supplierExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = supplierExpanded,
+                                onExpandedChange = { supplierExpanded = it },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("اختيار المورد") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                    singleLine = true
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = supplierExpanded,
+                                    onDismissRequest = { supplierExpanded = false }
+                                ) {
+                                    suppliers.forEach { supplier ->
+                                        DropdownMenuItem(text = { Text(supplier.name) }, onClick = {
+                                            selectedSupplierId = supplier.supplierId
+                                            supplierExpanded = false
+                                            supplierSectionExpanded = false
+                                        })
+                                    }
+                                }
+                            }
+                        } else {
                             OutlinedTextField(
                                 value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("اختيار المورد") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = supplierExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                label = { Text("المورد") },
+                                modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
-                            ExposedDropdownMenu(
-                                expanded = supplierExpanded,
-                                onDismissRequest = { supplierExpanded = false }
-                            ) {
-                                suppliers.forEach { supplier ->
-                                    DropdownMenuItem(text = { Text(supplier.name) }, onClick = {
-                                        selectedSupplierId = supplier.supplierId
-                                        supplierExpanded = false
-                                        supplierSectionExpanded = false
-                                    })
-                                }
-                            }
                         }
-                    } else {
                         OutlinedTextField(
-                            value = suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name.orEmpty(),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("المورد") },
+                            value = invoiceNo,
+                            onValueChange = { invoiceNo = it },
+                            label = { Text("رقم الفاتورة") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
                     }
-                    OutlinedTextField(
-                        value = invoiceNo,
-                        onValueChange = { invoiceNo = it },
-                        label = { Text("رقم الفاتورة") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                }
-                if (supplierSectionExpanded) {
-                    TextButton(
-                        onClick = { showSupplierDialog = true },
-                        contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text("مورد +") }
-                } else {
-                    TextButton(
-                        onClick = { supplierSectionExpanded = true },
-                        contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text("تغيير المورد") }
-                }
-                Button(
-                    enabled = !busy && selectedSupplierId != null,
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            when (val result = draftService.createDraft(selectedSupplierId!!, System.currentTimeMillis(), invoiceNo)) {
-                                is PurchaseDraftResultV9.Created -> {
-                                    selectedDraftId = result.purchaseId
-                                    invoiceNo = ""
-                                    message = "تم إنشاء المسودة رقم ${result.purchaseId}"
+                    if (supplierSectionExpanded) {
+                        TextButton(
+                            onClick = { showSupplierDialog = true },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) { Text("مورد +") }
+                    } else {
+                        TextButton(
+                            onClick = { supplierSectionExpanded = true },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) { Text("تغيير المورد") }
+                    }
+                    Button(
+                        enabled = !busy && selectedSupplierId != null,
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                when (val result = draftService.createDraft(selectedSupplierId!!, System.currentTimeMillis(), invoiceNo)) {
+                                    is PurchaseDraftResultV9.Created -> {
+                                        selectedDraftId = result.purchaseId
+                                        invoiceNo = ""
+                                    invoiceDetailsExpanded = false
+                                        message = "تم إنشاء المسودة رقم ${result.purchaseId}"
+                                    }
+                                    else -> message = "تعذر إنشاء المسودة: $result"
                                 }
-                                else -> message = "تعذر إنشاء المسودة: $result"
+                                busy = false
                             }
-                            busy = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("إنشاء مسودة شراء", style = MaterialTheme.typography.titleSmall) }
+    
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("المورد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(suppliers.firstOrNull { it.supplierId == selectedSupplierId }?.name ?: "لم يتم اختيار مورد", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("إنشاء مسودة شراء", style = MaterialTheme.typography.titleSmall) }
+                        TextButton(enabled = !busy, onClick = { invoiceDetailsExpanded = true }) { Text("فاتورة جديدة  ↓") }
+                    }
+                }
             }
         }
 
@@ -372,34 +387,42 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 Modifier.fillMaxWidth().padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text("الكمية المدفوعة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text(paidBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton(onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                        Text(if (purchaseSummaryExpanded) "إخفاء تفاصيل الكميات ↑" else "إظهار تفاصيل الكميات ↓")
                                     }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                }
+                                AnimatedVisibility(visible = purchaseSummaryExpanded) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("الكمية المجانية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text(freeBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text("الكمية المدفوعة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            Text(paidBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text("الكمية المجانية", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            Text(freeBoxesTotal.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text("إجمالي العلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            Text(totalBoxes.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                        }
                                     }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text("إجمالي العلب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        Text(totalBoxes.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                    }
+    
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
