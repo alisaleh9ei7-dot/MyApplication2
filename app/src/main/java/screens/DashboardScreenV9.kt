@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Receipt
@@ -56,8 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.dayRangeContaining
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import com.example.myapplication.data.v9.entity.ItemEntity
-import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
-import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
@@ -77,8 +74,6 @@ private data class DashboardSummaryV9(
     val lowStockItemCount: Int,
     val expiringBatchCount: Int,
     val expiryAlertDays: Long,
-    val activeSupplierCount: Int,
-    val suppliersNetBalance: BigInteger,
     val monthlySalesNet: BigInteger,
     val monthlyBasicProfit: BigInteger,
     val monthlyLiquidationProfit: BigInteger,
@@ -129,14 +124,6 @@ fun DashboardScreenV9(
                     dayRange.startInclusive,
                     dayRange.endExclusive
                 )
-                val activeSuppliers = database.supplierDao().observeActiveSuppliers().first()
-                val supplierBalanceService = SupplierPaymentServiceV9(database)
-                val suppliersNetBalance = activeSuppliers.fold(BigInteger.ZERO) { total, supplier ->
-                    val result = supplierBalanceService.getBalance(supplier.supplierId)
-                    val balance = (result as? SupplierPaymentResultV9.Balance)?.value
-                        ?: throw IllegalStateException("تعذر حساب أرصدة الموردين.")
-                    total.add(BigInteger.valueOf(balance.balance))
-                }
                 val monthlyProfit = reportDao.monthlyProfitSummary(monthStart, nextMonthStart)
                 val monthlyNetSales = BigInteger.valueOf(monthlyProfit.salesTotal)
                     .subtract(BigInteger.valueOf(monthlyProfit.cancellationsTotal))
@@ -151,8 +138,6 @@ fun DashboardScreenV9(
                     lowStockItemCount = reportDao.lowStockCount(defaultThreshold = lowStockThreshold),
                     expiringBatchCount = reportDao.expiringBatchCount(todayEpochDay, expiringCutoffEpochDay),
                     expiryAlertDays = expiryAlertDays,
-                    activeSupplierCount = activeSuppliers.size,
-                    suppliersNetBalance = suppliersNetBalance,
                     monthlySalesNet = monthlyNetSales,
                     monthlyBasicProfit = monthlyNetSales.subtract(monthlyReferenceCost),
                     monthlyLiquidationProfit = monthlyReferenceCost.subtract(monthlyActualCost),
@@ -237,7 +222,7 @@ fun DashboardScreenV9(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("ملخص اليوم", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("ملخص اليوم والشهر الحالي", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             TextButton(onClick = { refresh++ }) { Text("تحديث") }
         }
 
@@ -279,6 +264,7 @@ fun DashboardScreenV9(
                     data.lowStockItemCount.toString(),
                     Modifier.weight(1f),
                     onClick = { onNavigate("shortages") },
+                    compact = true,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     labelColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
                     valueColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -288,40 +274,12 @@ fun DashboardScreenV9(
                     data.expiringBatchCount.toString(),
                     Modifier.weight(1f),
                     onClick = { onNavigate("inventory") },
+                    compact = true,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
                     valueColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
-            val supplierBalanceText = if (
-                data.suppliersNetBalance >= BigInteger.valueOf(Long.MIN_VALUE) &&
-                data.suppliersNetBalance <= BigInteger.valueOf(Long.MAX_VALUE)
-            ) {
-                formatCurrencyV9(data.suppliersNetBalance.toLong(), currencySymbol)
-            } else {
-                "—"
-            }
-            DashboardSectionTitleV9("ملخص الموردين", Icons.Outlined.LocalShipping)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                DashboardMetricCardV9(
-                    "الموردون النشطون",
-                    data.activeSupplierCount.toString(),
-                    Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                DashboardMetricCardV9(
-                    "صافي أرصدة الموردين",
-                    supplierBalanceText,
-                    Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Payments)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
@@ -372,11 +330,6 @@ fun DashboardScreenV9(
             )
         }
 
-        Text("الوصول السريع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Button(shape = RoundedCornerShape(12.dp), onClick = { onNavigate("suppliers") }, modifier = Modifier.weight(1f)) { Text("الموردون") }
-            Button(shape = RoundedCornerShape(12.dp), onClick = { onNavigate("reports") }, modifier = Modifier.weight(1f)) { Text("التقارير") }
-        }
     }
 }
 
@@ -417,7 +370,8 @@ private fun DashboardMetricCardV9(
     onClick: (() -> Unit)? = null,
     containerColor: Color? = null,
     labelColor: Color? = null,
-    valueColor: Color? = null
+    valueColor: Color? = null,
+    compact: Boolean = false
 ) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
@@ -432,7 +386,7 @@ private fun DashboardMetricCardV9(
 
     Card(
         modifier = modifier
-            .defaultMinSize(minHeight = 88.dp)
+            .defaultMinSize(minHeight = if (compact) 64.dp else 88.dp)
             .graphicsLayer {
                 alpha = entryProgress
                 translationY = (1f - entryProgress) * 10.dp.toPx()
@@ -448,22 +402,22 @@ private fun DashboardMetricCardV9(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(if (compact) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp)
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     color = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     value,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = contentColor
                 )
