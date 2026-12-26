@@ -1,5 +1,10 @@
 package com.example.myapplication.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +71,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+enum class InventoryTopBarAction { OPENING_STOCK, STOCK_OUT, TOGGLE_MOVEMENT_HISTORY }
+
 @Composable
-fun InventoryScreenV9(database: PharmacyDatabaseV9) {
+fun InventoryScreenV9(
+    database: PharmacyDatabaseV9,
+    topBarAction: InventoryTopBarAction? = null,
+    onTopBarActionHandled: () -> Unit = {}
+) {
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
     val batchDetails by remember(database) { database.batchDao().observeBatchDetails() }.collectAsState(initial = emptyList())
@@ -79,6 +94,7 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
     var showMovementHistory by rememberSaveable { mutableStateOf(false) }
     var expandedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showHistoricalBatches by rememberSaveable { mutableStateOf(false) }
+    var showInventorySummary by rememberSaveable { mutableStateOf(false) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
     var showOpeningForm by rememberSaveable { mutableStateOf(false) }
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -96,6 +112,19 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
 
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(topBarAction) {
+        when (topBarAction) {
+            InventoryTopBarAction.OPENING_STOCK -> { showOpeningPicker = true; message = null }
+            InventoryTopBarAction.STOCK_OUT -> { showStockOutPicker = true; message = null }
+            InventoryTopBarAction.TOGGLE_MOVEMENT_HISTORY -> {
+                showMovementHistory = !showMovementHistory
+                search = ""
+            }
+            null -> Unit
+        }
+        if (topBarAction != null) onTopBarActionHandled()
+    }
 
     val todayEpochDay = remember { LocalDate.now().toEpochDay() }
     val defaultThreshold = settings.firstOrNull { it.key == "low_stock_threshold" }?.value?.toLongOrNull()?.coerceIn(1L, 100000L) ?: 2L
@@ -338,41 +367,47 @@ fun InventoryScreenV9(database: PharmacyDatabaseV9) {
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = { showOpeningPicker = true; message = null },
-                modifier = Modifier.weight(1f)
-            ) { Text("＋ رصيد افتتاحي", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-            Button(
-                onClick = { showStockOutPicker = true; message = null },
-                enabled = batches.isNotEmpty(),
-                modifier = Modifier.weight(1f)
-            ) { Text("شطب", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-            Button(
-                onClick = {
-                    showMovementHistory = !showMovementHistory
-                    search = ""
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text(if (showMovementHistory) "المخزون" else "سجل الحركات", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
-            InventoryStatCardV9("الكميات بالعلب", totalBoxes.toString(), Modifier.weight(1f))
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        TextButton(
+            onClick = { showInventorySummary = !showInventorySummary },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("قيمة المخزون بسعر الشراء الأساسي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(formatCurrencyV9(inventoryValue, currencySymbol), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+                Text(if (showInventorySummary) "إخفاء تفاصيل المخزون" else "إظهار تفاصيل المخزون")
+                androidx.compose.material3.Icon(
+                    imageVector = if (showInventorySummary) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = showInventorySummary,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    InventoryStatCardV9("الأصناف", inventory.size.toString(), Modifier.weight(1f))
+                    InventoryStatCardV9("الكميات بالعلب", totalBoxes.toString(), Modifier.weight(1f))
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text("قيمة المخزون بسعر الشراء الأساسي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(formatCurrencyV9(inventoryValue, currencySymbol), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1)
+                    }
+                }
             }
         }
         Card(
