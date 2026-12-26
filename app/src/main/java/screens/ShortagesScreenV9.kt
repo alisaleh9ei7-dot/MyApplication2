@@ -212,7 +212,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
             Text("الشركة:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-            OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { companyMenuExpanded = true }, shape = RoundedCornerShape(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 34.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
+            OutlinedButton(onClick = { companyMenuExpanded = true }, shape = RoundedCornerShape(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 34.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
             DropdownMenu(expanded = companyMenuExpanded, onDismissRequest = { companyMenuExpanded = false }) {
                 DropdownMenuItem(text = { Text("كل الشركات") }, onClick = {
                     selectedCompany = "كل الشركات"
