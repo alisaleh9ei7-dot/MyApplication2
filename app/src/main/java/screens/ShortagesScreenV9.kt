@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -179,14 +180,14 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.large
+            shape = RoundedCornerShape(18.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("حد النقص الافتراضي", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
@@ -202,15 +203,16 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            shape = RoundedCornerShape(18.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
             Text("الشركة:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-            OutlinedButton(onClick = { companyMenuExpanded = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
+            OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { companyMenuExpanded = true }, shape = RoundedCornerShape(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 34.dp)) { Text(selectedCompany, style = MaterialTheme.typography.labelSmall) }
             DropdownMenu(expanded = companyMenuExpanded, onDismissRequest = { companyMenuExpanded = false }) {
                 DropdownMenuItem(text = { Text("كل الشركات") }, onClick = {
                     selectedCompany = "كل الشركات"
@@ -224,7 +226,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = { showAddItemDialog = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("إضافة صنف", style = MaterialTheme.typography.labelSmall) }
+            OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { showAddItemDialog = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 36.dp)) { Text("إضافة صنف", style = MaterialTheme.typography.labelSmall) }
             }
         }
 
@@ -232,7 +234,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             onClick = ::addAllShortages,
             enabled = pendingShortagesCount > 0 && !addingAllShortages && addingItemId == null,
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp)
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)
         ) {
             Text(
                 if (addingAllShortages) "جارٍ إضافة الأصناف..." else "إضافة كل النواقص للطلبية (" + pendingShortagesCount + ")",
@@ -264,7 +267,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             Text("لا توجد أصناف عند حد إعادة الطلب لهذه الشركة.")
             Spacer(Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(shortages, key = { it.itemId }) { row ->
                     val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
                     val canAdd = activeItems.any { it.itemId == row.itemId }
@@ -272,10 +275,11 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                     Card(
                         Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        shape = RoundedCornerShape(18.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -288,6 +292,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                 }
                             }
                             Button(
+                                shape = RoundedCornerShape(12.dp),
                                 enabled = !addingAllShortages && canAdd && !alreadyAdded && addingItemId != row.itemId,
                                 onClick = { activeItems.firstOrNull { it.itemId == row.itemId }?.let(::addItem) }
                             ) {
@@ -317,7 +322,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
             ) {
                 Text("أصناف الطلبية: " + cart.size, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { showCartSheet = true }) { Text("عرض الطلبية") }
+                Button(shape = RoundedCornerShape(12.dp), onClick = { showCartSheet = true }) { Text("عرض الطلبية") }
             }
         }
         message?.let {
@@ -334,7 +339,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium,
                         label = { Text("ابحث بالاسم أو المادة الفعالة أو الشركة", style = MaterialTheme.typography.bodySmall) }
@@ -367,7 +373,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAddItemDialog = false; searchQuery = "" }) { Text("إغلاق") }
+                TextButton(shape = RoundedCornerShape(12.dp), onClick = { showAddItemDialog = false; searchQuery = "" }) { Text("إغلاق") }
             }
         )
     }
@@ -386,15 +392,15 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         items(cart, key = { it.itemId }) { line ->
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                                 Column(
-                                    Modifier.fillMaxWidth().padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    Modifier.fillMaxWidth().padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
                                             Text(line.tradeName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                             Text(line.company, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        TextButton(onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
+                                        TextButton(shape = RoundedCornerShape(12.dp), onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(
@@ -403,7 +409,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                                 val index = cart.indexOfFirst { it.itemId == line.itemId }
                                                 if (index >= 0) cart[index] = cart[index].copy(quantityText = value)
                                             },
-                                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.bodyMedium,
                                             label = { Text("الكمية بالعلبة", style = MaterialTheme.typography.labelSmall) },
@@ -415,7 +422,8 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                                 val index = cart.indexOfFirst { it.itemId == line.itemId }
                                                 if (index >= 0) cart[index] = cart[index].copy(priceText = value)
                                             },
-                                            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                            shape = RoundedCornerShape(14.dp),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.bodyMedium,
                                             label = { Text("سعر شراء العلبة", style = MaterialTheme.typography.labelSmall) },
@@ -442,6 +450,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                         fontWeight = FontWeight.Bold
                     )
                     Button(
+                        shape = RoundedCornerShape(12.dp),
                         enabled = cartValid && totalFitsLong && cart.all {
                             val value = it.total()
                             value != null && value <= BigInteger.valueOf(Long.MAX_VALUE)
