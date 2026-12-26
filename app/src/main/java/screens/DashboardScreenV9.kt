@@ -211,7 +211,7 @@ fun DashboardScreenV9(
             onDismissRequest = { showDetailsDialog = false },
             title = { Text(item.tradeName, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("الشركة: ${item.company.ifBlank { "-" }}")
                     Text("الشكل الدوائي: ${item.dosageForm.ifBlank { "-" }}")
                     if (item.strength.isNotBlank()) Text("التركيز: ${item.strength}")
@@ -229,8 +229,8 @@ fun DashboardScreenV9(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -253,7 +253,7 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "مبيعات اليوم",
                     salesText,
@@ -273,7 +273,7 @@ fun DashboardScreenV9(
             }
 
             DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.Inventory2)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "نواقص المخزون",
                     data.lowStockItemCount.toString(),
@@ -302,7 +302,7 @@ fun DashboardScreenV9(
                 "—"
             }
             DashboardSectionTitleV9("ملخص الموردين", Icons.Outlined.LocalShipping)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "الموردون النشطون",
                     data.activeSupplierCount.toString(),
@@ -322,7 +322,7 @@ fun DashboardScreenV9(
             }
 
             DashboardSectionTitleV9("لمحة عامة عن الشهر الحالي", Icons.Outlined.Payments)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "صافي المبيعات",
                     formatDashboardAmountV9(data.monthlySalesNet, currencySymbol),
@@ -340,7 +340,7 @@ fun DashboardScreenV9(
                     valueColor = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "أرباح التصفية",
                     formatDashboardAmountV9(data.monthlyLiquidationProfit, currencySymbol),
@@ -373,9 +373,9 @@ fun DashboardScreenV9(
         }
 
         Text("الوصول السريع", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onNavigate("suppliers") }, modifier = Modifier.weight(1f)) { Text("الموردون") }
-            Button(onClick = { onNavigate("reports") }, modifier = Modifier.weight(1f)) { Text("التقارير") }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Button(shape = RoundedCornerShape(12.dp), onClick = { onNavigate("suppliers") }, modifier = Modifier.weight(1f)) { Text("الموردون") }
+            Button(shape = RoundedCornerShape(12.dp), onClick = { onNavigate("reports") }, modifier = Modifier.weight(1f)) { Text("التقارير") }
         }
     }
 }
@@ -397,7 +397,7 @@ private fun DashboardSectionTitleV9(title: String, icon: ImageVector) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -431,6 +431,7 @@ private fun DashboardMetricCardV9(
     val contentColor = valueColor ?: MaterialTheme.colorScheme.onSurface
 
     Card(
+        shape = RoundedCornerShape(18.dp),
         modifier = modifier
             .defaultMinSize(minHeight = 88.dp)
             .graphicsLayer {
@@ -448,9 +449,9 @@ private fun DashboardMetricCardV9(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
