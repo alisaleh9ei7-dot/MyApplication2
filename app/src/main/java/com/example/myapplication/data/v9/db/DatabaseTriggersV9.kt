@@ -9,6 +9,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * but any non-box representation is rejected at the SQL boundary.
  */
 object DatabaseTriggersV9 {
+    private const val PURCHASE_LINE_POSTED_IMMUTABLE_TRIGGER_NAME = "trg_v9_purchase_line_posted_immutable"
+    private val purchaseLinePostedImmutableTrigger = """CREATE TRIGGER trg_v9_purchase_line_posted_immutable
+           BEFORE UPDATE ON purchase_lines
+           WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE'); END"""
+
     val TRIGGERS: List<String> = listOf(
         // Stock ledger is append-only.
         """CREATE TRIGGER trg_v9_movements_no_update BEFORE UPDATE ON stock_movements
@@ -209,10 +215,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_purchase_line_delete_draft BEFORE DELETE ON purchase_lines
            WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_DELETE_NOT_ALLOWED'); END""",
-        """CREATE TRIGGER trg_v9_purchase_line_posted_immutable
-           BEFORE UPDATE ON purchase_lines
-           WHEN COALESCE((SELECT status FROM purchase_invoices WHERE purchaseId = OLD.purchaseId), '') <> 'DRAFT'
-           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE'); END""",
+        purchaseLinePostedImmutableTrigger,
         """CREATE TRIGGER trg_v9_purchase_line_box_only_insert BEFORE INSERT ON purchase_lines
            WHEN NEW.baseUnitsPerBox <> 1
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BOX_ONLY'); END""",
@@ -420,6 +423,39 @@ object DatabaseTriggersV9 {
         .replace(Regex("\\s+"), " ")
         .trim()
         .removeSuffix(";")
+
+    /**
+     * Room migrations are trusted schema maintenance and may need to normalize historical
+     * purchase-line fields. Temporarily suspend only the canonical posted-line guard, then
+     * restore its exact definition before the migration transaction can commit.
+     *
+     * If the guard is absent, it remains absent until the normal post-migration trigger
+     * reconciliation installs the complete current trigger set.
+     */
+    fun <T> withPostedPurchaseLineImmutabilitySuspended(
+        db: SupportSQLiteDatabase,
+        migration: () -> T
+    ): T {
+        val existingSql = db.query(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?",
+            arrayOf(PURCHASE_LINE_POSTED_IMMUTABLE_TRIGGER_NAME)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+
+        if (existingSql != null) {
+            check(normalizeSql(existingSql) == normalizeSql(purchaseLinePostedImmutableTrigger)) {
+                "Unexpected posted purchase-line trigger definition"
+            }
+            db.execSQL("DROP TRIGGER $PURCHASE_LINE_POSTED_IMMUTABLE_TRIGGER_NAME")
+        }
+
+        return try {
+            migration()
+        } finally {
+            if (existingSql != null) db.execSQL(existingSql)
+        }
+    }
 
     /**
      * Repairs missing/changed known triggers atomically. Unknown persistent triggers
