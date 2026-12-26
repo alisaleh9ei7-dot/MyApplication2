@@ -440,7 +440,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
                     items(cart, key = { it.itemId }) { line ->
                         val item = activeItems.firstOrNull { it.itemId == line.itemId }
                         Card(
-                    shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
