@@ -110,6 +110,80 @@ class ReportDaoV9Test {
     }
 
     @Test
+    fun salesRowsByConfirmationDateIncludesLaterCancelledInvoicesAndExcludesPending() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+        val dao = db.salesDao()
+
+        dao.insertInvoice(invoice("confirmed-in-range", SaleStatus.CONFIRMED, 1_500L, 900L))
+        dao.insertInvoice(
+            invoice(
+                "cancelled-after-range",
+                SaleStatus.CANCELLED,
+                1_700L,
+                800L,
+                cancelledAt = 2_500L
+            )
+        )
+        dao.insertInvoice(invoice("pending-in-range", SaleStatus.PENDING, null, 700L))
+        dao.insertInvoice(invoice("confirmed-outside", SaleStatus.CONFIRMED, 2_500L, 600L))
+
+        val result = db.reportDao().salesRowsByConfirmationDate(
+            fromMillis = 1_000L,
+            toMillis = 2_000L
+        )
+
+        assertEquals(
+            listOf("cancelled-after-range", "confirmed-in-range"),
+            result.map { it.displayNo }
+        )
+        assertEquals(listOf(800L, 900L), result.map { it.netTotal })
+    }
+
+    @Test
+    fun cancelledSaleRemainsInConfirmationMonthAndCancellationIsReportedInCancellationMonth() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+
+        db.salesDao().insertInvoice(
+            invoice(
+                "sale-cancelled-later",
+                SaleStatus.CANCELLED,
+                1_500L,
+                900L,
+                cancelledAt = 2_500L
+            )
+        )
+
+        val confirmationMonth = db.reportDao().monthlyProfitSummary(
+            fromMillis = 1_000L,
+            toMillis = 2_000L
+        )
+        val cancellationMonth = db.reportDao().monthlyProfitSummary(
+            fromMillis = 2_000L,
+            toMillis = 3_000L
+        )
+        val operationalConfirmationMonth = db.reportDao().monthlySummary(
+            fromMillis = 1_000L,
+            toMillis = 2_000L
+        )
+
+        assertEquals(900L, confirmationMonth.salesTotal)
+        assertEquals(1, confirmationMonth.salesCount)
+        assertEquals(0L, confirmationMonth.cancellationsTotal)
+        assertEquals(0L, cancellationMonth.salesTotal)
+        assertEquals(0, cancellationMonth.salesCount)
+        assertEquals(900L, cancellationMonth.cancellationsTotal)
+        assertEquals(1, cancellationMonth.cancellationCount)
+        assertEquals(900L, operationalConfirmationMonth.salesTotal)
+        assertEquals(1, operationalConfirmationMonth.salesCount)
+    }
+
+    @Test
     fun itemMovementRowsAggregateConfirmedSalesWithoutAllocationMultiplication() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             context,
@@ -165,7 +239,15 @@ class ReportDaoV9Test {
             .allowMainThreadQueries().build().also { database = it }
         val supplierId = db.supplierDao().insertSupplier(SupplierEntity(name = "مورد اختبار", createdAt = 1L))
         db.salesDao().insertInvoice(invoice("sale-in-range", SaleStatus.CONFIRMED, 1_000L, 500L))
-        db.salesDao().insertInvoice(invoice("sale-cancelled", SaleStatus.CANCELLED, 1_500L, 900L))
+        db.salesDao().insertInvoice(
+            invoice(
+                "sale-cancelled",
+                SaleStatus.CANCELLED,
+                1_500L,
+                900L,
+                cancelledAt = 2_500L
+            )
+        )
         db.salesDao().insertInvoice(invoice("sale-at-end", SaleStatus.CONFIRMED, 2_000L, 700L))
         db.purchaseDao().insertInvoice(PurchaseInvoiceEntity(
             supplierId = supplierId, status = PurchaseStatus.CONFIRMED, invoiceDate = 500L,
@@ -203,8 +285,8 @@ class ReportDaoV9Test {
 
         val result = db.reportDao().monthlySummary(fromMillis = 1_000L, toMillis = 2_000L)
 
-        assertEquals(500L, result.salesTotal)
-        assertEquals(1, result.salesCount)
+        assertEquals(1_400L, result.salesTotal)
+        assertEquals(2, result.salesCount)
         assertEquals(300L, result.purchasesTotal)
         assertEquals(1, result.purchasesCount)
         assertEquals(40L, result.correctionDelta)
@@ -262,11 +344,13 @@ class ReportDaoV9Test {
         displayNo: String,
         status: SaleStatus,
         confirmedAt: Long?,
-        netTotal: Long
+        netTotal: Long,
+        cancelledAt: Long? = null
     ) = SalesInvoiceEntity(
         displayNo = displayNo,
         status = status,
         confirmedAt = confirmedAt,
+        cancelledAt = cancelledAt,
         grossTotal = netTotal,
         netTotal = netTotal,
         cartUuid = displayNo
