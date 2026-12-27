@@ -94,6 +94,8 @@ fun AppMainShell(
     var reportsRefreshRequest by remember { mutableIntStateOf(0) }
     var reportsMenuExpanded by remember { mutableStateOf(false) }
     var expensesAddRequest by remember { mutableIntStateOf(0) }
+    // Parent-owned in-memory state keeps the sale cart while other screens are shown.
+    val salesScreenState = remember { SalesScreenStateV9() }
     val context = LocalContext.current
 
     LaunchedEffect(itemsLoadAttempt) {
@@ -331,7 +333,7 @@ fun AppMainShell(
                     }
                     "sales" -> {
                         when {
-                            v9Database != null -> SalesScreenV9(database = v9Database!!)
+                            v9Database != null -> SalesScreenV9(database = v9Database!!, state = salesScreenState)
                             itemsLoadError != null -> Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 verticalArrangement = Arrangement.Center,
