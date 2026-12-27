@@ -66,6 +66,12 @@ object BackupManager {
     @Volatile
     internal var testHookInsideSnapshotLock: (() -> Unit)? = null
 
+    /**
+     * Test-only publisher override for raw recovery export. Null in production.
+     */
+    @Volatile
+    internal var rawRecoveryPublishForTest: (suspend (File, String) -> Uri)? = null
+
     /** إنشاء نسخة مستقلة لقاعدة V9 فقط؛ لا تخلطها مع ملف V7 أو صور الوصفات. */
     suspend fun createBackupV9(context: Context): Uri? {
         val appContext = context.applicationContext
@@ -202,7 +208,8 @@ object BackupManager {
                     zip.closeEntry()
                 }
             }
-            saveToDownloads(appContext, zipFile, zipName)
+            rawRecoveryPublishForTest?.invoke(zipFile, zipName)
+                ?: saveToDownloads(appContext, zipFile, zipName)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
