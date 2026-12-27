@@ -70,6 +70,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     var referenceText by rememberSaveable { mutableStateOf("") }
     var noteText by rememberSaveable { mutableStateOf("") }
     var paymentRequestUuid by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var paymentRequestDate by rememberSaveable { mutableStateOf(SystemAppClock.nowMillis()) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -317,7 +318,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                 supplierId = supplier.supplierId,
                                 requestUuid = paymentRequestUuid,
                                 amount = amount,
-                                entryDate = SystemAppClock.nowMillis(),
+                                entryDate = paymentRequestDate,
                                 reference = referenceText,
                                 note = noteText
                             )) {
@@ -328,11 +329,22 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     referenceText = ""
                                     noteText = ""
                                     paymentRequestUuid = UUID.randomUUID().toString()
+                                    paymentRequestDate = SystemAppClock.nowMillis()
                                     message = "تم تسجيل الدفعة."
                                 }
                                 is SupplierPaymentResultV9.AlreadyProcessed -> {
                                     balances[supplier.supplierId] = result.currentBalance
-                                    message = "الدفعة مسجلة مسبقاً."
+                                    selectedSupplier = null
+                                    amountText = ""
+                                    referenceText = ""
+                                    noteText = ""
+                                    paymentRequestUuid = UUID.randomUUID().toString()
+                                    paymentRequestDate = SystemAppClock.nowMillis()
+                                    message = if (result.status == RecordStatus.ACTIVE) {
+                                        "الدفعة مسجلة مسبقاً."
+                                    } else {
+                                        "الدفعة مسجلة مسبقاً لكنها ملغاة."
+                                    }
                                 }
                                 else -> message = "تعذر تسجيل الدفعة: ${result::class.simpleName}."
                             }
@@ -580,6 +592,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                     onClick = {
                                         selectedSupplier = supplier
                                         paymentRequestUuid = UUID.randomUUID().toString()
+                                        paymentRequestDate = SystemAppClock.nowMillis()
                                         amountText = ""
                                         referenceText = ""
                                         noteText = ""
@@ -596,6 +609,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         if (currentBalance <= 0L) return@TextButton
                                         selectedSupplier = supplier
                                         paymentRequestUuid = UUID.randomUUID().toString()
+                                        paymentRequestDate = SystemAppClock.nowMillis()
                                         amountText = BigDecimal.valueOf(currentBalance)
                                             .movePointLeft(3)
                                             .stripTrailingZeros()
