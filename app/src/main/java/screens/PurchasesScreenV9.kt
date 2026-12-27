@@ -68,6 +68,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
     var purchaseSummaryExpanded by remember { mutableStateOf(false) }
     var selectedDraftId by remember { mutableStateOf<Long?>(null) }
     var invoiceNo by remember { mutableStateOf("") }
+    var duplicateSupplierInvoiceNo by remember { mutableStateOf(false) }
     var lines by remember { mutableStateOf(emptyList<com.example.myapplication.data.v9.entity.PurchaseLineEntity>()) }
     var showSupplierDialog by remember { mutableStateOf(false) }
     var showNewItemDialog by remember { mutableStateOf(false) }
@@ -108,6 +109,17 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             selectedSupplierId = currentDraft.supplierId
             invoiceNo = currentDraft.supplierInvoiceNo.orEmpty()
         }
+    }
+    LaunchedEffect(selectedSupplierId, invoiceNo, selectedDraftId) {
+        val supplierId = selectedSupplierId
+        val normalizedInvoiceNo = invoiceNo.trim()
+        duplicateSupplierInvoiceNo = if (supplierId != null && selectedDraftId != null && normalizedInvoiceNo.isNotEmpty()) {
+            database.purchaseDao().hasSupplierInvoiceNumber(
+                supplierId = supplierId,
+                invoiceNo = normalizedInvoiceNo,
+                excludePurchaseId = selectedDraftId!!
+            )
+        } else false
     }
     val paidBoxesTotal = lines.fold(BigInteger.ZERO) { acc, line ->
         acc + BigInteger.valueOf(line.paidBoxes)
@@ -202,6 +214,13 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         label = { Text("رقم الفاتورة") },
                         modifier = Modifier.weight(1f), singleLine = true,
                         enabled = selectedDraftId != null && !busy
+                    )
+                }
+                if (duplicateSupplierInvoiceNo) {
+                    Text(
+                        "تنبيه: رقم الفاتورة مستخدم مسبقاً لدى هذا المورد. تحقق من الفاتورة؛ يمكنك المتابعة رغم ذلك.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
                 TextButton(shape = RoundedCornerShape(12.dp), onClick = { showSupplierDialog = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 4.dp)) {
@@ -504,6 +523,13 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("المورد: ${suppliers.firstOrNull { it.supplierId == currentDraft.supplierId }?.name ?: "غير معروف"}")
                     Text("رقم الفاتورة: ${currentDraft.supplierInvoiceNo?.takeIf { it.isNotBlank() } ?: "غير محدد"}")
+                    if (duplicateSupplierInvoiceNo) {
+                        Text(
+                            "تنبيه: رقم الفاتورة مكرر لدى هذا المورد. يمكنك التأكيد إذا تحققت من أنه ليس إدخالاً مكرراً.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Text("إجمالي الفاتورة: $totalLabel", fontWeight = FontWeight.SemiBold)
                     val reviewPaidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
                     Text(
@@ -538,6 +564,10 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         message = "مبلغ الدفع غير صحيح."
                                     PurchaseConfirmationResultV9.ExistingPaymentArtifact ->
                                         message = "توجد دفعة مرتبطة بهذه الفاتورة مسبقاً؛ أوقفنا التأكيد لتجنب التكرار."
+                                    is PurchaseConfirmationResultV9.ExpiryExpired ->
+                                        message = "تعذر تأكيد الشراء: صلاحية الصنف #${result.itemId} منتهية (${ExpiryDatePolicy.formatEpochDay(result.expiryDate)})."
+                                    is PurchaseConfirmationResultV9.ExpiryRequired ->
+                                        message = "تعذر تأكيد الشراء: يجب إدخال صلاحية الصنف #${result.itemId}."
                                     else -> message = "لم يتم تأكيد الشراء: $result"
                                 }
                                 busy = false
