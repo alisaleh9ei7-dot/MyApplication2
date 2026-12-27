@@ -1,13 +1,13 @@
 package com.example.myapplication.ui.screens
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,24 +32,18 @@ class SettingsScreenV9SafeModeTest {
         }
 
         composeRule.onNodeWithText("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.")
-            .assertExists()
+            .fetchSemanticsNode()
         composeRule.onNodeWithText("تصدير نسخة خام للإنقاذ")
-            .assertExists()
             .assertIsEnabled()
         composeRule.onNodeWithText("إنشاء نسخة V9")
-            .assertExists()
             .assertIsNotEnabled()
         composeRule.onNodeWithText("استعادة نسخة V9")
-            .assertExists()
             .assertIsEnabled()
         composeRule.onNodeWithText("حفظ الإعدادات")
-            .assertExists()
             .assertIsNotEnabled()
         composeRule.onNodeWithText("اختيار ملف الأصناف CSV")
-            .assertExists()
             .assertIsNotEnabled()
         composeRule.onNodeWithText("اختيار ملف الدفعات CSV")
-            .assertExists()
             .assertIsNotEnabled()
     }
 
@@ -66,12 +60,10 @@ class SettingsScreenV9SafeModeTest {
             }
         }
 
-        composeRule.onNodeWithText("تصدير نسخة خام للإنقاذ").assertDoesNotExist()
-        composeRule.onNodeWithText("إنشاء نسخة V9")
-            .assertExists()
-            .assertIsNotEnabled()
-        composeRule.onNodeWithText("استعادة نسخة V9")
-            .assertExists()
-            .assertIsEnabled()
+        assertTrue(
+            composeRule.onAllNodesWithText("تصدير نسخة خام للإنقاذ").fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithText("إنشاء نسخة V9").assertIsNotEnabled()
+        composeRule.onNodeWithText("استعادة نسخة V9").assertIsEnabled()
     }
 }
