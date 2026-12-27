@@ -3,6 +3,7 @@ package com.example.myapplication.ui.screens
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,9 +50,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 import com.example.myapplication.data.v9.service.SettingsServiceV9
 import com.example.myapplication.utils.BackupManager
+import com.example.myapplication.utils.DailyBackupStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun SettingsScreenV9(
@@ -66,6 +71,24 @@ fun SettingsScreenV9(
     val settings by settingsFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
+    val backupStatusPreferences = remember(context) {
+        context.getSharedPreferences(DailyBackupStatus.PREFERENCES_NAME, android.content.Context.MODE_PRIVATE)
+    }
+    var backupStatus by remember(backupStatusPreferences) {
+        mutableStateOf(DailyBackupStatus.read(backupStatusPreferences))
+    }
+    DisposableEffect(backupStatusPreferences) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            backupStatus = DailyBackupStatus.read(backupStatusPreferences)
+        }
+        backupStatusPreferences.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { backupStatusPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    fun formatBackupTime(timestamp: Long): String =
+        if (timestamp <= 0L) "—" else DateFormat.getDateTimeInstance(
+            DateFormat.MEDIUM,
+            DateFormat.SHORT
+        ).format(Date(timestamp))
 
     var pharmacyName by rememberSaveable { mutableStateOf("") }
     var pharmacyPhone by rememberSaveable { mutableStateOf("") }
@@ -420,6 +443,23 @@ fun SettingsScreenV9(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                Text("حالة النسخ التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("آخر نسخة ناجحة: ${formatBackupTime(backupStatus.lastSuccessAt)}")
+                Text("آخر محاولة: ${formatBackupTime(backupStatus.lastAttemptAt)}")
+                val attemptResultText = when (backupStatus.lastAttemptSucceeded) {
+                    true -> "ناجحة"
+                    false -> "فاشلة"
+                    null -> "لم تُسجل محاولة بعد"
+                }
+                Text(
+                    "نتيجة آخر محاولة: $attemptResultText",
+                    color = if (backupStatus.lastAttemptSucceeded == false) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.bodySmall
+                )
                 if (safeModeMessage != null) {
                     OutlinedButton(
                         shape = RoundedCornerShape(12.dp),
