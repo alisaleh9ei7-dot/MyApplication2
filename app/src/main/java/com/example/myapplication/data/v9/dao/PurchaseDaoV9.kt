@@ -27,6 +27,20 @@ interface PurchaseDaoV9 {
     @Query("UPDATE purchase_invoices SET supplierInvoiceNo = :invoiceNo WHERE purchaseId = :purchaseId AND status = 'DRAFT'")
     suspend fun updateDraftSupplierInvoiceNo(purchaseId: Long, invoiceNo: String?): Int
 
+    @Query("""SELECT EXISTS(
+        SELECT 1 FROM purchase_invoices
+        WHERE supplierId = :supplierId
+          AND purchaseId != :excludePurchaseId
+          AND supplierInvoiceNo IS NOT NULL
+          AND TRIM(supplierInvoiceNo) != ''
+          AND LOWER(TRIM(supplierInvoiceNo)) = LOWER(TRIM(:invoiceNo))
+    )""")
+    suspend fun hasSupplierInvoiceNumber(
+        supplierId: Long,
+        invoiceNo: String,
+        excludePurchaseId: Long
+    ): Boolean
+
     @Query("""
         SELECT pl.unitPurchasePrice
         FROM purchase_lines pl
