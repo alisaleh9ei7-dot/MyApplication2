@@ -12,10 +12,12 @@ import com.example.myapplication.data.v9.entity.PurchaseLineEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.TimeZone
 import java.util.UUID
 
@@ -96,6 +98,81 @@ class PurchaseServiceV9Test {
             assertTrue(c.moveToFirst())
             assertEquals(1, c.getInt(0))
         }
+    }
+
+    @Test
+    fun confirmationRejectsExpiredRequiredItemBeforeAnyStockWrite() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = true)
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val nowMillis = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val expiredDate = today.minusDays(1).toEpochDay()
+        val purchaseId = insertDraft(database, supplierId, listOf(
+            purchaseLine(0, itemId).copy(expiryDate = expiredDate)
+        ))
+
+        val result = PurchaseServiceV9(database, FixedAppClock(nowMillis))
+            .confirmDraftPurchase(purchaseId)
+
+        assertEquals(PurchaseConfirmationResultV9.ExpiryExpired(itemId, expiredDate), result)
+        val sql = database.openHelper.writableDatabase
+        sql.query("SELECT COUNT(*) FROM batches").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT COUNT(*) FROM stock_movements").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(0, c.getInt(0))
+        }
+        sql.query("SELECT status, confirmedAt FROM purchase_invoices WHERE purchaseId = $purchaseId").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("DRAFT", c.getString(0))
+            assertTrue(c.isNull(1))
+        }
+    }
+
+    @Test
+    fun confirmationAcceptsExpiryAtEndOfCurrentMonth() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val itemId = insertItem(database, requiresExpiry = true)
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val nowMillis = today.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val currentMonthEnd = today.withDayOfMonth(today.lengthOfMonth()).toEpochDay()
+        val purchaseId = insertDraft(database, supplierId, listOf(
+            purchaseLine(0, itemId).copy(expiryDate = currentMonthEnd)
+        ))
+
+        val result = PurchaseServiceV9(database, FixedAppClock(nowMillis))
+            .confirmDraftPurchase(purchaseId)
+
+        assertTrue(result is PurchaseConfirmationResultV9.Confirmed)
+        assertEquals("CONFIRMED", database.purchaseDao().getInvoice(purchaseId)?.status?.name)
+    }
+
+    @Test
+    fun duplicateSupplierInvoiceNumberIsDetectedOnlyForSameSupplierAndOtherDrafts() = runBlocking {
+        val database = newDatabase()
+        val supplierId = insertSupplier(database)
+        val otherSupplierId = database.openHelper.writableDatabase.compileStatement(
+            "INSERT INTO suppliers(name, isActive, createdAt) VALUES ('Other Supplier', 1, 1000)"
+        ).run { executeInsert() }
+        val firstDraftId = insertDraft(database, supplierId, emptyList())
+        val secondDraftId = insertDraft(database, supplierId, emptyList())
+        val otherSupplierDraftId = insertDraft(database, otherSupplierId, emptyList())
+        val dao = database.purchaseDao()
+
+        assertEquals(1, dao.updateDraftSupplierInvoiceNo(firstDraftId, "INV-2027-01"))
+        assertEquals(1, dao.updateDraftSupplierInvoiceNo(secondDraftId, " inv-2027-01 "))
+        assertEquals(1, dao.updateDraftSupplierInvoiceNo(otherSupplierDraftId, "INV-2027-01"))
+
+        assertTrue(dao.hasSupplierInvoiceNumber(supplierId, "INV-2027-01", secondDraftId))
+        assertTrue(dao.hasSupplierInvoiceNumber(supplierId, " inv-2027-01 ", firstDraftId))
+        assertFalse(dao.hasSupplierInvoiceNumber(otherSupplierId, "INV-2027-01", otherSupplierDraftId))
+        assertFalse(dao.hasSupplierInvoiceNumber(supplierId, "INV-2027-01", firstDraftId))
     }
 
     @Test
