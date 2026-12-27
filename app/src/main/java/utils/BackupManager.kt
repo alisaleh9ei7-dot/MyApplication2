@@ -146,6 +146,74 @@ object BackupManager {
         return expected
     }
 
+    /**
+     * Exports the raw V9 SQLite files without opening Room or SQLite.
+     * This is a recovery copy only: it is not validated and must not be restored
+     * through the normal V9 restore flow. The database and any WAL/SHM sidecars
+     * are copied as-is, and the source files are never modified.
+     */
+    suspend fun exportRawV9RecoveryCopy(context: Context): Uri? = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        if (!opMutex.tryLock()) return@withContext null
+        val work = File(appContext.cacheDir, "raw_v9_recovery_work")
+        try {
+            val dbFile = appContext.getDatabasePath(V9_DB_ENTRY)
+            if (!dbFile.isFile) return@withContext null
+            work.deleteRecursively()
+            if (!work.mkdirs()) throw IOException("Cannot create raw V9 recovery work dir")
+
+            val sourceFiles = listOf(
+                dbFile,
+                File(dbFile.path + "-wal"),
+                File(dbFile.path + "-shm")
+            ).filter { it.isFile }
+            if (sourceFiles.isEmpty()) return@withContext null
+
+            val snapshots = sourceFiles.map { source ->
+                val beforeLength = source.length()
+                val beforeModified = source.lastModified()
+                val copy = File(work, source.name)
+                source.copyTo(copy, overwrite = true)
+                if (source.length() != beforeLength ||
+                    source.lastModified() != beforeModified ||
+                    copy.length() != beforeLength
+                ) {
+                    throw IOException("V9 recovery file changed while being copied: ${source.name}")
+                }
+                copy
+            }
+
+            val note = File(work, "RECOVERY_COPY_README.txt").apply {
+                writeText(
+                    "RAW V9 RECOVERY COPY\n" +
+                        "This archive contains unvalidated copies of the V9 SQLite database files.\n" +
+                        "It may be incomplete or inconsistent if SQLite was writing during export.\n" +
+                        "Do not import this archive using the normal V9 restore function.\n" +
+                        "Preserve the original archive and seek technical review before recovery.\n",
+                    Charsets.UTF_8
+                )
+            }
+            val zipName = "Pharmacy_POS_V9_Raw_Recovery_${System.currentTimeMillis()}.zip"
+            val zipFile = File(work, zipName)
+            ZipOutputStream(FileOutputStream(zipFile).buffered()).use { zip ->
+                (snapshots + note).forEach { file ->
+                    zip.putNextEntry(ZipEntry(file.name))
+                    FileInputStream(file).use { input -> input.copyTo(zip, BUFFER_SIZE) }
+                    zip.closeEntry()
+                }
+            }
+            saveToDownloads(appContext, zipFile, zipName)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        } finally {
+            work.deleteRecursively()
+            opMutex.unlock()
+        }
+    }
+
     /** استعادة نسخة V9 فقط. لا تُقبل نسخة V7 ولا يُفتح Room قبل تحقق الملف المرحلي. */
     suspend fun restoreBackupV9(context: Context, backupUri: Uri): Boolean = withContext(Dispatchers.IO) {
         if (!opMutex.tryLock()) return@withContext false
