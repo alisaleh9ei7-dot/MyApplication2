@@ -130,7 +130,7 @@ fun DashboardScreenV9(
                     dayRange.startInclusive,
                     dayRange.endExclusive
                 )
-                val monthSalesRows = reportDao.todaySalesRows(monthStart, nextMonthStart)
+                val monthSalesRows = reportDao.salesRowsByConfirmationDate(monthStart, nextMonthStart)
                 val dailySales = MutableList(currentMonth.lengthOfMonth()) { BigInteger.ZERO }
                 monthSalesRows.forEach { invoice ->
                     val localDate = Instant.ofEpochMilli(invoice.confirmedAt).atZone(zoneId).toLocalDate()
