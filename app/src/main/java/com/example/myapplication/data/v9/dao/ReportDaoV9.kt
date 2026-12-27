@@ -108,6 +108,20 @@ interface ReportDaoV9 {
     """)
     suspend fun todaySalesRows(fromMillis: Long, toMillis: Long): List<TodaySalesReportRowV9>
 
+    /** Confirmed sales remain in their confirmation period even if cancelled later. */
+    @Query("""
+        SELECT saleId AS saleId, displayNo AS displayNo, confirmedAt AS confirmedAt,
+            customerName AS customerName, netTotal AS netTotal
+        FROM sales_invoices
+        WHERE confirmedAt IS NOT NULL
+          AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
+        ORDER BY confirmedAt DESC, saleId DESC
+    """)
+    suspend fun salesRowsByConfirmationDate(
+        fromMillis: Long,
+        toMillis: Long
+    ): List<TodaySalesReportRowV9>
+
     /**
      * Monthly confirmed sales by item. Allocations are counted in a correlated subquery
      * so splitting one sale line across several batches never multiplies its quantity or value.
@@ -147,10 +161,12 @@ interface ReportDaoV9 {
     @Query("""
         SELECT
             COALESCE((SELECT SUM(netTotal) FROM sales_invoices
-                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
+                WHERE confirmedAt IS NOT NULL
+                  AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
                 AS salesTotal,
             (SELECT COUNT(*) FROM sales_invoices
-                WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis)
+                WHERE confirmedAt IS NOT NULL
+                  AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis)
                 AS salesCount,
             COALESCE((SELECT SUM(netTotal) FROM purchase_invoices
                 WHERE status = 'CONFIRMED' AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis), 0)
