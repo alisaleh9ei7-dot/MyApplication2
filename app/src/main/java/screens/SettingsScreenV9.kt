@@ -420,6 +420,52 @@ fun SettingsScreenV9(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                if (safeModeMessage != null) {
+                    OutlinedButton(
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !backingUp && !restoring,
+                        onClick = {
+                            backingUp = true
+                            scope.launch {
+                                try {
+                                    val uri = BackupManager.exportRawV9RecoveryCopy(context)
+                                    if (uri != null) {
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/zip"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(
+                                            Intent.createChooser(intent, "حفظ نسخة الإنقاذ الخام لقاعدة V9")
+                                        )
+                                    } else {
+                                        Toast.makeText(
+                                            context,
+                                            "تعذر تصدير ملفات قاعدة V9. لم يتم تعديل القاعدة الأصلية.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                } catch (failure: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        failure.message ?: "تعذر تصدير نسخة الإنقاذ.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } finally {
+                                    backingUp = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (backingUp) "جارٍ تصدير نسخة الإنقاذ..." else "تصدير نسخة خام للإنقاذ")
+                    }
+                    Text(
+                        "نسخة الإنقاذ الخام غير متحقق من سلامتها، وقد لا تكون متسقة. لا تستخدمها عبر زر الاستعادة العادي.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Button(
                 shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
