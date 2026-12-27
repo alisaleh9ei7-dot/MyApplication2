@@ -65,8 +65,20 @@ import java.math.BigInteger
 import java.time.Instant
 import java.util.UUID
 
+/**
+ * In-memory sale state owned by AppMainShell. It survives screen navigation,
+ * but is intentionally not persisted across Activity/process recreation.
+ */
+class SalesScreenStateV9 {
+    val cart = mutableStateOf<List<SaleLineDraftV9>>(emptyList())
+    val cartUuid = mutableStateOf(UUID.randomUUID().toString())
+    val pendingSaleId = mutableStateOf<Long?>(null)
+    val pendingInvoiceNo = mutableStateOf<String?>(null)
+}
+
 @Composable
-fun SalesScreenV9(database: PharmacyDatabaseV9) {
+fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = null) {
+    val screenState = state ?: remember { SalesScreenStateV9() }
     val catalogItems by database.itemDao().observeAll().collectAsState(initial = emptyList())
     val currencySymbol = rememberCurrencySymbolV9(database)
     val activeItems = remember(catalogItems) { catalogItems.filter { it.isActive } }
@@ -75,13 +87,11 @@ fun SalesScreenV9(database: PharmacyDatabaseV9) {
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedItem by remember { mutableStateOf<ItemEntity?>(null) }
-    var cart by remember { mutableStateOf<List<SaleLineDraftV9>>(emptyList()) }
+    var cart by screenState.cart
     var profitEstimates by remember { mutableStateOf<Map<Long, Pair<Long, Boolean>>>(emptyMap()) }
-    // The cart itself is not restored after process recreation, so its request key
-    // and in-memory pending pointer must not outlive that cart either.
-    var cartUuid by remember { mutableStateOf(UUID.randomUUID().toString()) }
-    var pendingSaleId by remember { mutableStateOf<Long?>(null) }
-    var pendingInvoiceNo by remember { mutableStateOf<String?>(null) }
+    var cartUuid by screenState.cartUuid
+    var pendingSaleId by screenState.pendingSaleId
+    var pendingInvoiceNo by screenState.pendingInvoiceNo
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var scannerOpen by remember { mutableStateOf(false) }
