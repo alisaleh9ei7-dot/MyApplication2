@@ -86,6 +86,10 @@ class PurchaseServiceV9(
 
                 val now = clock.nowMillis()
                 if (now < 0L) return@withTransaction PurchaseConfirmationResultV9.InvalidInvoice
+                val todayEpochDay = Instant.ofEpochMilli(now)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                    .toEpochDay()
 
                 // Calculate and validate every line before the first stock write.
                 val planned = ArrayList<PlannedPurchaseLine>(lines.size)
