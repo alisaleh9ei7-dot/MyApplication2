@@ -1,7 +1,58 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+val releaseSigningPropertiesFile =
+    file("C:/Users/AL-Ameen/Documents/PharmacyPOS-Signing/keystore.properties")
+
+val releaseSigningProperties = Properties().apply {
+    if (releaseSigningPropertiesFile.isFile) {
+        releaseSigningPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val releaseStoreFilePath =
+    releaseSigningProperties.getProperty("storeFile")?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseKeyAlias =
+    releaseSigningProperties.getProperty("keyAlias")?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStorePassword =
+    providers.environmentVariable("PHARMACY_STORE_PASSWORD").orNull
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    doLast {
+        val problems = mutableListOf<String>()
+
+        if (!releaseSigningPropertiesFile.isFile) {
+            problems.add("Signing properties file is missing.")
+        }
+
+        if (releaseStoreFilePath.isNullOrBlank()) {
+            problems.add("storeFile is missing.")
+        } else if (!file(releaseStoreFilePath).isFile) {
+            problems.add("Keystore file does not exist.")
+        }
+
+        if (releaseKeyAlias.isNullOrBlank()) {
+            problems.add("keyAlias is missing.")
+        }
+
+        if (releaseStorePassword.isNullOrBlank()) {
+            problems.add("PHARMACY_STORE_PASSWORD environment variable is missing.")
+        }
+
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Release signing configuration is incomplete:\n" +
+                    problems.joinToString("\n") { "- $it" }
+            )
+        }
+    }
 }
 
 android {
@@ -18,6 +69,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStoreFilePath?.let { file(it) }
+                ?: file("missing-release-keystore.p12")
+            storePassword = releaseStorePassword.orEmpty()
+            keyAlias = releaseKeyAlias.orEmpty()
+            keyPassword = releaseStorePassword.orEmpty()
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".test"
@@ -31,6 +92,7 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -93,4 +155,10 @@ dependencies {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+tasks.matching {
+    name in setOf("assembleRelease", "bundleRelease", "packageRelease")
+}.configureEach {
+    dependsOn(validateReleaseSigning)
 }
