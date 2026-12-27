@@ -33,6 +33,7 @@ class BackupManagerV9Test {
 
     @After
     fun tearDown() {
+        BackupManager.rawRecoveryPublishForTest = null
         database?.close()
         database = null
         publishedCopy?.delete()
@@ -297,6 +298,67 @@ class BackupManagerV9Test {
             assertEquals(1, entries.size)
             assertEquals(PharmacyDatabaseV9.DATABASE_NAME, entries.single().name)
             assertTrue(entries.single().size > 0L)
+        }
+    }
+
+    @Test
+    fun exportRawV9RecoveryCopy_copiesOnlyIsolatedFilesAndMarksArchiveUnverified() = runBlocking {
+        val isolatedRoot = File(context.cacheDir, "raw_v9_recovery_export_isolated")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val walFile = File(dbFile.path + "-wal")
+        val shmFile = File(dbFile.path + "-shm")
+        val dbBytes = byteArrayOf(1, 3, 5, 7, 9)
+        val walBytes = byteArrayOf(2, 4, 6, 8)
+        val shmBytes = byteArrayOf(11, 12, 13)
+        dbFile.writeBytes(dbBytes)
+        walFile.writeBytes(walBytes)
+        shmFile.writeBytes(shmBytes)
+        val originalModified = listOf(dbFile, walFile, shmFile).map { it.lastModified() }
+
+        val archive = File(isolatedContext.cacheDir, "raw_recovery_export_test.zip")
+        BackupManager.rawRecoveryPublishForTest = { zip, _ ->
+            zip.copyTo(archive, overwrite = true)
+            Uri.fromFile(archive)
+        }
+
+        try {
+            val result = BackupManager.exportRawV9RecoveryCopy(isolatedContext)
+            assertNotNull("Raw recovery export should return the isolated archive URI", result)
+            assertTrue(archive.isFile && archive.length() > 0L)
+
+            ZipFile(archive).use { zip ->
+                val entries = mutableListOf<String>()
+                val iterator = zip.entries()
+                while (iterator.hasMoreElements()) entries += iterator.nextElement().name
+                assertEquals(
+                    setOf(
+                        PharmacyDatabaseV9.DATABASE_NAME,
+                        "${PharmacyDatabaseV9.DATABASE_NAME}-wal",
+                        "${PharmacyDatabaseV9.DATABASE_NAME}-shm",
+                        "RECOVERY_COPY_README.txt"
+                    ),
+                    entries.toSet()
+                )
+                assertTrue(zip.getInputStream(zip.getEntry(PharmacyDatabaseV9.DATABASE_NAME)).use { it.readBytes() }.contentEquals(dbBytes))
+                assertTrue(zip.getInputStream(zip.getEntry("${PharmacyDatabaseV9.DATABASE_NAME}-wal")).use { it.readBytes() }.contentEquals(walBytes))
+                assertTrue(zip.getInputStream(zip.getEntry("${PharmacyDatabaseV9.DATABASE_NAME}-shm")).use { it.readBytes() }.contentEquals(shmBytes))
+                val warning = zip.getInputStream(zip.getEntry("RECOVERY_COPY_README.txt")).bufferedReader().use { it.readText() }
+                assertTrue(warning.contains("unvalidated"))
+                assertTrue(warning.contains("Do not import this archive using the normal V9 restore function"))
+            }
+
+            val sourceFiles = listOf(dbFile, walFile, shmFile)
+            assertTrue(sourceFiles.map { it.lastModified() } == originalModified)
+            assertTrue(dbFile.readBytes().contentEquals(dbBytes))
+            assertTrue(walFile.readBytes().contentEquals(walBytes))
+            assertTrue(shmFile.readBytes().contentEquals(shmBytes))
+        } finally {
+            BackupManager.rawRecoveryPublishForTest = null
+            archive.delete()
+            isolatedRoot.deleteRecursively()
         }
     }
 
