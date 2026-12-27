@@ -162,17 +162,19 @@ class PurchaseServiceV9Test {
         ).run { executeInsert() }
         val firstDraftId = insertDraft(database, supplierId, emptyList())
         val secondDraftId = insertDraft(database, supplierId, emptyList())
+        val selfOnlyDraftId = insertDraft(database, supplierId, emptyList())
         val otherSupplierDraftId = insertDraft(database, otherSupplierId, emptyList())
         val dao = database.purchaseDao()
 
         assertEquals(1, dao.updateDraftSupplierInvoiceNo(firstDraftId, "INV-2027-01"))
         assertEquals(1, dao.updateDraftSupplierInvoiceNo(secondDraftId, " inv-2027-01 "))
+        assertEquals(1, dao.updateDraftSupplierInvoiceNo(selfOnlyDraftId, "SELF-ONLY"))
         assertEquals(1, dao.updateDraftSupplierInvoiceNo(otherSupplierDraftId, "INV-2027-01"))
 
         assertTrue(dao.hasSupplierInvoiceNumber(supplierId, "INV-2027-01", secondDraftId))
         assertTrue(dao.hasSupplierInvoiceNumber(supplierId, " inv-2027-01 ", firstDraftId))
         assertFalse(dao.hasSupplierInvoiceNumber(otherSupplierId, "INV-2027-01", otherSupplierDraftId))
-        assertFalse(dao.hasSupplierInvoiceNumber(supplierId, "INV-2027-01", firstDraftId))
+        assertFalse(dao.hasSupplierInvoiceNumber(supplierId, "SELF-ONLY", selfOnlyDraftId))
     }
 
     @Test
