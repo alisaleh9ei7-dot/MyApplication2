@@ -31,6 +31,7 @@ sealed interface PurchaseConfirmationResultV9 {
     data class ItemUnavailable(val itemId: Long) : PurchaseConfirmationResultV9
     data class ItemFactorMismatch(val itemId: Long) : PurchaseConfirmationResultV9
     data class ExpiryRequired(val itemId: Long) : PurchaseConfirmationResultV9
+    data class ExpiryExpired(val itemId: Long, val expiryDate: Long) : PurchaseConfirmationResultV9
     data object ExistingPurchaseArtifacts : PurchaseConfirmationResultV9
     data object InvalidPaidAmount : PurchaseConfirmationResultV9
     data object ExistingPaymentArtifact : PurchaseConfirmationResultV9
