@@ -109,8 +109,12 @@ class PurchaseServiceV9(
                     }
                     // The legacy conversion column is retained for schema compatibility only.
                     // Confirmed stock is always posted as boxes, so its stored value is fixed to 1.
-                    if (item.requiresExpiry && line.expiryDate == null) {
-                        return@withTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
+                    if (item.requiresExpiry) {
+                        val expiryDate = line.expiryDate
+                            ?: return@withTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
+                        if (expiryDate < todayEpochDay) {
+                            return@withTransaction PurchaseConfirmationResultV9.ExpiryExpired(line.itemId, expiryDate)
+                        }
                     }
 
                     val paidQty = line.paidBoxes
