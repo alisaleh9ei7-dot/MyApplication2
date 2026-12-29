@@ -163,6 +163,34 @@ class DatabasePreflightV9Test {
     }
 
     @Test
+    fun integrityCheckFailureIsRejectedBeforeRoomOpens() {
+        createProductionDatabase()
+        val database = SQLiteDatabase.openDatabase(
+            testFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        database.execSQL(
+            "CREATE TABLE integrity_check_fixture (value INTEGER NOT NULL CHECK(value > 0))"
+        )
+        database.execSQL("PRAGMA ignore_check_constraints = ON")
+        database.execSQL("INSERT INTO integrity_check_fixture(value) VALUES(0)")
+        database.execSQL("PRAGMA ignore_check_constraints = OFF")
+        database.close()
+
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.Rejected(
+                    DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED
+                ),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun unsupportedSchemaVersionIsRejected() {
         createProductionDatabase()
         val database = SQLiteDatabase.openDatabase(
