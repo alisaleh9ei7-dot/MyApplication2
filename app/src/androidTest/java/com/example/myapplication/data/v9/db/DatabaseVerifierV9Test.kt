@@ -47,6 +47,26 @@ class DatabaseVerifierV9Test {
     }
 
     @Test
+    fun foreignKeyCheckFailureIsReportedByDirectSqlVerifier() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            db.execSQL("PRAGMA foreign_keys=OFF")
+            db.execSQL(
+                "INSERT INTO item_changes(itemId, changedAt, fieldName) VALUES(999999, 1, 'test')"
+            )
+
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(
+                "Expected sqlite_foreign_key_check in errors, actual: ${result.errors}",
+                result.errors.any { it.startsWith("sqlite_foreign_key_check") }
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun emptySchema16DatabasePassesAllDirectSqlChecks() {
         val db = helper.createDatabase(testDb, 16)
         try {
