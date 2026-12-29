@@ -179,11 +179,28 @@ class DatabasePreflightV9Test {
         database.close()
 
         try {
+            val readOnlyDatabase = SQLiteDatabase.openDatabase(
+                testFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY
+            )
+            val integrityRows = try {
+                readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    val rows = mutableListOf<String>()
+                    while (cursor.moveToNext()) rows += cursor.getString(0)
+                    rows
+                }
+            } finally {
+                readOnlyDatabase.close()
+            }
+
+            val preflightResult = DatabasePreflightV9.verify(context, testFile)
             assertEquals(
+                "Read-only PRAGMA integrity_check rows=$integrityRows; preflight result=$preflightResult",
                 DatabasePreflightV9.Result.Rejected(
                     DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED
                 ),
-                DatabasePreflightV9.verify(context, testFile)
+                preflightResult
             )
         } finally {
             context.deleteDatabase(testDb)
