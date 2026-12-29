@@ -205,6 +205,61 @@ class DatabaseTriggersV9Test {
         }
     }
 
+    @Test
+    fun batchInsertRequiresZeroCostWhenRemainingQuantityIsZero() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+
+            fun insertBatch(qtyRemaining: Int, costRemaining: Long) {
+                db.execSQL(
+                    """INSERT INTO batches(
+                        itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                        qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                        costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+                    ) VALUES(?,1,'OPENING',NULL,NULL,1,?,0,?,100,0,NULL,NULL,1,1)""",
+                    arrayOf(itemId, qtyRemaining, costRemaining)
+                )
+            }
+
+            var rejected = false
+            try {
+                insertBatch(0, 100)
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Zero quantity with positive cost must be rejected", rejected)
+
+            val countAfterRejectedInsert = db.query(
+                "SELECT COUNT(*) FROM batches WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(0, countAfterRejectedInsert)
+
+            // A depleted batch must have zero cost.
+            insertBatch(0, 0)
+
+            // Positive quantity with zero cost remains valid (free stock).
+            insertBatch(1, 0)
+
+            val acceptedCount = db.query(
+                "SELECT COUNT(*) FROM batches WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(2, acceptedCount)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     private fun insertItem(db: androidx.sqlite.db.SupportSQLiteDatabase): Long {
         db.execSQL(
             """INSERT INTO items(
