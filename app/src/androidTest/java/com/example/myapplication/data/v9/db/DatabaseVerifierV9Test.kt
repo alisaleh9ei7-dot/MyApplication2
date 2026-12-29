@@ -79,6 +79,24 @@ class DatabaseVerifierV9Test {
     }
 
     @Test
+    fun negativeActiveSupplierPaymentIsReportedByDirectSqlVerifier() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            val supplierId = insertSupplier(db)
+            insertSupplierEntry(db, supplierId = supplierId, type = "PAYMENT", amount = -1)
+
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(
+                "Expected negative_confirmed_purchase_or_supplier_payment in errors, actual: ${result.errors}",
+                result.errors.any { it.startsWith("negative_confirmed_purchase_or_supplier_payment") }
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun everyNamedVerifyDataCheckHasAnIntentionalCorruptionFixture() {
         val fixtures = listOf(
             CorruptionFixture("unsupported_movement_type") { db ->
