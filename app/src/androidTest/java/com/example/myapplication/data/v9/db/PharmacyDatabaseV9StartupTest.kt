@@ -57,6 +57,47 @@ class PharmacyDatabaseV9StartupTest {
     )
 
     @Test
+    fun existingDatabaseWithValidMarkerCanBeClosedAndReopenedWithDataIntact() {
+        val firstOpen = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            firstOpen.openHelper.writableDatabase.execSQL(
+                """INSERT INTO settings ("key", value, description)
+                   VALUES ('startup-reopen-before', 'preserved', NULL)"""
+            )
+        } finally {
+            firstOpen.close()
+            resetSingleton()
+        }
+
+        val reopened = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            val db = reopened.openHelper.writableDatabase
+            assertEquals(16, db.version)
+            assertEquals("database=pharmacy_v9.db\nversion=16", marker.readText().trim())
+
+            db.query(
+                """SELECT value FROM settings WHERE "key"='startup-reopen-before'"""
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("preserved", it.getString(0))
+            }
+
+            db.execSQL(
+                """INSERT INTO settings ("key", value, description)
+                   VALUES ('startup-reopen-after', 'writable', NULL)"""
+            )
+            db.query(
+                """SELECT value FROM settings WHERE "key"='startup-reopen-after'"""
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("writable", it.getString(0))
+            }
+        } finally {
+            reopened.close()
+        }
+    }
+
+    @Test
     fun existingSchema11DatabaseMigratesAndUpdatesMarkerOnlyAfterVerification() {
         migrationHelper.createDatabase(PharmacyDatabaseV9.DATABASE_NAME, 11).apply {
             execSQL("INSERT INTO expenses(expenseDate,category,description,amount,status) VALUES(10,'Rent','Legacy',400,'ACTIVE')")
