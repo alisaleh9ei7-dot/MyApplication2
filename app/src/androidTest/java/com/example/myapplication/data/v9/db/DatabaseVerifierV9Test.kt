@@ -25,6 +25,28 @@ class DatabaseVerifierV9Test {
     )
 
     @Test
+    fun integrityCheckFailureIsReportedByDirectSqlVerifier() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            db.execSQL(
+                "CREATE TABLE integrity_check_fixture (value INTEGER NOT NULL CHECK(value > 0))"
+            )
+            db.execSQL("PRAGMA ignore_check_constraints = ON")
+            db.execSQL("INSERT INTO integrity_check_fixture(value) VALUES(0)")
+            db.execSQL("PRAGMA ignore_check_constraints = OFF")
+
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(
+                "Expected sqlite_integrity_check in errors, actual: ${result.errors}",
+                result.errors.contains("sqlite_integrity_check")
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun emptySchema16DatabasePassesAllDirectSqlChecks() {
         val db = helper.createDatabase(testDb, 16)
         try {
