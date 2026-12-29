@@ -26,6 +26,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_batches_no_negative_insert BEFORE INSERT ON batches
            WHEN NEW.qtyReceived <= 0 OR NEW.qtyRemaining < 0 OR NEW.costRemaining < 0
              OR NEW.qtyRemaining > NEW.qtyReceived
+             OR (NEW.qtyRemaining = 0 AND NEW.costRemaining <> 0)
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_BALANCE_INVALID'); END""",
         """CREATE TRIGGER trg_v9_batches_balance_bounds BEFORE UPDATE ON batches
            WHEN NEW.qtyRemaining < 0 OR NEW.costRemaining < 0
