@@ -169,6 +169,87 @@ class BackupManagerV9Test {
     }
 
     @Test
+    fun restoreBackupV9_replacesExistingHealthyDatabaseAndCleansRestoreJournal() = runBlocking {
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_existing_healthy_restore")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val archive = File(isolatedContext.cacheDir, "v9_existing_healthy_restore.zip")
+        val backupValueKey = "healthy-live-restore"
+        val backupValue = "value-from-backup"
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        marker.delete()
+        archive.delete()
+
+        try {
+            val liveDatabase = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            val liveSqlite = liveDatabase.openHelper.writableDatabase
+            liveSqlite.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('$backupValueKey', '$backupValue', NULL)"
+            )
+
+            val backupUri = BackupManager.createBackupFromV9(
+                appContext = isolatedContext,
+                db = liveDatabase,
+                dbFile = dbFile,
+                publish = { zip, _ ->
+                    zip.copyTo(archive, overwrite = true)
+                    Uri.fromFile(archive)
+                }
+            )
+            assertNotNull("V9 backup creation failed", backupUri)
+
+            // Keep the live database valid but make its contents differ from the backup.
+            liveSqlite.execSQL(
+                "UPDATE settings SET value = 'value-in-live-database' WHERE `key` = '$backupValueKey'"
+            )
+            liveSqlite.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('live-only-after-backup', 'must-disappear', NULL)"
+            )
+            assertTrue(dbFile.isFile)
+            assertTrue(archive.isFile)
+
+            assertTrue(
+                "V9 restore should replace an existing healthy database",
+                BackupManager.restoreBackupV9(isolatedContext, requireNotNull(backupUri))
+            )
+
+            val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            val restoredSqlite = restored.openHelper.writableDatabase
+            assertEquals(16, restoredSqlite.version)
+            restoredSqlite.query(
+                "SELECT value FROM settings WHERE `key` = '$backupValueKey'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(backupValue, cursor.getString(0))
+            }
+            restoredSqlite.query(
+                "SELECT COUNT(*) FROM settings WHERE `key` = 'live-only-after-backup'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+
+            assertTrue(marker.isFile)
+            assertTrue(marker.readText().contains("version=16"))
+            assertFalse(File(dbFile.path + ".bak").exists())
+            assertFalse(File(dbFile.path + ".restore_journal").exists())
+            assertFalse(File(dbFile.path + ".restore_committed").exists())
+            assertFalse(File(dbFile.path + ".restore_rolled_back").exists())
+            assertFalse(File(dbFile.path + ".restore_recovery.tmp").exists())
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            archive.delete()
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun restoreBackupV9_rejectsMissingDatabaseAndUnexpectedEntriesWithoutChangingLiveDatabase() {
         assertRejectedArchivePreservesLiveDatabase("missing_database") { _, _ ->
             listOf("README.txt" to "not a database".toByteArray(Charsets.UTF_8))
