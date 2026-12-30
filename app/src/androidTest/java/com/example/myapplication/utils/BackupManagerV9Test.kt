@@ -2,6 +2,7 @@ package com.example.myapplication.utils
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
@@ -13,6 +14,7 @@ import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -160,6 +162,117 @@ class BackupManagerV9Test {
         } finally {
             PharmacyDatabaseV9.closeAndReset()
             database = null
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreBackupV9_rejectsMissingDatabaseAndUnexpectedEntriesWithoutChangingLiveDatabase() {
+        assertRejectedArchivePreservesLiveDatabase("missing_database") { _, _ ->
+            listOf("README.txt" to "not a database".toByteArray(Charsets.UTF_8))
+        }
+
+        assertRejectedArchivePreservesLiveDatabase("unexpected_entry") { liveDbFile, _ ->
+            listOf(
+                PharmacyDatabaseV9.DATABASE_NAME to liveDbFile.readBytes(),
+                "README.txt" to "unexpected".toByteArray(Charsets.UTF_8)
+            )
+        }
+    }
+
+    @Test
+    fun restoreBackupV9_rejectsDuplicateDatabaseAndUnsafePathWithoutChangingLiveDatabase() {
+        assertRejectedArchivePreservesLiveDatabase("duplicate_database") { liveDbFile, _ ->
+            val bytes = liveDbFile.readBytes()
+            listOf(
+                PharmacyDatabaseV9.DATABASE_NAME to bytes,
+                PharmacyDatabaseV9.DATABASE_NAME to bytes
+            )
+        }
+
+        assertRejectedArchivePreservesLiveDatabase("unsafe_path") { liveDbFile, _ ->
+            listOf("../outside.db" to liveDbFile.readBytes())
+        }
+    }
+
+    @Test
+    fun restoreBackupV9_rejectsInvalidSqliteHeaderWithoutChangingLiveDatabase() {
+        assertRejectedArchivePreservesLiveDatabase("invalid_archive_header") { _, _ ->
+            listOf(
+                PharmacyDatabaseV9.DATABASE_NAME to
+                    "not a SQLite database".toByteArray(Charsets.US_ASCII)
+            )
+        }
+    }
+
+    @Test
+    fun restoreBackupV9_rejectsUnsupportedSchemaVersionWithoutChangingLiveDatabase() {
+        assertRejectedArchivePreservesLiveDatabase("unsupported_schema") { liveDbFile, workDir ->
+            val unsupportedDb = File(workDir, "unsupported_schema.db")
+            liveDbFile.copyTo(unsupportedDb, overwrite = true)
+            SQLiteDatabase.openDatabase(
+                unsupportedDb.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE
+            ).use { sqlite ->
+                sqlite.version = 10
+            }
+            val bytes = unsupportedDb.readBytes()
+            assertTrue(unsupportedDb.delete())
+            listOf(PharmacyDatabaseV9.DATABASE_NAME to bytes)
+        }
+    }
+
+    private fun assertRejectedArchivePreservesLiveDatabase(
+        scenario: String,
+        archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>
+    ) = runBlocking {
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_reject_$scenario")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val archive = File(isolatedContext.cacheDir, "rejected_$scenario.zip")
+        val sentinelKey = "rejected-archive-sentinel"
+        val sentinelValue = "preserve-$scenario"
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok").delete()
+
+        try {
+            val live = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            live.openHelper.writableDatabase.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('$sentinelKey', '$sentinelValue', NULL)"
+            )
+            PharmacyDatabaseV9.closeAndReset()
+
+            val entries = archiveEntries(dbFile, isolatedContext.cacheDir)
+            ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                entries.forEach { (name, bytes) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+            }
+
+            assertTrue(dbFile.isFile)
+            assertFalse(
+                "Invalid V9 archive should be rejected: $scenario",
+                BackupManager.restoreBackupV9(isolatedContext, Uri.fromFile(archive))
+            )
+
+            val reopened = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            reopened.openHelper.writableDatabase.query(
+                "SELECT value FROM settings WHERE `key` = '$sentinelKey'"
+            ).use { cursor ->
+                assertTrue("Live database row disappeared for $scenario", cursor.moveToFirst())
+                assertEquals(sentinelValue, cursor.getString(0))
+            }
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            archive.delete()
             isolatedRoot.deleteRecursively()
         }
     }
