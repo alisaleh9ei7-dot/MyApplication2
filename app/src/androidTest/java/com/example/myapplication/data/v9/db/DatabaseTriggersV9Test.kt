@@ -447,6 +447,94 @@ class DatabaseTriggersV9Test {
     }
 
     @Test
+    fun directSQLitePathRepairsChangedKnownTriggerDefinition() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val roomDb = helper.createDatabase(testDb, 16)
+        roomDb.close()
+        val sqlite = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(testDb).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            DatabaseTriggersV9.ensureTriggers(sqlite)
+            sqlite.execSQL("DROP TRIGGER trg_v9_movements_no_update")
+            sqlite.execSQL(
+                """CREATE TRIGGER trg_v9_movements_no_update
+                   BEFORE UPDATE ON stock_movements
+                   BEGIN SELECT 1; END"""
+            )
+
+            DatabaseTriggersV9.ensureTriggers(sqlite)
+
+            val repairedSql = sqlite.rawQuery(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_v9_movements_no_update'",
+                null
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getString(0)
+            }
+            assertTrue(
+                "Direct SQLite startup path must restore the canonical movement guard",
+                repairedSql.contains("PHARMACY_V9:E_MOVEMENT_IMMUTABLE")
+            )
+        } finally {
+            sqlite.close()
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun directSQLitePathRefusesUnknownPersistentTriggerWithoutDeletingIt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val roomDb = helper.createDatabase(testDb, 16)
+        roomDb.close()
+        val sqlite = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(testDb).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            sqlite.execSQL(
+                "CREATE TRIGGER unexpected_v9_sqlite_trigger AFTER INSERT ON items " +
+                    "BEGIN SELECT 1; END"
+            )
+
+            var rejection: IllegalStateException? = null
+            try {
+                DatabaseTriggersV9.ensureTriggers(sqlite)
+            } catch (error: IllegalStateException) {
+                rejection = error
+            }
+
+            assertTrue(
+                "Direct SQLite startup path must reject an unknown persistent trigger",
+                rejection?.message?.contains("unexpected_v9_sqlite_trigger") == true
+            )
+            val unknownCount = sqlite.rawQuery(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='unexpected_v9_sqlite_trigger'",
+                null
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(1, unknownCount)
+
+            val knownCount = sqlite.rawQuery(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='trg_v9_movements_no_update'",
+                null
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(0, knownCount)
+        } finally {
+            sqlite.close()
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun rejectsStripSalesAtSqlBoundary() {
         val db = helper.createDatabase(testDb, 11)
         try {
