@@ -63,6 +63,19 @@ object DatabasePreflightV9 {
     fun verify(
         context: Context,
         databaseFile: File = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+    ): Result = verifyInternal(databaseFile) { database ->
+        database.integrityCheckPassed()
+    }
+
+    /** Test seam for verifying the integrity-check rejection path without corrupting SQLite pages. */
+    internal fun verifyWithIntegrityCheckForTest(
+        databaseFile: File,
+        integrityCheckPassed: (SQLiteDatabase) -> Boolean
+    ): Result = verifyInternal(databaseFile, integrityCheckPassed)
+
+    private fun verifyInternal(
+        databaseFile: File,
+        integrityCheckPassed: (SQLiteDatabase) -> Boolean
     ): Result {
         val file = databaseFile
         if (!file.exists()) return Result.FreshDatabase
@@ -80,7 +93,7 @@ object DatabasePreflightV9 {
         }
 
         return try {
-            if (!database.integrityCheckPassed()) {
+            if (!integrityCheckPassed(database)) {
                 return Result.Rejected(Reason.SQLITE_INTEGRITY_CHECK_FAILED)
             }
             if (database.hasForeignKeyViolations()) {
