@@ -102,6 +102,68 @@ class BackupManagerV9Test {
     }
 
 
+    @Test
+    fun restoreBackupV9_recoversFromInvalidLiveDatabaseHeader() = runBlocking {
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_invalid_header_restore")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val marker = File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok")
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val archive = File(isolatedContext.cacheDir, "v9_invalid_header_restore.zip")
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        marker.delete()
+        archive.delete()
+
+        try {
+            val sourceDatabase = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            sourceDatabase.openHelper.writableDatabase.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('invalid-header-restore', 'recovered', NULL)"
+            )
+
+            val backupUri = BackupManager.createBackupFromV9(
+                appContext = isolatedContext,
+                db = sourceDatabase,
+                dbFile = dbFile,
+                publish = { zip, _ ->
+                    zip.copyTo(archive, overwrite = true)
+                    Uri.fromFile(archive)
+                }
+            )
+            assertNotNull("V9 backup creation failed", backupUri)
+            PharmacyDatabaseV9.closeAndReset()
+
+            // Keep the initialization marker, as it remains present in Safe Mode,
+            // but make the live SQLite file impossible to open.
+            dbFile.writeBytes("not a SQLite database".toByteArray(Charsets.US_ASCII))
+            assertTrue(marker.isFile)
+            assertTrue(archive.isFile)
+
+            assertTrue(
+                "V9 restore should recover from a live database with an invalid SQLite header",
+                BackupManager.restoreBackupV9(isolatedContext, requireNotNull(backupUri))
+            )
+
+            val restored = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            database = restored
+            assertEquals(16, restored.openHelper.writableDatabase.version)
+            restored.openHelper.writableDatabase.query(
+                "SELECT value FROM settings WHERE `key` = 'invalid-header-restore'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("recovered", cursor.getString(0))
+            }
+            assertTrue(marker.readText().contains("version=16"))
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            database = null
+            isolatedRoot.deleteRecursively()
+        }
+    }
+
     @get:Rule
     val migrationHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
