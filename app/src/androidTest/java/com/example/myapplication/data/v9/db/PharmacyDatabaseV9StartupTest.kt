@@ -311,7 +311,7 @@ class PharmacyDatabaseV9StartupTest {
         try {
             inspection.rawQuery(
                 "SELECT qtyRemaining FROM batches WHERE batchId=?",
-                arrayOf(corruptBatchId)
+                arrayOf(corruptBatchId.toString())
             ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(2, cursor.getInt(0))
