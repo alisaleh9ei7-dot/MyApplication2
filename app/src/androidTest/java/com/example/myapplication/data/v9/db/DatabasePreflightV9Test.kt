@@ -24,6 +24,34 @@ class DatabasePreflightV9Test {
     )
 
     @Test
+    fun injectedIntegrityCheckFailureIsRejectedBeforeRoomOpens() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 16).close()
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.VerifiedExisting(16),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+            val originalBytes = testFile.readBytes()
+
+            val result = DatabasePreflightV9.verifyWithIntegrityCheckForTest(testFile) { database ->
+                assertEquals(true, database.isReadOnly)
+                false
+            }
+
+            assertEquals(
+                DatabasePreflightV9.Result.Rejected(
+                    DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED
+                ),
+                result
+            )
+            assertEquals(true, originalBytes.contentEquals(testFile.readBytes()))
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun missingDatabaseIsAllowedForFreshRoomCreation() {
         context.deleteDatabase(testDb)
         assertEquals(DatabasePreflightV9.Result.FreshDatabase, DatabasePreflightV9.verify(context, testFile))
