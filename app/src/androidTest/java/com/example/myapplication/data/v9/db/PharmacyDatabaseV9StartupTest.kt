@@ -325,7 +325,7 @@ class PharmacyDatabaseV9StartupTest {
             inspection.close()
         }
         assertEquals(
-            "database=pharmacy_v9.db\\nversion=16",
+            "database=pharmacy_v9.db\nversion=16",
             marker.readText().trim()
         )
     }
