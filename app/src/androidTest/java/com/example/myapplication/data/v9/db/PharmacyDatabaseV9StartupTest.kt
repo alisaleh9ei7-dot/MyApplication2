@@ -247,22 +247,13 @@ class PharmacyDatabaseV9StartupTest {
                     reorderLevel,isActive,createdAt,requiresExpiry
                 ) VALUES('Startup corruption item','','','','','',NULL,NULL,0,NULL,NULL,0,1,1,0)"""
             )
-            val itemId = db.query("SELECT last_insert_rowid()").use { cursor ->
-                assertTrue(cursor.moveToFirst())
-                cursor.getLong(0)
-            }
-            val matchingItemCount = db.query(
-                "SELECT COUNT(*) FROM items WHERE itemId = ?",
-                arrayOf(itemId)
+            val itemId = db.query(
+                "SELECT itemId FROM items WHERE tradeName = ?",
+                arrayOf("Startup corruption item")
             ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 cursor.getLong(0)
             }
-            assertEquals(
-                "Expected inserted itemId=$itemId to exist in items before batch insert",
-                1L,
-                matchingItemCount
-            )
             db.execSQL(
                 """INSERT INTO batches(
                     itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,
@@ -271,7 +262,10 @@ class PharmacyDatabaseV9StartupTest {
                 ) VALUES(?,1,'OPENING',NULL,NULL,1,1,0,100,100,0,NULL,NULL,1,1)""",
                 arrayOf(itemId)
             )
-            corruptBatchId = db.query("SELECT last_insert_rowid()").use { cursor ->
+            corruptBatchId = db.query(
+                "SELECT batchId FROM batches WHERE itemId = ? AND source = 'OPENING'",
+                arrayOf(itemId)
+            ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 cursor.getLong(0)
             }
