@@ -280,20 +280,21 @@ object BackupManager {
                 beforeSwap = { V9RestoreJournal.begin(dbFile) },
                 prepareSwap = {
                     val live = runCatching { PharmacyDatabaseV9.getDatabase(appContext) }.getOrNull()
+                    val liveHeaderValid = !dbFile.isFile || DatabasePreflightV9.hasValidSqliteHeader(dbFile)
                     val checkpoint = when {
                         live != null -> live.openHelper.writableDatabase
                             .query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
                                 if (cursor.moveToFirst() && cursor.columnCount >= 3) intArrayOf(cursor.getInt(0), cursor.getInt(1), cursor.getInt(2)) else null
                             }
-                        dbFile.isFile -> {
-                            // Safe-mode restore checkpoints an existing SQLite file directly before preserving it.
+                        dbFile.isFile && liveHeaderValid -> {
+                            // Safe-mode restore checkpoints a readable SQLite file directly before preserving it.
                             SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { sqlite ->
                                 sqlite.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { readCheckpointRow(it) }
                             }
                         }
-                        else -> null // A missing live database has no WAL to checkpoint.
+                        else -> null // Missing or invalid-header live DB: it cannot be checkpointed; preserve the main file during swap.
                     }
-                    if (dbFile.isFile && !isCheckpointComplete(checkpoint)) {
+                    if (dbFile.isFile && liveHeaderValid && !isCheckpointComplete(checkpoint)) {
                         throw IOException("V9 live database checkpoint failed")
                     }
                     PharmacyDatabaseV9.closeAndReset()
