@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.StockMovementEntity
@@ -32,16 +32,16 @@ class SaleCancellationServiceV9(
     suspend fun cancelConfirmedSale(
         saleId: Long,
         cancelReason: String? = null
-    ): SaleCancellationResultV9 = database.withTransaction {
+    ): SaleCancellationResultV9 = database.withReadyTransaction {
         val salesDao = database.salesDao()
         val batchDao = database.batchDao()
         val movementDao = database.stockMovementDao()
 
         val invoice = salesDao.getInvoice(saleId)
-            ?: return@withTransaction SaleCancellationResultV9.InvoiceNotFound
+            ?: return@withReadyTransaction SaleCancellationResultV9.InvoiceNotFound
         when (invoice.status) {
-            SaleStatus.PENDING -> return@withTransaction SaleCancellationResultV9.NotConfirmed
-            SaleStatus.CANCELLED -> return@withTransaction SaleCancellationResultV9.AlreadyCancelled
+            SaleStatus.PENDING -> return@withReadyTransaction SaleCancellationResultV9.NotConfirmed
+            SaleStatus.CANCELLED -> return@withReadyTransaction SaleCancellationResultV9.AlreadyCancelled
             SaleStatus.CONFIRMED -> Unit
         }
 
@@ -49,10 +49,10 @@ class SaleCancellationServiceV9(
         val confirmedAt = invoice.confirmedAt
         if (now < 0L || confirmedAt == null || now < confirmedAt ||
             invoice.cancelledAt != null || invoice.cancelReason != null
-        ) return@withTransaction SaleCancellationResultV9.InvalidCancellationTime
+        ) return@withReadyTransaction SaleCancellationResultV9.InvalidCancellationTime
 
         if (salesDao.hasCustomerReturn(saleId)) {
-            return@withTransaction SaleCancellationResultV9.HasCustomerReturn
+            return@withReadyTransaction SaleCancellationResultV9.HasCustomerReturn
         }
 
         val allSaleMovements = movementDao.forSaleId(saleId)
@@ -63,40 +63,40 @@ class SaleCancellationServiceV9(
 
         if (saleMovements.isEmpty() || reversals.isNotEmpty() ||
             saleMovements.size != allocations.size || lines.isEmpty()
-        ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+        ) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
 
         val allocationsById = allocations.associateBy { it.allocId }
         val linesById = lines.associateBy { it.lineId }
         if (allocationsById.size != allocations.size || linesById.size != lines.size) {
-            return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
         }
 
         // Validate frozen line totals against the full allocation ledger.
         for (line in lines) {
             if (line.qty <= 0L || line.qty != line.baseQty ||
                 line.stripsPerBoxFrozen != 1 || line.unitType.name != "BOX"
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            ) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val lineAllocations = allocations.filter { it.lineId == line.lineId }
-            if (lineAllocations.isEmpty()) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            if (lineAllocations.isEmpty()) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val qty = sumNonNegative(lineAllocations.map { it.qtyBase })
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val revenue = sumNonNegative(lineAllocations.map { it.revenueFrozen })
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (qty != line.baseQty || revenue != line.lineTotal) {
-                return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             }
         }
 
         val restorePlan = mutableListOf<RestoreEntry>()
         for (movement in saleMovements) {
             val allocId = movement.allocId
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val allocation = allocationsById[allocId]
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val line = linesById[allocation.lineId]
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             val batchId = movement.batchId
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
 
             if (movement.saleId != invoice.saleId || movement.invoiceRef != invoice.displayNo ||
                 movement.reversesMovementId != null || movement.customerReturnId != null ||
@@ -107,15 +107,15 @@ class SaleCancellationServiceV9(
                 allocation.qtyBase != -movement.qtyDelta || allocation.revenueFrozen < 0L ||
                 allocation.costFrozen < 0L || allocation.costFrozen != -movement.costDelta ||
                 movement.itemId != line.itemId
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            ) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
 
             val batch = batchDao.getById(batchId)
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (batch.itemId != movement.itemId || batch.qtyRemaining < 0L ||
                 batch.costRemaining < 0L || batch.qtyReceived < batch.qtyRemaining
-            ) return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            ) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (movementDao.isSaleBlockedByPurchaseCorrection(batchId, movement.movementId)) {
-                return@withTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
+                return@withReadyTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
             }
             // Restore the exact cost frozen by the original allocation. Rounded unitCost
             // is display-only and must not be used to reconstruct historical sale cost.
@@ -123,13 +123,13 @@ class SaleCancellationServiceV9(
         }
 
         if (restorePlan.mapNotNull { it.movement.allocId }.toSet() != allocationsById.keys) {
-            return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+            return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
         }
 
         for (entry in restorePlan) {
             val original = entry.movement
             val batchId = original.batchId
-                ?: return@withTransaction SaleCancellationResultV9.InvalidSaleLedger
+                ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (batchDao.restoreSale(batchId, entry.qty, entry.cost) != 1) {
                 error("PHARMACY_V9:E_SALE_CANCEL_BATCH_RESTORE_FAILED")
             }
