@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.ItemEntity
 
 data class ItemDraftV9(
@@ -46,24 +46,24 @@ class ItemServiceV9(
     private val database: PharmacyDatabaseV9,
     private val clock: AppClock = SystemAppClock
 ) {
-    suspend fun create(draft: ItemDraftV9): ItemSaveResultV9 = database.withTransaction {
-        val normalized = normalize(draft) ?: return@withTransaction ItemSaveResultV9.InvalidName
-        validate(normalized)?.let { return@withTransaction it }
+    suspend fun create(draft: ItemDraftV9): ItemSaveResultV9 = database.withReadyTransaction {
+        val normalized = normalize(draft) ?: return@withReadyTransaction ItemSaveResultV9.InvalidName
+        validate(normalized)?.let { return@withReadyTransaction it }
 
         val dao = database.itemDao()
         if (dao.hasDuplicateNaturalKey(
                 normalized.tradeName, normalized.activeIngredient, normalized.strength,
                 normalized.dosageForm, normalized.company, 0L
             )
-        ) return@withTransaction ItemSaveResultV9.DuplicateNaturalKey
+        ) return@withReadyTransaction ItemSaveResultV9.DuplicateNaturalKey
 
         val barcode = normalized.barcode
         if (barcode != null && dao.hasDuplicateBarcode(barcode, 0L)) {
-            return@withTransaction ItemSaveResultV9.DuplicateBarcode
+            return@withReadyTransaction ItemSaveResultV9.DuplicateBarcode
         }
 
         val now = clock.nowMillis()
-        if (now < 0L) return@withTransaction ItemSaveResultV9.InvalidClock
+        if (now < 0L) return@withReadyTransaction ItemSaveResultV9.InvalidClock
 
         val id = dao.insert(
             ItemEntity(
@@ -89,22 +89,22 @@ class ItemServiceV9(
         ItemSaveResultV9.Saved(id)
     }
 
-    suspend fun update(itemId: Long, draft: ItemDraftV9): ItemSaveResultV9 = database.withTransaction {
+    suspend fun update(itemId: Long, draft: ItemDraftV9): ItemSaveResultV9 = database.withReadyTransaction {
         val dao = database.itemDao()
-        if (dao.getById(itemId) == null) return@withTransaction ItemSaveResultV9.ItemNotFound
+        if (dao.getById(itemId) == null) return@withReadyTransaction ItemSaveResultV9.ItemNotFound
 
-        val normalized = normalize(draft) ?: return@withTransaction ItemSaveResultV9.InvalidName
-        validate(normalized)?.let { return@withTransaction it }
+        val normalized = normalize(draft) ?: return@withReadyTransaction ItemSaveResultV9.InvalidName
+        validate(normalized)?.let { return@withReadyTransaction it }
 
         if (dao.hasDuplicateNaturalKey(
                 normalized.tradeName, normalized.activeIngredient, normalized.strength,
                 normalized.dosageForm, normalized.company, itemId
             )
-        ) return@withTransaction ItemSaveResultV9.DuplicateNaturalKey
+        ) return@withReadyTransaction ItemSaveResultV9.DuplicateNaturalKey
 
         val barcode = normalized.barcode
         if (barcode != null && dao.hasDuplicateBarcode(barcode, itemId)) {
-            return@withTransaction ItemSaveResultV9.DuplicateBarcode
+            return@withReadyTransaction ItemSaveResultV9.DuplicateBarcode
         }
 
         val changed = dao.updateCatalog(
@@ -125,10 +125,10 @@ class ItemServiceV9(
         if (changed == 1) ItemSaveResultV9.Saved(itemId) else ItemSaveResultV9.ItemNotFound
     }
 
-    suspend fun setActive(itemId: Long, active: Boolean): ItemActiveResultV9 = database.withTransaction {
+    suspend fun setActive(itemId: Long, active: Boolean): ItemActiveResultV9 = database.withReadyTransaction {
         val current = database.itemDao().getById(itemId)
-            ?: return@withTransaction ItemActiveResultV9.ItemNotFound
-        if (current.isActive == active) return@withTransaction ItemActiveResultV9.Unchanged
+            ?: return@withReadyTransaction ItemActiveResultV9.ItemNotFound
+        if (current.isActive == active) return@withReadyTransaction ItemActiveResultV9.Unchanged
         if (database.itemDao().setActive(itemId, active) == 1) {
             ItemActiveResultV9.Updated
         } else {
