@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.MovementType
@@ -32,21 +32,21 @@ class OpeningStockServiceV9(
         remainingCost: Long,
         expiryDate: Long? = null,
         note: String? = null
-    ): OpeningStockResultV9 = database.withTransaction {
+    ): OpeningStockResultV9 = database.withReadyTransaction {
         val item = database.itemDao().getById(itemId)
-            ?: return@withTransaction OpeningStockResultV9.ItemNotFound
-        if (!item.isActive) return@withTransaction OpeningStockResultV9.ItemInactive
-        if (qtyBoxes <= 0L) return@withTransaction OpeningStockResultV9.InvalidQuantity
-        if (remainingCost < 0L) return@withTransaction OpeningStockResultV9.InvalidCost
+            ?: return@withReadyTransaction OpeningStockResultV9.ItemNotFound
+        if (!item.isActive) return@withReadyTransaction OpeningStockResultV9.ItemInactive
+        if (qtyBoxes <= 0L) return@withReadyTransaction OpeningStockResultV9.InvalidQuantity
+        if (remainingCost < 0L) return@withReadyTransaction OpeningStockResultV9.InvalidCost
         if (item.requiresExpiry && expiryDate == null) {
-            return@withTransaction OpeningStockResultV9.ExpiryRequired
+            return@withReadyTransaction OpeningStockResultV9.ExpiryRequired
         }
 
         val now = clock.nowMillis()
-        if (now < 0L) return@withTransaction OpeningStockResultV9.InvalidClock
+        if (now < 0L) return@withReadyTransaction OpeningStockResultV9.InvalidClock
         val today = Instant.ofEpochMilli(now).atZone(clock.timeZone().toZoneId()).toLocalDate().toEpochDay()
         if (expiryDate != null && expiryDate < today) {
-            return@withTransaction OpeningStockResultV9.InvalidExpiry
+            return@withReadyTransaction OpeningStockResultV9.InvalidExpiry
         }
 
         val displayUnitCost = BigInteger.valueOf(remainingCost)
