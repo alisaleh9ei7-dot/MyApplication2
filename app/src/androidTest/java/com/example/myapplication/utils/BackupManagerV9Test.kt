@@ -10,6 +10,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
+import com.example.myapplication.data.v9.db.DatabasePreflightV9
+import com.example.myapplication.data.v9.db.DatabaseVerifierV9
+import com.example.myapplication.data.v9.db.V9RestoreJournal
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -43,6 +46,127 @@ class BackupManagerV9Test {
         publishedCopy?.delete()
         publishedCopy = null
         context.deleteDatabase(dbName)
+    }
+
+    @Test
+    fun restoreBackupV9_rollsBackToOldDatabaseWhenInstalledDatabaseVerificationFails() {
+        val isolatedRoot = File(context.cacheDir, "backup_manager_v9_verification_rollback")
+        isolatedRoot.deleteRecursively()
+        assertTrue(isolatedRoot.mkdirs())
+
+        val isolatedContext = isolatedDatabaseContext(isolatedRoot)
+        val dbFile = isolatedContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val stagedDb = File(isolatedRoot, "staged_new_database.db")
+        val stagedPrescriptions = File(isolatedRoot, "staged_prescriptions").apply { mkdirs() }
+        val prescriptionsDir = File(isolatedRoot, "prescriptions")
+        val imageUndoDir = File(isolatedRoot, "image_undo")
+        val backupFile = File(dbFile.path + ".bak")
+        val oldKey = "rollback-old-database"
+        val newKey = "rollback-new-database"
+
+        PharmacyDatabaseV9.closeAndReset()
+        isolatedContext.deleteDatabase(PharmacyDatabaseV9.DATABASE_NAME)
+        File(isolatedContext.noBackupFilesDir, "pharmacy_v9.ok").delete()
+
+        try {
+            val original = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            original.openHelper.writableDatabase.execSQL(
+                "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('$oldKey', 'original-value', NULL)"
+            )
+            PharmacyDatabaseV9.closeAndReset()
+
+            // The staged database is valid V9/16, but contains different data.
+            dbFile.copyTo(stagedDb, overwrite = true)
+            SQLiteDatabase.openDatabase(
+                stagedDb.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READWRITE
+            ).use { staged ->
+                staged.execSQL(
+                    "INSERT OR REPLACE INTO settings (`key`, value, description) VALUES ('$newKey', 'staged-value', NULL)"
+                )
+                assertTrue(staged.rawQuery("PRAGMA quick_check", null).use { it.moveToFirst() && it.getString(0) == "ok" })
+                assertTrue(DatabaseVerifierV9.verify(staged).isValid)
+            }
+
+            var installedVerifierWasInvoked = false
+            val restored = BackupManager.swapDatabaseAndImages(
+                stagedDb = stagedDb,
+                stagedPrescriptions = stagedPrescriptions,
+                dbFile = dbFile,
+                walFile = File(dbFile.path + "-wal"),
+                shmFile = File(dbFile.path + "-shm"),
+                bakFile = backupFile,
+                prescriptionsDir = prescriptionsDir,
+                imageUndoDir = imageUndoDir,
+                prepareSwap = { PharmacyDatabaseV9.closeAndReset() },
+                closeDb = { PharmacyDatabaseV9.closeAndReset() },
+                beforeSwap = { V9RestoreJournal.begin(dbFile) },
+                verifyDb = {
+                    installedVerifierWasInvoked = true
+                    SQLiteDatabase.openDatabase(
+                        dbFile.absolutePath,
+                        null,
+                        SQLiteDatabase.OPEN_READONLY
+                    ).use { installed ->
+                        installed.query(
+                            "SELECT value FROM settings WHERE `key` = '$newKey'"
+                        ).use { cursor ->
+                            assertTrue("The staged database was not installed before verification", cursor.moveToFirst())
+                            assertEquals("staged-value", cursor.getString(0))
+                        }
+                    }
+                    false // Simulate a post-install verification rejection.
+                },
+                rollbackRestore = {
+                    V9RestoreJournal.recover(dbFile) { candidate ->
+                        if (!DatabasePreflightV9.hasValidSqliteHeader(candidate)) {
+                            false
+                        } else {
+                            val preflight = DatabasePreflightV9.verify(isolatedContext, candidate)
+                                as? DatabasePreflightV9.Result.VerifiedExisting
+                            preflight?.schemaVersion == 16 &&
+                                SQLiteDatabase.openDatabase(
+                                    candidate.absolutePath,
+                                    null,
+                                    SQLiteDatabase.OPEN_READONLY
+                                ).use { DatabaseVerifierV9.verify(it).isValid }
+                        }
+                    }
+                    PharmacyDatabaseV9.markRestoredDatabaseVerified(isolatedContext)
+                }
+            )
+
+            assertTrue("Post-install verifier was not invoked", installedVerifierWasInvoked)
+            assertFalse("Restore should be rejected when installed DB verification fails", restored)
+            assertFalse(backupFile.exists())
+            assertFalse(File(dbFile.path + ".restore_journal").exists())
+            assertFalse(File(dbFile.path + ".restore_committed").exists())
+            assertFalse(File(dbFile.path + ".restore_rolled_back").exists())
+            assertFalse(File(dbFile.path + ".restore_recovery.tmp").exists())
+            assertFalse(File(dbFile.path + ".restore_failed").exists())
+
+            val reopened = PharmacyDatabaseV9.getDatabase(isolatedContext)
+            database = reopened
+            val reopenedSqlite = reopened.openHelper.writableDatabase
+            assertEquals(16, reopenedSqlite.version)
+            reopenedSqlite.query(
+                "SELECT value FROM settings WHERE `key` = '$oldKey'"
+            ).use { cursor ->
+                assertTrue("Original database data was not restored", cursor.moveToFirst())
+                assertEquals("original-value", cursor.getString(0))
+            }
+            reopenedSqlite.query(
+                "SELECT COUNT(*) FROM settings WHERE `key` = '$newKey'"
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+        } finally {
+            PharmacyDatabaseV9.closeAndReset()
+            database = null
+            isolatedRoot.deleteRecursively()
+        }
     }
 
     @Test
