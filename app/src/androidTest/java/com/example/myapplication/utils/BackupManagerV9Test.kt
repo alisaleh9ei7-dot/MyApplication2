@@ -109,8 +109,9 @@ class BackupManagerV9Test {
                         null,
                         SQLiteDatabase.OPEN_READONLY
                     ).use { installed ->
-                        installed.query(
-                            "SELECT value FROM settings WHERE `key` = '$newKey'"
+                        installed.rawQuery(
+                            "SELECT value FROM settings WHERE `key` = '$newKey'",
+                            null
                         ).use { cursor ->
                             assertTrue("The staged database was not installed before verification", cursor.moveToFirst())
                             assertEquals("staged-value", cursor.getString(0))
