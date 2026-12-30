@@ -24,6 +24,8 @@ import java.io.File
 import java.util.zip.ZipFile
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.CRC32
 import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
@@ -223,6 +225,81 @@ class BackupManagerV9Test {
         }
     }
 
+    /**
+     * Builds a valid ZIP containing two STORED entries with the same name.
+     * ZipOutputStream rejects duplicate names, so the test assembles the local
+     * records and central directory from two one-entry archives.
+     */
+    private fun createZipWithDuplicateEntries(
+        entries: List<Pair<String, ByteArray>>
+    ): ByteArray {
+        require(entries.size == 2 && entries[0].first == entries[1].first)
+
+        fun singleEntryParts(name: String, bytes: ByteArray): Pair<ByteArray, ByteArray> {
+            val output = ByteArrayOutputStream()
+            ZipOutputStream(output).use { zip ->
+                val crc = CRC32().apply { update(bytes) }
+                val entry = ZipEntry(name).apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = bytes.size.toLong()
+                    this.crc = crc.value
+                }
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+
+            val archiveBytes = output.toByteArray()
+            fun readU16(offset: Int): Int =
+                (archiveBytes[offset].toInt() and 0xff) or
+                    ((archiveBytes[offset + 1].toInt() and 0xff) shl 8)
+            fun readU32(offset: Int): Long =
+                (readU16(offset).toLong() or (readU16(offset + 2).toLong() shl 16))
+
+            val nameLength = readU16(26)
+            val extraLength = readU16(28)
+            val compressedSize = readU32(18).toInt()
+            val localEnd = 30 + nameLength + extraLength + compressedSize
+            val centralEnd = archiveBytes.size - 22 // Empty ZIP comment.
+            check(localEnd <= centralEnd)
+            return archiveBytes.copyOfRange(0, localEnd) to
+                archiveBytes.copyOfRange(localEnd, centralEnd)
+        }
+
+        val (firstLocal, firstCentral) = singleEntryParts(entries[0].first, entries[0].second)
+        val (secondLocal, secondCentralOriginal) = singleEntryParts(entries[1].first, entries[1].second)
+        val secondCentral = secondCentralOriginal.copyOf()
+        // Central-directory header field at offset 42 is the local-header offset.
+        val secondLocalOffset = firstLocal.size
+        for (i in 0 until 4) {
+            secondCentral[42 + i] = ((secondLocalOffset ushr (8 * i)) and 0xff).toByte()
+        }
+
+        val centralSize = firstCentral.size + secondCentral.size
+        val localSize = firstLocal.size + secondLocal.size
+        val end = ByteArray(22)
+        fun writeU16(offset: Int, value: Int) {
+            end[offset] = (value and 0xff).toByte()
+            end[offset + 1] = ((value ushr 8) and 0xff).toByte()
+        }
+        fun writeU32(offset: Int, value: Int) {
+            for (i in 0 until 4) {
+                end[offset + i] = ((value ushr (8 * i)) and 0xff).toByte()
+            }
+        }
+        writeU32(0, 0x06054b50)
+        writeU16(4, 0)
+        writeU16(6, 0)
+        writeU16(8, 2)
+        writeU16(10, 2)
+        writeU32(12, centralSize)
+        writeU32(16, localSize)
+        writeU16(20, 0)
+
+        return firstLocal + secondLocal + firstCentral + secondCentral + end
+    }
+
     private fun assertRejectedArchivePreservesLiveDatabase(
         scenario: String,
         archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>
@@ -249,11 +326,15 @@ class BackupManagerV9Test {
             PharmacyDatabaseV9.closeAndReset()
 
             val entries = archiveEntries(dbFile, isolatedContext.cacheDir)
-            ZipOutputStream(archive.outputStream().buffered()).use { zip ->
-                entries.forEach { (name, bytes) ->
-                    zip.putNextEntry(ZipEntry(name))
-                    zip.write(bytes)
-                    zip.closeEntry()
+            if (entries.map { it.first }.distinct().size != entries.size) {
+                archive.writeBytes(createZipWithDuplicateEntries(entries))
+            } else {
+                ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                    entries.forEach { (name, bytes) ->
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(bytes)
+                        zip.closeEntry()
+                    }
                 }
             }
 
