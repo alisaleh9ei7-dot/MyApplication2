@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.InvoiceCounterEntity
 import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.SalesInvoiceEntity
@@ -51,16 +51,16 @@ class SaleDraftServiceV9(
         cartUuid: String,
         customerName: String?,
         lines: List<SaleLineDraftV9>
-    ): SaleDraftResultV9 = database.withTransaction {
+    ): SaleDraftResultV9 = database.withReadyTransaction {
         val cleanUuid = cartUuid.trim().lowercase(Locale.ROOT)
-        if (!isCanonicalUuid(cleanUuid)) return@withTransaction SaleDraftResultV9.InvalidCartUuid
+        if (!isCanonicalUuid(cleanUuid)) return@withReadyTransaction SaleDraftResultV9.InvalidCartUuid
         val cleanCustomer = customerName?.trim()?.takeIf { it.isNotEmpty() }
         if (customerName != null && cleanCustomer == null) {
-            return@withTransaction SaleDraftResultV9.InvalidCustomerName
+            return@withReadyTransaction SaleDraftResultV9.InvalidCustomerName
         }
-        if (lines.isEmpty()) return@withTransaction SaleDraftResultV9.EmptySale
+        if (lines.isEmpty()) return@withReadyTransaction SaleDraftResultV9.EmptySale
         if (lines.map { it.itemId }.toSet().size != lines.size) {
-            return@withTransaction SaleDraftResultV9.DuplicateItem
+            return@withReadyTransaction SaleDraftResultV9.DuplicateItem
         }
 
         val normalized = mutableListOf<ValidatedLine>()
@@ -69,22 +69,22 @@ class SaleDraftServiceV9(
         var net = BigInteger.ZERO
         for (line in lines) {
             if (line.itemId <= 0L || line.qty <= 0L) {
-                return@withTransaction SaleDraftResultV9.InvalidQuantity
+                return@withReadyTransaction SaleDraftResultV9.InvalidQuantity
             }
-            if (line.unitPrice < 0L) return@withTransaction SaleDraftResultV9.InvalidPrice
-            if (line.lineDiscount < 0L) return@withTransaction SaleDraftResultV9.InvalidDiscount
+            if (line.unitPrice < 0L) return@withReadyTransaction SaleDraftResultV9.InvalidPrice
+            if (line.lineDiscount < 0L) return@withReadyTransaction SaleDraftResultV9.InvalidDiscount
             val lineGross = BigInteger.valueOf(line.qty).multiply(BigInteger.valueOf(line.unitPrice))
             val lineNet = lineGross.subtract(BigInteger.valueOf(line.lineDiscount))
-            if (lineNet.signum() < 0) return@withTransaction SaleDraftResultV9.InvalidDiscount
+            if (lineNet.signum() < 0) return@withReadyTransaction SaleDraftResultV9.InvalidDiscount
             gross = gross.add(lineGross)
             discount = discount.add(BigInteger.valueOf(line.lineDiscount))
             net = net.add(lineNet)
             normalized += ValidatedLine(line, lineNet.longValueOrNull()
-                ?: return@withTransaction SaleDraftResultV9.ArithmeticOverflow)
+                ?: return@withReadyTransaction SaleDraftResultV9.ArithmeticOverflow)
         }
-        val grossLong = gross.longValueOrNull() ?: return@withTransaction SaleDraftResultV9.ArithmeticOverflow
-        val discountLong = discount.longValueOrNull() ?: return@withTransaction SaleDraftResultV9.ArithmeticOverflow
-        val netLong = net.longValueOrNull() ?: return@withTransaction SaleDraftResultV9.ArithmeticOverflow
+        val grossLong = gross.longValueOrNull() ?: return@withReadyTransaction SaleDraftResultV9.ArithmeticOverflow
+        val discountLong = discount.longValueOrNull() ?: return@withReadyTransaction SaleDraftResultV9.ArithmeticOverflow
+        val netLong = net.longValueOrNull() ?: return@withReadyTransaction SaleDraftResultV9.ArithmeticOverflow
 
         val dao = database.salesDao()
         val existing = dao.getInvoiceByCartUuid(cleanUuid)
@@ -105,7 +105,7 @@ class SaleDraftServiceV9(
                         stored.stripsPerBoxFrozen == 1 &&
                         stored.baseQty == stored.qty
                 }
-            return@withTransaction if (samePayload) {
+            return@withReadyTransaction if (samePayload) {
                 SaleDraftResultV9.AlreadyCreated(existing.saleId, existing.displayNo)
             } else {
                 SaleDraftResultV9.RequestKeyConflict
@@ -115,17 +115,17 @@ class SaleDraftServiceV9(
         // Resolve an existing request key against its frozen payload before consulting mutable item state.
         for (line in normalized) {
             val item = database.itemDao().getById(line.draft.itemId)
-                ?: return@withTransaction SaleDraftResultV9.ItemUnavailable
-            if (!item.isActive) return@withTransaction SaleDraftResultV9.ItemUnavailable
+                ?: return@withReadyTransaction SaleDraftResultV9.ItemUnavailable
+            if (!item.isActive) return@withReadyTransaction SaleDraftResultV9.ItemUnavailable
             val price = item.boxSalePrice
-                ?: return@withTransaction SaleDraftResultV9.InvalidPrice
+                ?: return@withReadyTransaction SaleDraftResultV9.InvalidPrice
             if (price <= 0L || line.draft.unitPrice != price) {
-                return@withTransaction SaleDraftResultV9.InvalidPrice
+                return@withReadyTransaction SaleDraftResultV9.InvalidPrice
             }
         }
 
         val now = clock.nowMillis()
-        if (now < 0L) return@withTransaction SaleDraftResultV9.InvalidClock
+        if (now < 0L) return@withReadyTransaction SaleDraftResultV9.InvalidClock
         val localDate = Instant.ofEpochMilli(now).atZone(clock.timeZone().toZoneId()).toLocalDate()
         val todayEpochDay = localDate.toEpochDay()
         for (line in normalized) {
@@ -133,7 +133,7 @@ class SaleDraftServiceV9(
                 .fold(BigInteger.ZERO) { acc, batch -> acc.add(BigInteger.valueOf(batch.qtyRemaining)) }
             val availableLong = if (available > BigInteger.valueOf(Long.MAX_VALUE)) Long.MAX_VALUE else available.longValueExact()
             if (available < BigInteger.valueOf(line.draft.qty)) {
-                return@withTransaction SaleDraftResultV9.InsufficientStock(
+                return@withReadyTransaction SaleDraftResultV9.InsufficientStock(
                     itemId = line.draft.itemId,
                     requested = line.draft.qty,
                     available = availableLong
@@ -146,14 +146,14 @@ class SaleDraftServiceV9(
             1L
         } else {
             if (counter.lastNumber >= 999_999L) {
-                return@withTransaction SaleDraftResultV9.InvoiceNumberExhausted
+                return@withReadyTransaction SaleDraftResultV9.InvoiceNumberExhausted
             }
             counter.lastNumber + 1L
         }
         if (counter == null) {
             dao.insertInvoiceCounter(InvoiceCounterEntity(yearMonth, nextNumber))
         } else if (dao.advanceInvoiceCounter(yearMonth, counter.lastNumber, nextNumber) != 1) {
-            return@withTransaction SaleDraftResultV9.ArithmeticOverflow
+            return@withReadyTransaction SaleDraftResultV9.ArithmeticOverflow
         }
 
         val suffix = cleanUuid.replace("-", "").takeLast(4).uppercase(Locale.ROOT)
