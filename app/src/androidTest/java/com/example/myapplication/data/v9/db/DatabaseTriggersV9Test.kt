@@ -1012,22 +1012,17 @@ class DatabaseTriggersV9Test {
                 assertStockOutRejected(db, batchId, itemId, -1, -100, reason)
             }
 
-            // All three supported reasons are accepted by the SQL boundary.
+            // Each supported reason is accepted on its own valid batch.
             for (reason in listOf("EXPIRED", "DAMAGED", "ENTRY_ERROR")) {
+                val validBatchId = insertOpeningBatch(db, itemId)
+                insertOpeningMovement(db, validBatchId, itemId, 1, 100)
                 db.execSQL(
-                    "UPDATE batches SET qtyRemaining=1, costRemaining=100 WHERE batchId=?",
-                    arrayOf(batchId)
+                    "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                    arrayOf(validBatchId)
                 )
-                insertStockOutMovementWithFields(db, batchId, itemId, -1, -100, reason)
-                // A new batch is required for the next accepted reason.
-                if (reason != "ENTRY_ERROR") {
-                    val nextBatch = insertOpeningBatch(db, itemId)
-                    insertOpeningMovement(db, nextBatch, itemId, 1, 100)
-                    db.execSQL(
-                        "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
-                        arrayOf(nextBatch)
-                    )
-                }
+                insertStockOutMovementWithFields(
+                    db, validBatchId, itemId, -1, -100, reason
+                )
             }
         } finally {
             db.close()
@@ -1101,9 +1096,16 @@ class DatabaseTriggersV9Test {
                 db, batchId, otherItemId, -1, -100, "DAMAGED",
                 saleId = sale.saleId
             )
+            val allocId = db.query(
+                "SELECT allocId FROM sale_allocations WHERE lineId=?",
+                arrayOf(sale.lineId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
             assertStockOutRejected(
                 db, batchId, otherItemId, -1, -100, "DAMAGED",
-                saleId = sale.saleId, allocId = sale.lineId
+                saleId = sale.saleId, allocId = allocId
             )
             assertStockOutRejected(
                 db, batchId, otherItemId, -1, -100, "DAMAGED",
