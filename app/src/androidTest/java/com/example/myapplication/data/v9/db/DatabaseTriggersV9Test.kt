@@ -230,6 +230,7 @@ class DatabaseTriggersV9Test {
                     db, wrongItemBatch, otherItemId, 1, 100
                 )
             }
+            insertOpeningMovement(db, wrongItemBatch, itemId, 1, 100)
 
             val invoiceBatch = insertOpeningBatch(db, itemId)
             assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
@@ -237,6 +238,7 @@ class DatabaseTriggersV9Test {
                     db, invoiceBatch, itemId, 1, 100, invoiceRef = "OPEN-REF"
                 )
             }
+            insertOpeningMovement(db, invoiceBatch, itemId, 1, 100)
 
             val validBatch = insertOpeningBatch(db, itemId)
             insertOpeningMovement(db, validBatch, itemId, 1, 100)
