@@ -415,14 +415,7 @@ fun SettingsScreenV9(
                 csvResult?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
             }
         }
-        Card(
-                shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                } else {
+        } else {
             Text(
                 "الوضع الآمن: تعذر فتح قاعدة V9. يمكنك تصدير نسخة إنقاذ خام أو استعادة نسخة احتياطية سليمة فقط.",
                 color = MaterialTheme.colorScheme.error,
@@ -434,6 +427,13 @@ fun SettingsScreenV9(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        Card(
+                shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
                 Card(
