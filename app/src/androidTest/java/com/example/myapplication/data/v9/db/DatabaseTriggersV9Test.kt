@@ -258,6 +258,61 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun openingMovementRejectsInvalidQuantityCostAndMissingOrForbiddenLinks() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            // Isolate the OPENING validator so its own rejection condition is observed.
+            db.execSQL("DROP TRIGGER trg_v9_movement_matches_batch_delta")
+            db.execSQL("DROP TRIGGER trg_v9_movement_link_shape")
+            val itemId = insertItem(db, "Opening invalid movement item")
+
+            val zeroQuantityBatch = insertOpeningBatch(
+                db, itemId, qtyReceived = 1, qtyRemaining = 0, costRemaining = 0
+            )
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, zeroQuantityBatch, itemId, 0, 0
+                )
+            }
+
+            val zeroCostBatch = insertOpeningBatch(
+                db, itemId, qtyReceived = 1, qtyRemaining = 1, costRemaining = 0
+            )
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, zeroCostBatch, itemId, 1, -1
+                )
+            }
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, null, itemId, 1, 100
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, zeroCostBatch, itemId, 1, 0, saleId = 1
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, zeroCostBatch, itemId, 1, 0, allocId = 1
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, zeroCostBatch, itemId, 1, 0, reversesMovementId = 1
+                )
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     @Test
     fun unsupportedMovementTypesAreRejectedAtSqlBoundary() {
         val db = helper.createDatabase(testDb, 16)
@@ -524,15 +579,32 @@ class DatabaseTriggersV9Test {
             DatabaseTriggersV9.ensureTriggers(db)
             val itemId = insertItem(db)
 
-            fun insertBatch(qtyRemaining: Int, costRemaining: Long) {
+            fun insertBatch(
+                qtyRemaining: Int,
+                costRemaining: Long,
+                qtyReceived: Int = 1
+            ) {
                 db.execSQL(
                     """INSERT INTO batches(
                         itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
                         qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
                         costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
-                    ) VALUES(?,1,'OPENING',NULL,NULL,1,?,0,?,100,0,NULL,NULL,1,1)""",
-                    arrayOf(itemId, qtyRemaining, costRemaining)
+                    ) VALUES(?,1,'OPENING',NULL,NULL,?,?,0,?,100,0,NULL,NULL,1,1)""",
+                    arrayOf(itemId, qtyReceived, qtyRemaining, costRemaining)
                 )
+            }
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_BATCH_BALANCE_INVALID") {
+                insertBatch(qtyRemaining = 0, costRemaining = 0, qtyReceived = 0)
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_BATCH_BALANCE_INVALID") {
+                insertBatch(qtyRemaining = -1, costRemaining = 0)
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_BATCH_BALANCE_INVALID") {
+                insertBatch(qtyRemaining = 1, costRemaining = -1)
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_BATCH_BALANCE_INVALID") {
+                insertBatch(qtyRemaining = 2, costRemaining = 100)
             }
 
             var rejected = false
@@ -1597,7 +1669,7 @@ class DatabaseTriggersV9Test {
 
     private fun insertOpeningMovementWithLinks(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
-        batchId: Long,
+        batchId: Long?,
         itemId: Long,
         qtyDelta: Int,
         costDelta: Long,
