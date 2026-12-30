@@ -40,6 +40,7 @@ object BackupManager {
     private const val V9_DB_ENTRY = PharmacyDatabaseV9.DATABASE_NAME
     private const val PRESCRIPTIONS_PREFIX = PrescriptionStorage.DIR_NAME + "/"
     private const val MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024 // سقف حجم الاستعادة (ضد Zip Bomb)
+    private const val MAX_ARCHIVE_BYTES = MAX_TOTAL_BYTES + 16L * 1024 * 1024 // حد ملف ZIP مع هامش لرؤوس الأرشيف
     private const val BUFFER_SIZE = 8 * 1024
 
     /** مجلد تراجع صور الوصفات أثناء الاستعادة (داخل filesDir كي لا يُمسح كـ cache أثناء العملية). */
@@ -222,16 +223,37 @@ object BackupManager {
     }
 
     /** استعادة نسخة V9 فقط. لا تُقبل نسخة V7 ولا يُفتح Room قبل تحقق الملف المرحلي. */
-    suspend fun restoreBackupV9(context: Context, backupUri: Uri): Boolean = withContext(Dispatchers.IO) {
+    suspend fun restoreBackupV9(context: Context, backupUri: Uri): Boolean =
+        restoreBackupV9WithArchiveLimit(context, backupUri, MAX_ARCHIVE_BYTES)
+
+    /** Test seam: exercises the same restore path with a small archive-copy limit. */
+    internal suspend fun restoreBackupV9WithArchiveLimitForTest(
+        context: Context,
+        backupUri: Uri,
+        maxArchiveBytes: Long
+    ): Boolean {
+        require(maxArchiveBytes > 0L)
+        return restoreBackupV9WithArchiveLimit(context, backupUri, maxArchiveBytes)
+    }
+
+    private suspend fun restoreBackupV9WithArchiveLimit(
+        context: Context,
+        backupUri: Uri,
+        maxArchiveBytes: Long
+    ): Boolean = withContext(Dispatchers.IO) {
         if (!opMutex.tryLock()) return@withContext false
         try {
-            restoreV9Locked(context.applicationContext, backupUri)
+            restoreV9Locked(context.applicationContext, backupUri, maxArchiveBytes)
         } finally {
             opMutex.unlock()
         }
     }
 
-    private fun restoreV9Locked(appContext: Context, backupUri: Uri): Boolean {
+    private fun restoreV9Locked(
+        appContext: Context,
+        backupUri: Uri,
+        maxArchiveBytes: Long
+    ): Boolean {
         val tempZip = File(appContext.cacheDir, "temp_restore_v9.zip")
         val staging = File(appContext.cacheDir, "restore_staging_v9")
         val dbFile = appContext.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
@@ -246,7 +268,7 @@ object BackupManager {
             if (staging.exists() && !staging.deleteRecursively()) throw IOException("Cannot clear V9 staging")
             if (!staging.mkdirs() && !staging.isDirectory) throw IOException("Cannot create V9 staging")
             val input = appContext.contentResolver.openInputStream(backupUri) ?: return false
-            input.use { source -> FileOutputStream(tempZip).use { target -> source.copyTo(target) } }
+            input.use { source -> copyLimited(source, tempZip, maxArchiveBytes) }
             val stagedDb = File(staging, V9_DB_ENTRY)
             var foundDb = false
             var total = 0L
