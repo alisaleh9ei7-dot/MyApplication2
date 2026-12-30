@@ -519,8 +519,8 @@ class BackupManagerV9Test {
 
     private fun assertRejectedArchivePreservesLiveDatabase(
         scenario: String,
-        archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>,
-        maxArchiveBytes: Long? = null
+        maxArchiveBytes: Long? = null,
+        archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>
     ) = runBlocking {
         val isolatedRoot = File(context.cacheDir, "backup_manager_v9_reject_$scenario")
         isolatedRoot.deleteRecursively()
