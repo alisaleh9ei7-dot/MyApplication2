@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseReadinessGate
 import com.example.myapplication.data.v9.entity.MovementType
 import com.example.myapplication.data.v9.entity.PurchaseCorrectionEntity
 import com.example.myapplication.data.v9.entity.PurchaseCorrectionLineEntity
@@ -16,6 +17,7 @@ import com.example.myapplication.data.v9.entity.PurchaseStatus
 import com.example.myapplication.data.v9.entity.StockMovementEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,11 +44,17 @@ class PurchaseCorrectionServiceV9Test {
     private val t0 = 1_800_000_000_000L
     private val clock = FixedAppClock(t0 + 100_000L)
 
+    @Before
+    fun setUp() {
+        DatabaseReadinessGate.markReadyForTests()
+    }
+
     @After
     fun tearDown() {
         db?.close()
         db = null
         context.deleteDatabase(dbName)
+        DatabaseReadinessGate.resetForTests()
     }
 
     @Ignore("Later")
