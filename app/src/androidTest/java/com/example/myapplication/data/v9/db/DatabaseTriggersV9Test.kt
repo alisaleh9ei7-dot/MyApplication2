@@ -445,7 +445,7 @@ class DatabaseTriggersV9Test {
         try {
             DatabaseTriggersV9.ensureTriggers(db)
             val itemId = insertItem(db)
-            val secondItemId = insertItem(db)
+            val secondItemId = insertItem(db, "Trigger test item 2")
             val purchaseLineId = insertDraftPurchaseLine(db, itemId)
             val batchId = insertOpeningBatch(db, itemId)
 
@@ -502,7 +502,7 @@ class DatabaseTriggersV9Test {
             )
             insertStockOutMovement(db, validBatchId, itemId, -1, -100)
 
-            val mismatchItemId = insertItem(db)
+            val mismatchItemId = insertItem(db, "Trigger test item 2")
             val mismatchBatchId = insertOpeningBatch(db, mismatchItemId)
             insertOpeningMovement(db, mismatchBatchId, mismatchItemId, 1, 100)
             db.execSQL(
@@ -614,13 +614,17 @@ class DatabaseTriggersV9Test {
         }
     }
 
-    private fun insertItem(db: androidx.sqlite.db.SupportSQLiteDatabase): Long {
+    private fun insertItem(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        tradeName: String = "Trigger test item"
+    ): Long {
         db.execSQL(
             """INSERT INTO items(
                 tradeName, activeIngredient, strength, dosageForm, company, category,
                 location, barcode, requiresPrescription, stripsPerBox, boxSalePrice,
                 reorderLevel, isActive, createdAt, requiresExpiry
-            ) VALUES('Trigger test item','','','','','',NULL,NULL,0,NULL,NULL,0,1,1,0)"""
+            ) VALUES(?, '', '', '', '', '', NULL, NULL, 0, NULL, NULL, 0, 1, 1, 0)""",
+            arrayOf(tradeName)
         )
         return db.query("SELECT last_insert_rowid()").use { cursor ->
             check(cursor.moveToFirst())
