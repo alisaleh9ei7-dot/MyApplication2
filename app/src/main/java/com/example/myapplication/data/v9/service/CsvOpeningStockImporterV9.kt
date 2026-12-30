@@ -1,10 +1,11 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseReadinessGate
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.ItemEntity
@@ -164,8 +165,9 @@ class CsvOpeningStockImporterV9(
     }
 
     suspend fun apply(preview: CsvOpeningStockPreviewV9): CsvOpeningStockImportResultV9 {
+        DatabaseReadinessGate.requireReady()
         require(preview.canImport) { "CSV preview contains validation errors." }
-        return database.withTransaction {
+        return database.withReadyTransaction {
             ensureEmptyDatabase()
             val now = clock.nowMillis()
             check(now >= 0L) { "Invalid application clock." }
