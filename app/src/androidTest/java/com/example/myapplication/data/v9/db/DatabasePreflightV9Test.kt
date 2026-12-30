@@ -244,6 +244,46 @@ class DatabasePreflightV9Test {
     }
 
     @Test
+    fun supportSQLiteFixturePersistsIntegrityViolationAfterReopen() {
+        context.deleteDatabase(testDb)
+        try {
+            val supportDatabase = helper.createDatabase(testDb, 16)
+            try {
+                supportDatabase.execSQL(
+                    "CREATE TABLE integrity_check_fixture (value INTEGER NOT NULL CHECK(value > 0))"
+                )
+                supportDatabase.execSQL("PRAGMA ignore_check_constraints = ON")
+                supportDatabase.execSQL("INSERT INTO integrity_check_fixture(value) VALUES(0)")
+                supportDatabase.execSQL("PRAGMA ignore_check_constraints = OFF")
+            } finally {
+                supportDatabase.close()
+            }
+
+            val readOnlyDatabase = SQLiteDatabase.openDatabase(
+                testFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY
+            )
+            val integrityRows = try {
+                readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0))
+                    }
+                }
+            } finally {
+                readOnlyDatabase.close()
+            }
+
+            assertTrue(
+                "SupportSQLiteDatabase fixture should persist CHECK violation after reopen; actual: $integrityRows",
+                integrityRows.any { it.contains("CHECK constraint failed") }
+            )
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
     fun integrityCheckFailureIsRejectedBeforeRoomOpens() {
         context.deleteDatabase(testDb)
         helper.createDatabase(testDb, 16).close()
