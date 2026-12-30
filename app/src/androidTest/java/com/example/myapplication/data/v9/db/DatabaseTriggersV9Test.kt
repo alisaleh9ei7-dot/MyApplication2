@@ -523,6 +523,117 @@ class DatabaseTriggersV9Test {
         }
     }
 
+    @Test
+    fun itemChangeHistoryRejectsUpdate() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            insertItemChange(db, itemId)
+
+            var rejectionMessage: String? = null
+            try {
+                db.execSQL(
+                    "UPDATE item_changes SET oldValue = 'tampered' WHERE itemId = ?",
+                    arrayOf(itemId)
+                )
+            } catch (error: android.database.sqlite.SQLiteConstraintException) {
+                rejectionMessage = error.message
+            }
+
+            assertTrue(
+                "item_changes UPDATE must be rejected by its immutability trigger: $rejectionMessage",
+                rejectionMessage.orEmpty().contains("PHARMACY_V9:E_ITEM_CHANGE_IMMUTABLE")
+            )
+            db.query(
+                "SELECT oldValue FROM item_changes WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals("old name", cursor.getString(0))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun itemChangeHistoryRejectsDelete() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            insertItemChange(db, itemId)
+
+            var rejectionMessage: String? = null
+            try {
+                db.execSQL("DELETE FROM item_changes WHERE itemId = ?", arrayOf(itemId))
+            } catch (error: android.database.sqlite.SQLiteConstraintException) {
+                rejectionMessage = error.message
+            }
+
+            assertTrue(
+                "item_changes DELETE must be rejected by its immutability trigger: $rejectionMessage",
+                rejectionMessage.orEmpty().contains("PHARMACY_V9:E_ITEM_CHANGE_IMMUTABLE")
+            )
+            db.query(
+                "SELECT COUNT(*) FROM item_changes WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun itemWithHistoryRejectsDelete() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            insertItemChange(db, itemId)
+
+            var rejectionMessage: String? = null
+            try {
+                db.execSQL("DELETE FROM items WHERE itemId = ?", arrayOf(itemId))
+            } catch (error: android.database.sqlite.SQLiteConstraintException) {
+                rejectionMessage = error.message
+            }
+
+            assertTrue(
+                "Deleting an item with history must be rejected by its history trigger: $rejectionMessage",
+                rejectionMessage.orEmpty().contains("PHARMACY_V9:E_ITEM_DELETE_NOT_ALLOWED")
+            )
+            db.query(
+                "SELECT COUNT(*) FROM items WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals(1, cursor.getInt(0))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    private fun insertItemChange(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        itemId: Long
+    ) {
+        db.execSQL(
+            """INSERT INTO item_changes(
+                itemId, changedAt, fieldName, oldValue, newValue, reason
+            ) VALUES(?,1,'tradeName','old name','new name','trigger test')""",
+            arrayOf(itemId)
+        )
+    }
+
     private fun insertOpeningBatch(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         itemId: Long,
