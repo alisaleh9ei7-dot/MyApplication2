@@ -6,8 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseReadinessGate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,11 +23,17 @@ class ItemServiceV9Test {
     private val dbName = "item_service_v9_test.db"
     private var db: PharmacyDatabaseV9? = null
 
+    @Before
+    fun setUp() {
+        DatabaseReadinessGate.markReadyForTests()
+    }
+
     @After
     fun tearDown() {
         db?.close()
         db = null
         context.deleteDatabase(dbName)
+        DatabaseReadinessGate.resetForTests()
     }
 
     @Test
