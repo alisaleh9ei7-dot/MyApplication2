@@ -757,10 +757,6 @@ class DatabaseTriggersV9Test {
             val lineId = insertSaleLine(db, saleId, itemId)
             val allocId = insertSaleAllocation(db, lineId, batchId)
 
-            db.execSQL(
-                "UPDATE batches SET qtyRemaining=0, costRemaining=1 WHERE batchId=?",
-                arrayOf(batchId)
-            )
             assertTriggerRejected(db, "PHARMACY_V9:E_SALE_MOVEMENT_INVALID") {
                 insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -99, 2)
             }
