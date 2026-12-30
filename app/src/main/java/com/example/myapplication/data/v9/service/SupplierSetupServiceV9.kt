@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.SupplierEntity
 import com.example.myapplication.data.v9.entity.SupplierEntryEntity
 import com.example.myapplication.data.v9.entity.SupplierEntryType
@@ -29,16 +29,16 @@ class SupplierSetupServiceV9(
     private val clock: AppClock = SystemAppClock
 ) {
     suspend fun update(supplierId: Long, draft: SupplierUpdateDraftV9): SupplierUpdateResultV9 =
-        database.withTransaction {
-            if (supplierId <= 0L) return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+        database.withReadyTransaction {
+            if (supplierId <= 0L) return@withReadyTransaction SupplierUpdateResultV9.SupplierNotFound
             val dao = database.supplierDao()
             if (dao.getSupplier(supplierId) == null) {
-                return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+                return@withReadyTransaction SupplierUpdateResultV9.SupplierNotFound
             }
             val name = draft.name.trim()
-            if (name.isEmpty()) return@withTransaction SupplierUpdateResultV9.InvalidName
+            if (name.isEmpty()) return@withReadyTransaction SupplierUpdateResultV9.InvalidName
             if (dao.getSupplierByNameExcluding(name, supplierId) != null) {
-                return@withTransaction SupplierUpdateResultV9.DuplicateName
+                return@withReadyTransaction SupplierUpdateResultV9.DuplicateName
             }
             val updated = dao.updateSupplierDetails(
                 supplierId = supplierId,
@@ -46,18 +46,18 @@ class SupplierSetupServiceV9(
                 phone = draft.phone?.trim()?.takeIf { it.isNotEmpty() },
                 notes = draft.notes?.trim()?.takeIf { it.isNotEmpty() }
             )
-            if (updated != 1) return@withTransaction SupplierUpdateResultV9.SupplierNotFound
+            if (updated != 1) return@withReadyTransaction SupplierUpdateResultV9.SupplierNotFound
             SupplierUpdateResultV9.Updated(supplierId)
         }
 
-    suspend fun create(draft: SupplierSetupDraftV9): SupplierSetupResultV9 = database.withTransaction {
+    suspend fun create(draft: SupplierSetupDraftV9): SupplierSetupResultV9 = database.withReadyTransaction {
         val name = draft.name.trim()
-        if (name.isEmpty()) return@withTransaction SupplierSetupResultV9.InvalidName
+        if (name.isEmpty()) return@withReadyTransaction SupplierSetupResultV9.InvalidName
         val now = clock.nowMillis()
-        if (now < 0L) return@withTransaction SupplierSetupResultV9.InvalidClock
+        if (now < 0L) return@withReadyTransaction SupplierSetupResultV9.InvalidClock
         val dao = database.supplierDao()
         if (dao.getSupplierByName(name) != null) {
-            return@withTransaction SupplierSetupResultV9.DuplicateName
+            return@withReadyTransaction SupplierSetupResultV9.DuplicateName
         }
         val supplierId = dao.insertSupplier(
             SupplierEntity(
@@ -68,7 +68,7 @@ class SupplierSetupServiceV9(
                 createdAt = now
             )
         )
-        if (supplierId <= 0L) return@withTransaction SupplierSetupResultV9.DuplicateName
+        if (supplierId <= 0L) return@withReadyTransaction SupplierSetupResultV9.DuplicateName
 
         val openingId = if (draft.openingBalance == 0L) null else {
             val inserted = dao.insertEntry(
