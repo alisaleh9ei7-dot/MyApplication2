@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.domain.PurchaseCorrectionCalculation
 import com.example.myapplication.data.v9.domain.PurchaseCorrectionCalculator
 import com.example.myapplication.data.v9.entity.BatchEntity
@@ -101,26 +101,26 @@ class PurchaseCorrectionServiceV9(
 ) {
 
     suspend fun previewCorrection(correctionId: Long): PurchaseCorrectionPreviewResultV9 =
-        database.withTransaction {
+        database.withReadyTransaction {
             val dao = database.purchaseCorrectionDao()
 
             val correction = dao.getCorrection(correctionId)
-                ?: return@withTransaction PurchaseCorrectionPreviewResultV9.CorrectionNotFound
+                ?: return@withReadyTransaction PurchaseCorrectionPreviewResultV9.CorrectionNotFound
             if (!isEditableDraft(correction)) {
-                return@withTransaction PurchaseCorrectionPreviewResultV9.NotDraft
+                return@withReadyTransaction PurchaseCorrectionPreviewResultV9.NotDraft
             }
 
             val lines = dao.linesForCorrection(correctionId)
-            if (lines.isEmpty()) return@withTransaction PurchaseCorrectionPreviewResultV9.EmptyCorrection
+            if (lines.isEmpty()) return@withReadyTransaction PurchaseCorrectionPreviewResultV9.EmptyCorrection
 
             val now = clock.nowMillis()
-            if (now < 0L) return@withTransaction PurchaseCorrectionPreviewResultV9.InvalidTime
+            if (now < 0L) return@withReadyTransaction PurchaseCorrectionPreviewResultV9.InvalidTime
 
             // Calculate and validate every line before the first write.
             val plans = ArrayList<PlannedLine>(lines.size)
             for (line in lines) {
                 when (val result = computeLine(correction, line)) {
-                    is LineResult.Rejected -> return@withTransaction PurchaseCorrectionPreviewResultV9.InvalidLine(
+                    is LineResult.Rejected -> return@withReadyTransaction PurchaseCorrectionPreviewResultV9.InvalidLine(
                         line.correctionLineId, result.issue, result.detail
                     )
                     is LineResult.Ok -> plans += result.plan
@@ -128,7 +128,7 @@ class PurchaseCorrectionServiceV9(
             }
 
             val supplierAmountDelta = sumSupplierDelta(plans)
-                ?: return@withTransaction PurchaseCorrectionPreviewResultV9.ArithmeticOverflow
+                ?: return@withReadyTransaction PurchaseCorrectionPreviewResultV9.ArithmeticOverflow
 
             for (plan in plans) {
                 val line = plan.line
@@ -172,30 +172,30 @@ class PurchaseCorrectionServiceV9(
         }
 
     suspend fun confirmCorrection(correctionId: Long): PurchaseCorrectionConfirmResultV9 =
-        database.withTransaction {
+        database.withReadyTransaction {
             val dao = database.purchaseCorrectionDao()
             val movementDao = database.stockMovementDao()
 
             val correction = dao.getCorrection(correctionId)
-                ?: return@withTransaction PurchaseCorrectionConfirmResultV9.CorrectionNotFound
+                ?: return@withReadyTransaction PurchaseCorrectionConfirmResultV9.CorrectionNotFound
             if (correction.status == STATUS_CONFIRMED) {
-                return@withTransaction PurchaseCorrectionConfirmResultV9.AlreadyConfirmed
+                return@withReadyTransaction PurchaseCorrectionConfirmResultV9.AlreadyConfirmed
             }
             if (!isEditableDraft(correction)) {
-                return@withTransaction PurchaseCorrectionConfirmResultV9.NotDraft
+                return@withReadyTransaction PurchaseCorrectionConfirmResultV9.NotDraft
             }
             val previewedAt = correction.previewedAt
-                ?: return@withTransaction PurchaseCorrectionConfirmResultV9.NotPreviewed
+                ?: return@withReadyTransaction PurchaseCorrectionConfirmResultV9.NotPreviewed
 
             val lines = dao.linesForCorrection(correctionId)
-            if (lines.isEmpty()) return@withTransaction PurchaseCorrectionConfirmResultV9.EmptyCorrection
+            if (lines.isEmpty()) return@withReadyTransaction PurchaseCorrectionConfirmResultV9.EmptyCorrection
             if (lines.any { !it.hasFullPreviewSnapshot() }) {
-                return@withTransaction PurchaseCorrectionConfirmResultV9.NotPreviewed
+                return@withReadyTransaction PurchaseCorrectionConfirmResultV9.NotPreviewed
             }
 
             val now = clock.nowMillis()
             if (now < 0L || now < previewedAt) {
-                return@withTransaction PurchaseCorrectionConfirmResultV9.InvalidTime
+                return@withReadyTransaction PurchaseCorrectionConfirmResultV9.InvalidTime
             }
 
             // Re-validate against the CURRENT data, inside this transaction.
@@ -203,13 +203,13 @@ class PurchaseCorrectionServiceV9(
             for (line in lines) {
                 val result = computeLine(correction, line)
                 if (result !is LineResult.Ok || !matchesStoredPreview(line, result.plan)) {
-                    return@withTransaction invalidateAsStale(correctionId)
+                    return@withReadyTransaction invalidateAsStale(correctionId)
                 }
                 plans += result.plan
             }
             val supplierAmountDelta = sumSupplierDelta(plans)
             if (supplierAmountDelta == null || supplierAmountDelta != correction.supplierAmountDelta) {
-                return@withTransaction invalidateAsStale(correctionId)
+                return@withReadyTransaction invalidateAsStale(correctionId)
             }
 
             // Apply: remaining batch data only (compare-and-set against the validated state).
