@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.CashEntryEntity
 import com.example.myapplication.data.v9.entity.CashEntryType
 import com.example.myapplication.data.v9.entity.ExpenseEntity
@@ -28,11 +28,11 @@ class ExpenseServiceV9(
         category: String,
         description: String? = null,
         expenseDate: Long = clock.nowMillis()
-    ): ExpenseResultV9 = database.withTransaction {
+    ): ExpenseResultV9 = database.withReadyTransaction {
         val cleanCategory = category.trim()
-        if (cleanCategory.isEmpty()) return@withTransaction ExpenseResultV9.InvalidCategory
-        if (amount <= 0L) return@withTransaction ExpenseResultV9.InvalidAmount
-        if (expenseDate < 0L) return@withTransaction ExpenseResultV9.InvalidDate
+        if (cleanCategory.isEmpty()) return@withReadyTransaction ExpenseResultV9.InvalidCategory
+        if (amount <= 0L) return@withReadyTransaction ExpenseResultV9.InvalidAmount
+        if (expenseDate < 0L) return@withReadyTransaction ExpenseResultV9.InvalidDate
 
         val cleanDescription = description?.trim()?.takeIf { it.isNotEmpty() }
         val expenseId = database.expenseDao().insert(
@@ -60,10 +60,10 @@ class ExpenseServiceV9(
         ExpenseResultV9.Saved(expenseId)
     }
 
-    suspend fun cancel(expenseId: Long): ExpenseResultV9 = database.withTransaction {
+    suspend fun cancel(expenseId: Long): ExpenseResultV9 = database.withReadyTransaction {
         val linkedCashEntryId = database.cashEntryDao().findEntryIdForExpense(expenseId)
         val changed = database.expenseDao().cancelActive(expenseId)
-        if (changed != 1) return@withTransaction ExpenseResultV9.AlreadyCancelled
+        if (changed != 1) return@withReadyTransaction ExpenseResultV9.AlreadyCancelled
 
         // Legacy expenses have no linked cash entry and remain cancellable on their own.
         if (linkedCashEntryId != null) {
