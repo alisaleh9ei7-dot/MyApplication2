@@ -622,6 +622,367 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun saleInvoiceInitialStateIsEnforced() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val pendingId = insertSaleInvoice(db, "INV-TRIGGER-INITIAL", "cart-initial")
+            assertEquals("PENDING", db.query(
+                "SELECT status FROM sales_invoices WHERE saleId = ?", arrayOf(pendingId)
+            ).use { cursor -> check(cursor.moveToFirst()); cursor.getString(0) })
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_INITIAL_STATE") {
+                db.execSQL(
+                    """INSERT INTO sales_invoices(
+                        displayNo,status,confirmedAt,cancelledAt,cancelReason,customerName,
+                        prescriptionImageName,grossTotal,discountTotal,netTotal,cartUuid
+                    ) VALUES('INV-TRIGGER-INVALID-INITIAL','CONFIRMED',1,NULL,NULL,NULL,NULL,0,0,0,'cart-invalid-initial')"""
+                )
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun saleConfirmationRequiresConsistentPosting() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            val invoiceRef = "INV-TRIGGER-CONFIRM"
+            val saleId = insertSaleInvoice(db, invoiceRef, "cart-confirm")
+            val lineId = insertSaleLine(db, saleId, itemId)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_STATE_TRANSITION") {
+                db.execSQL(
+                    "UPDATE sales_invoices SET status='CONFIRMED', confirmedAt=2 WHERE saleId=?",
+                    arrayOf(saleId)
+                )
+            }
+
+            val allocId = insertSaleAllocation(db, lineId, batchId)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+            insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -100, 2)
+            db.execSQL(
+                "UPDATE sales_invoices SET status='CONFIRMED', confirmedAt=2 WHERE saleId=?",
+                arrayOf(saleId)
+            )
+            assertEquals("CONFIRMED", db.query(
+                "SELECT status FROM sales_invoices WHERE saleId=?", arrayOf(saleId)
+            ).use { cursor -> check(cursor.moveToFirst()); cursor.getString(0) })
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun confirmedSaleHeaderAndLinesAreImmutable() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val sale = prepareConfirmedSale(db, "INV-TRIGGER-IMMUTABLE", "cart-immutable")
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_HEADER_IMMUTABLE") {
+                db.execSQL(
+                    "UPDATE sales_invoices SET customerName='Changed' WHERE saleId=?",
+                    arrayOf(sale.saleId)
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_RECORD_DELETE_NOT_ALLOWED") {
+                db.execSQL("DELETE FROM sales_lines WHERE lineId=?", arrayOf(sale.lineId))
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_RECORD_DELETE_NOT_ALLOWED") {
+                db.execSQL("DELETE FROM sales_invoices WHERE saleId=?", arrayOf(sale.saleId))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun saleAllocationsAreValidatedAndImmutable() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            val saleId = insertSaleInvoice(db, "INV-TRIGGER-ALLOC", "cart-alloc")
+            val lineId = insertSaleLine(db, saleId, itemId)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_ALLOCATION_INVALID") {
+                insertSaleAllocation(
+                    db, lineId, batchId, qtyBase = 2,
+                    revenueFrozen = 200, costFrozen = 200, referenceCostFrozen = 200
+                )
+            }
+
+            val allocId = insertSaleAllocation(db, lineId, batchId)
+            assertTriggerRejected(db, "PHARMACY_V9:E_ALLOCATION_IMMUTABLE") {
+                db.execSQL(
+                    "UPDATE sale_allocations SET qtyBase=2 WHERE allocId=?",
+                    arrayOf(allocId)
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_ALLOCATION_IMMUTABLE") {
+                db.execSQL("DELETE FROM sale_allocations WHERE allocId=?", arrayOf(allocId))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun saleMovementMustMatchAllocation() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            val invoiceRef = "INV-TRIGGER-MOVEMENT"
+            val saleId = insertSaleInvoice(db, invoiceRef, "cart-movement")
+            val lineId = insertSaleLine(db, saleId, itemId)
+            val allocId = insertSaleAllocation(db, lineId, batchId)
+
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=1 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_MOVEMENT_INVALID") {
+                insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -99, 2)
+            }
+
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+            insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -100, 2)
+            assertEquals(1, db.query(
+                "SELECT COUNT(*) FROM stock_movements WHERE saleId=? AND type='SALE'",
+                arrayOf(saleId)
+            ).use { cursor -> check(cursor.moveToFirst()); cursor.getInt(0) })
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun saleCancellationRequiresExactReversal() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val sale = prepareConfirmedSale(db, "INV-TRIGGER-CANCEL", "cart-cancel")
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_STATE_TRANSITION") {
+                db.execSQL(
+                    """UPDATE sales_invoices
+                       SET status='CANCELLED', cancelledAt=3, cancelReason='USER_REQUEST'
+                       WHERE saleId=?""",
+                    arrayOf(sale.saleId)
+                )
+            }
+
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=1, costRemaining=100 WHERE batchId=?",
+                arrayOf(sale.batchId)
+            )
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_CANCEL_INVALID") {
+                insertSaleCancelMovement(
+                    db, sale.batchId, sale.itemId, sale.saleId, sale.invoiceRef,
+                    sale.openingMovementId, 1, 100, 3, "USER_REQUEST"
+                )
+            }
+
+            insertSaleCancelMovement(
+                db, sale.batchId, sale.itemId, sale.saleId, sale.invoiceRef,
+                sale.saleMovementId, 1, 100, 3, "USER_REQUEST"
+            )
+            db.execSQL(
+                """UPDATE sales_invoices
+                   SET status='CANCELLED', cancelledAt=3, cancelReason='USER_REQUEST'
+                   WHERE saleId=?""",
+                arrayOf(sale.saleId)
+            )
+            assertEquals("CANCELLED", db.query(
+                "SELECT status FROM sales_invoices WHERE saleId=?", arrayOf(sale.saleId)
+            ).use { cursor -> check(cursor.moveToFirst()); cursor.getString(0) })
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    private data class SaleFixture(
+        val saleId: Long,
+        val itemId: Long,
+        val batchId: Long,
+        val lineId: Long,
+        val invoiceRef: String,
+        val openingMovementId: Long,
+        val saleMovementId: Long
+    )
+
+    private fun prepareConfirmedSale(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        invoiceRef: String,
+        cartUuid: String
+    ): SaleFixture {
+        val itemId = insertItem(db)
+        val batchId = insertOpeningBatch(db, itemId)
+        insertOpeningMovement(db, batchId, itemId, 1, 100)
+        val openingMovementId = lastInsertId(db)
+        val saleId = insertSaleInvoice(db, invoiceRef, cartUuid)
+        val lineId = insertSaleLine(db, saleId, itemId)
+        val allocId = insertSaleAllocation(db, lineId, batchId)
+        db.execSQL(
+            "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+            arrayOf(batchId)
+        )
+        val saleMovementId = insertSaleMovement(
+            db, batchId, itemId, saleId, allocId, invoiceRef, -1, -100, 2
+        )
+        db.execSQL(
+            "UPDATE sales_invoices SET status='CONFIRMED', confirmedAt=2 WHERE saleId=?",
+            arrayOf(saleId)
+        )
+        return SaleFixture(
+            saleId, itemId, batchId, lineId, invoiceRef, openingMovementId, saleMovementId
+        )
+    }
+
+    private fun insertSaleInvoice(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        displayNo: String,
+        cartUuid: String
+    ): Long {
+        db.execSQL(
+            """INSERT INTO sales_invoices(
+                displayNo,status,confirmedAt,cancelledAt,cancelReason,customerName,
+                prescriptionImageName,grossTotal,discountTotal,netTotal,cartUuid
+            ) VALUES(?,'PENDING',NULL,NULL,NULL,NULL,NULL,100,0,100,?)""",
+            arrayOf(displayNo, cartUuid)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertSaleLine(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        saleId: Long,
+        itemId: Long
+    ): Long {
+        db.execSQL(
+            """INSERT INTO sales_lines(
+                saleId,itemId,unitType,qty,stripsPerBoxFrozen,baseQty,
+                unitPrice,lineDiscount,lineTotal
+            ) VALUES(?,?,'BOX',1,1,1,100,0,100)""",
+            arrayOf(saleId, itemId)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertSaleAllocation(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        lineId: Long,
+        batchId: Long,
+        qtyBase: Long = 1,
+        revenueFrozen: Long = 100,
+        costFrozen: Long = 100,
+        referenceCostFrozen: Long = 100
+    ): Long {
+        db.execSQL(
+            """INSERT INTO sale_allocations(
+                lineId,batchId,qtyBase,revenueFrozen,costFrozen,referenceCostFrozen
+            ) VALUES(?,?,?,?,?,?)""",
+            arrayOf(lineId, batchId, qtyBase, revenueFrozen, costFrozen, referenceCostFrozen)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertSaleMovement(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        saleId: Long,
+        allocId: Long,
+        invoiceRef: String,
+        qtyDelta: Int,
+        costDelta: Long,
+        movementDate: Long
+    ): Long {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(?,'SALE',?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL)""",
+            arrayOf(movementDate, batchId, itemId, qtyDelta, costDelta, invoiceRef, saleId, allocId)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertSaleCancelMovement(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        saleId: Long,
+        invoiceRef: String,
+        reversesMovementId: Long,
+        qtyDelta: Int,
+        costDelta: Long,
+        movementDate: Long,
+        reason: String
+    ): Long {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(?,'SALE_CANCEL',?,?,?,?,?,?,NULL,?,?,NULL,NULL,NULL)""",
+            arrayOf(
+                movementDate, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, reversesMovementId, reason
+            )
+        )
+        return lastInsertId(db)
+    }
+
+    private fun lastInsertId(db: androidx.sqlite.db.SupportSQLiteDatabase): Long =
+        db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+
+    private fun assertTriggerRejected(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        expectedMessage: String,
+        operation: () -> Unit
+    ) {
+        var rejectionMessage: String? = null
+        try {
+            operation()
+        } catch (error: android.database.sqlite.SQLiteConstraintException) {
+            rejectionMessage = error.message
+        }
+        assertTrue(
+            "Expected trigger rejection $expectedMessage, got: $rejectionMessage",
+            rejectionMessage.orEmpty().contains(expectedMessage)
+        )
+    }
+
     private fun insertItemChange(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         itemId: Long
