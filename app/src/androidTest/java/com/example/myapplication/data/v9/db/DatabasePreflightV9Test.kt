@@ -7,6 +7,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -244,7 +245,9 @@ class DatabasePreflightV9Test {
 
     @Test
     fun integrityCheckFailureIsRejectedBeforeRoomOpens() {
-        createProductionDatabase()
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 16).close()
+
         val database = SQLiteDatabase.openDatabase(
             testFile.absolutePath,
             null,
@@ -261,14 +264,30 @@ class DatabasePreflightV9Test {
             database.close()
         }
 
-        try {
-            assertEquals(
-                DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED),
-                DatabasePreflightV9.verify(context, testFile)
-            )
+        val readOnlyDatabase = SQLiteDatabase.openDatabase(
+            testFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        )
+        val integrityRows = try {
+            readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getString(0))
+                }
+            }
         } finally {
-            context.deleteDatabase(testDb)
+            readOnlyDatabase.close()
         }
+        assertTrue(
+            "Fixture must fail PRAGMA integrity_check after reopening; actual: $integrityRows",
+            integrityRows.any { it.contains("CHECK constraint failed") }
+        )
+
+        assertEquals(
+            DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED),
+            DatabasePreflightV9.verify(context, testFile)
+        )
+        context.deleteDatabase(testDb)
     }
 
     @Test
