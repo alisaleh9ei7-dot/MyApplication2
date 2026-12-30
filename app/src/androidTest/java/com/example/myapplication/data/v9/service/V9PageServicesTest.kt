@@ -8,6 +8,7 @@ import com.example.myapplication.core.FixedAppClock
 import com.example.myapplication.data.v9.db.DatabaseTriggersV9
 import com.example.myapplication.data.v9.db.DatabaseVerifierV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseReadinessGate
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.ExpenseEntity
 import com.example.myapplication.data.v9.entity.RecordStatus
@@ -15,6 +16,7 @@ import com.example.myapplication.data.v9.entity.SaleStatus
 import com.example.myapplication.data.v9.entity.UnitType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,11 +31,17 @@ class V9PageServicesTest {
     private val now = 1_800_000_000_000L
     private var db: PharmacyDatabaseV9? = null
 
+    @Before
+    fun setUp() {
+        DatabaseReadinessGate.markReadyForTests()
+    }
+
     @After
     fun tearDown() {
         db?.close()
         db = null
         context.deleteDatabase(dbName)
+        DatabaseReadinessGate.resetForTests()
     }
 
     @Test
