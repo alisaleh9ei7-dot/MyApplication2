@@ -233,6 +233,103 @@ class PharmacyDatabaseV9StartupTest {
         }
     }
 
+
+    @Test
+    fun corruptedExistingDatabaseEntersSafeModeWithoutSilentRepair() {
+        val created = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            val db = created.openHelper.writableDatabase
+            db.execSQL(
+                """INSERT INTO items(
+                    tradeName,activeIngredient,strength,dosageForm,company,category,
+                    location,barcode,requiresPrescription,stripsPerBox,boxSalePrice,
+                    reorderLevel,isActive,createdAt,requiresExpiry
+                ) VALUES('Startup corruption item','','','','','',NULL,NULL,0,NULL,NULL,0,1,1,0)"""
+            )
+            val itemId = db.query("SELECT last_insert_rowid()").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            db.execSQL(
+                """INSERT INTO batches(
+                    itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,
+                    qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,
+                    costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+                ) VALUES(?,1,'OPENING',NULL,NULL,1,1,0,100,100,0,NULL,NULL,1,1)""",
+                arrayOf(itemId)
+            )
+            val batchId = db.query("SELECT last_insert_rowid()").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                    saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                    purchaseCorrectionLineId
+                ) VALUES(1,'OPENING',?,?,1,100,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+                arrayOf(batchId, itemId)
+            )
+        } finally {
+            created.close()
+            resetSingleton()
+        }
+
+        val databaseFile = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val raw = SQLiteDatabase.openDatabase(
+            databaseFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            raw.execSQL("DROP TRIGGER trg_v9_batches_balance_bounds")
+            raw.execSQL(
+                "UPDATE batches SET qtyRemaining=2 WHERE batchId=1"
+            )
+        } finally {
+            raw.close()
+        }
+
+        val failure = runCatching {
+            PharmacyDatabaseV9.getDatabase(context)
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().startsWith("E_SAFE_MODE:"))
+        assertTrue(
+            failure?.message.orEmpty().contains("batch_balance_bounds") ||
+                failure?.message.orEmpty().contains("batch_ledger_quantity_mismatch")
+        )
+
+        val inspection = SQLiteDatabase.openDatabase(
+            databaseFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            inspection.rawQuery(
+                "SELECT qtyRemaining FROM batches WHERE batchId=1",
+                null
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(2, cursor.getInt(0))
+            }
+            inspection.rawQuery(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='trg_v9_batches_balance_bounds'",
+                null
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+            }
+        } finally {
+            inspection.close()
+        }
+        assertEquals(
+            "database=pharmacy_v9.db\\nversion=16",
+            marker.readText().trim()
+        )
+    }
+
     @Test
     fun databaseWithBusinessDataAndNoMarkerEntersSafeMode() {
         val created = PharmacyDatabaseV9.getDatabase(context)
