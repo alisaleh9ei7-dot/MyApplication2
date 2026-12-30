@@ -251,6 +251,18 @@ class PharmacyDatabaseV9StartupTest {
                 assertTrue(cursor.moveToFirst())
                 cursor.getLong(0)
             }
+            val matchingItemCount = db.query(
+                "SELECT COUNT(*) FROM items WHERE itemId = ?",
+                arrayOf(itemId)
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            assertEquals(
+                "Expected inserted itemId=$itemId to exist in items before batch insert",
+                1L,
+                matchingItemCount
+            )
             db.execSQL(
                 """INSERT INTO batches(
                     itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,
