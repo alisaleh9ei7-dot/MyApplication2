@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.PurchaseInvoiceEntity
 import com.example.myapplication.data.v9.entity.PurchaseLineEntity
 import com.example.myapplication.data.v9.entity.PurchaseStatus
@@ -43,14 +43,14 @@ class PurchaseDraftServiceV9(
         supplierId: Long,
         invoiceDate: Long,
         supplierInvoiceNo: String? = null
-    ): PurchaseDraftResultV9 = database.withTransaction {
+    ): PurchaseDraftResultV9 = database.withReadyTransaction {
         val supplier = database.supplierDao().getSupplier(supplierId)
         if (supplier == null || !supplier.isActive) {
-            return@withTransaction PurchaseDraftResultV9.SupplierUnavailable
+            return@withReadyTransaction PurchaseDraftResultV9.SupplierUnavailable
         }
-        if (invoiceDate < 0L) return@withTransaction PurchaseDraftResultV9.InvalidClock
+        if (invoiceDate < 0L) return@withReadyTransaction PurchaseDraftResultV9.InvalidClock
         val now = clock.nowMillis()
-        if (now < 0L) return@withTransaction PurchaseDraftResultV9.InvalidClock
+        if (now < 0L) return@withReadyTransaction PurchaseDraftResultV9.InvalidClock
         val id = database.purchaseDao().insertInvoice(
             PurchaseInvoiceEntity(
                 supplierId = supplierId,
@@ -67,11 +67,11 @@ class PurchaseDraftServiceV9(
     }
 
     suspend fun updateSupplierInvoiceNo(purchaseId: Long, invoiceNo: String): PurchaseDraftResultV9 =
-        database.withTransaction {
+        database.withReadyTransaction {
             val invoice = database.purchaseDao().getInvoice(purchaseId)
-                ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
+                ?: return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
             if (invoice.status != PurchaseStatus.DRAFT || invoice.confirmedAt != null) {
-                return@withTransaction PurchaseDraftResultV9.NotDraft
+                return@withReadyTransaction PurchaseDraftResultV9.NotDraft
             }
             val normalized = invoiceNo.trim().takeIf { it.isNotEmpty() }
             if (database.purchaseDao().updateDraftSupplierInvoiceNo(purchaseId, normalized) == 1) {
@@ -80,25 +80,25 @@ class PurchaseDraftServiceV9(
         }
 
     suspend fun addLine(purchaseId: Long, draft: PurchaseLineDraftV9): PurchaseDraftResultV9 =
-        database.withTransaction {
+        database.withReadyTransaction {
             val dao = database.purchaseDao()
             val invoice = dao.getInvoice(purchaseId)
-                ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
+                ?: return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
             if (invoice.status != PurchaseStatus.DRAFT || invoice.confirmedAt != null) {
-                return@withTransaction PurchaseDraftResultV9.NotDraft
+                return@withReadyTransaction PurchaseDraftResultV9.NotDraft
             }
-            validate(draft)?.let { return@withTransaction it }
+            validate(draft)?.let { return@withReadyTransaction it }
             val item = database.itemDao().getById(draft.itemId)
-                ?: return@withTransaction PurchaseDraftResultV9.ItemUnavailable
-            if (!item.isActive) return@withTransaction PurchaseDraftResultV9.ItemUnavailable
+                ?: return@withReadyTransaction PurchaseDraftResultV9.ItemUnavailable
+            if (!item.isActive) return@withReadyTransaction PurchaseDraftResultV9.ItemUnavailable
             if (item.requiresExpiry && draft.expiryDate == null) {
-                return@withTransaction PurchaseDraftResultV9.ExpiryRequired
+                return@withReadyTransaction PurchaseDraftResultV9.ExpiryRequired
             }
             if (dao.linesFor(purchaseId).any { it.itemId == draft.itemId }) {
-                return@withTransaction PurchaseDraftResultV9.DuplicateItem
+                return@withReadyTransaction PurchaseDraftResultV9.DuplicateItem
             }
             val total = multiply(draft.paidBoxes, draft.unitPurchasePrice)
-                ?: return@withTransaction PurchaseDraftResultV9.ArithmeticOverflow
+                ?: return@withReadyTransaction PurchaseDraftResultV9.ArithmeticOverflow
             dao.insertLine(
                 PurchaseLineEntity(
                     purchaseId = purchaseId,
@@ -122,27 +122,27 @@ class PurchaseDraftServiceV9(
         purchaseId: Long,
         lineId: Long,
         draft: PurchaseLineDraftV9
-    ): PurchaseDraftResultV9 = database.withTransaction {
+    ): PurchaseDraftResultV9 = database.withReadyTransaction {
         val dao = database.purchaseDao()
         val invoice = dao.getInvoice(purchaseId)
-            ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
+            ?: return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
         if (invoice.status != PurchaseStatus.DRAFT || invoice.confirmedAt != null) {
-            return@withTransaction PurchaseDraftResultV9.NotDraft
+            return@withReadyTransaction PurchaseDraftResultV9.NotDraft
         }
-        validate(draft)?.let { return@withTransaction it }
+        validate(draft)?.let { return@withReadyTransaction it }
         val item = database.itemDao().getById(draft.itemId)
-            ?: return@withTransaction PurchaseDraftResultV9.ItemUnavailable
-        if (!item.isActive) return@withTransaction PurchaseDraftResultV9.ItemUnavailable
+            ?: return@withReadyTransaction PurchaseDraftResultV9.ItemUnavailable
+        if (!item.isActive) return@withReadyTransaction PurchaseDraftResultV9.ItemUnavailable
         if (item.requiresExpiry && draft.expiryDate == null) {
-            return@withTransaction PurchaseDraftResultV9.ExpiryRequired
+            return@withReadyTransaction PurchaseDraftResultV9.ExpiryRequired
         }
         val lines = dao.linesFor(purchaseId)
-        if (lines.none { it.lineId == lineId }) return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
+        if (lines.none { it.lineId == lineId }) return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
         if (lines.any { it.itemId == draft.itemId && it.lineId != lineId }) {
-            return@withTransaction PurchaseDraftResultV9.DuplicateItem
+            return@withReadyTransaction PurchaseDraftResultV9.DuplicateItem
         }
         val total = multiply(draft.paidBoxes, draft.unitPurchasePrice)
-            ?: return@withTransaction PurchaseDraftResultV9.ArithmeticOverflow
+            ?: return@withReadyTransaction PurchaseDraftResultV9.ArithmeticOverflow
         if (dao.updateDraftLine(
                 lineId, purchaseId, draft.paidBoxes, draft.freeBoxes,
                 draft.unitPurchasePrice, total, draft.expiryDate, draft.boxSalePrice
@@ -153,22 +153,22 @@ class PurchaseDraftServiceV9(
     }
 
     suspend fun removeLine(purchaseId: Long, lineId: Long): PurchaseDraftResultV9 =
-        database.withTransaction {
+        database.withReadyTransaction {
             val invoice = database.purchaseDao().getInvoice(purchaseId)
-                ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
-            if (invoice.status != PurchaseStatus.DRAFT) return@withTransaction PurchaseDraftResultV9.NotDraft
+                ?: return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
+            if (invoice.status != PurchaseStatus.DRAFT) return@withReadyTransaction PurchaseDraftResultV9.NotDraft
             if (database.purchaseDao().deleteDraftLine(lineId, purchaseId) == 1) {
                 PurchaseDraftResultV9.Updated(purchaseId)
             } else PurchaseDraftResultV9.InvoiceNotFound
         }
 
-    suspend fun deleteDraft(purchaseId: Long): PurchaseDraftResultV9 = database.withTransaction {
+    suspend fun deleteDraft(purchaseId: Long): PurchaseDraftResultV9 = database.withReadyTransaction {
         val dao = database.purchaseDao()
         val invoice = dao.getInvoice(purchaseId)
-            ?: return@withTransaction PurchaseDraftResultV9.InvoiceNotFound
-        if (invoice.status != PurchaseStatus.DRAFT) return@withTransaction PurchaseDraftResultV9.NotDraft
+            ?: return@withReadyTransaction PurchaseDraftResultV9.InvoiceNotFound
+        if (invoice.status != PurchaseStatus.DRAFT) return@withReadyTransaction PurchaseDraftResultV9.NotDraft
         if (dao.hasPurchaseBatches(purchaseId) || dao.hasPurchaseMovements("PUR-$purchaseId")) {
-            return@withTransaction PurchaseDraftResultV9.NotDraft
+            return@withReadyTransaction PurchaseDraftResultV9.NotDraft
         }
         dao.linesFor(purchaseId).forEach { dao.deleteDraftLine(it.lineId, purchaseId) }
         if (dao.deleteDraftInvoice(purchaseId) == 1) PurchaseDraftResultV9.Updated(purchaseId)
