@@ -1,14 +1,13 @@
 package com.example.myapplication.ui.screens
 
-import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +16,21 @@ import org.junit.runner.RunWith
 class SettingsScreenV9SafeModeTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createComposeRule()
+
+    private fun assertTextExists(text: String) {
+        assertTrue(
+            "Expected text to exist: $text",
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        )
+    }
+
+    private fun assertTextDoesNotExist(text: String) {
+        assertTrue(
+            "Expected text not to exist: $text",
+            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
+        )
+    }
 
     @Test
     fun safeMode_showsRecoveryActionsAndHidesNormalSettingsAndBackup() {
@@ -32,22 +45,24 @@ class SettingsScreenV9SafeModeTest {
             }
         }
 
-        composeRule.onNodeWithText(
+        assertTextExists(
             "الوضع الآمن: تعذر فتح قاعدة V9. يمكنك تصدير نسخة إنقاذ خام أو استعادة نسخة احتياطية سليمة فقط."
-        ).assertExists()
-        composeRule.onNodeWithText("E_SAFE_MODE: test-only startup failure").assertExists()
+        )
+        assertTextExists("E_SAFE_MODE: test-only startup failure")
 
-        composeRule.onNodeWithText("تصدير نسخة خام للإنقاذ").assertExists().assertIsEnabled()
-        composeRule.onNodeWithText("استعادة نسخة V9").assertExists().assertIsEnabled()
-        composeRule.onNodeWithText(
+        assertTextExists("تصدير نسخة خام للإنقاذ")
+        composeRule.onNodeWithText("تصدير نسخة خام للإنقاذ").assertIsEnabled()
+        assertTextExists("استعادة نسخة V9")
+        composeRule.onNodeWithText("استعادة نسخة V9").assertIsEnabled()
+        assertTextExists(
             "نسخة الإنقاذ الخام غير متحقق من سلامتها، وقد لا تكون متسقة. لا تستخدمها عبر زر الاستعادة العادي."
-        ).assertExists()
+        )
 
-        composeRule.onNodeWithText("بيانات الصيدلية").assertDoesNotExist()
-        composeRule.onNodeWithText("التنبيهات").assertDoesNotExist()
-        composeRule.onNodeWithText("استيراد الأصناف والرصيد الافتتاحي (CSV)").assertDoesNotExist()
-        composeRule.onNodeWithText("حالة النسخ التلقائي").assertDoesNotExist()
-        composeRule.onNodeWithText("إنشاء نسخة V9").assertDoesNotExist()
+        assertTextDoesNotExist("بيانات الصيدلية")
+        assertTextDoesNotExist("التنبيهات")
+        assertTextDoesNotExist("استيراد الأصناف والرصيد الافتتاحي (CSV)")
+        assertTextDoesNotExist("حالة النسخ التلقائي")
+        assertTextDoesNotExist("إنشاء نسخة V9")
     }
 
     @Test
@@ -63,9 +78,11 @@ class SettingsScreenV9SafeModeTest {
             }
         }
 
-        composeRule.onNodeWithText("تصدير نسخة خام للإنقاذ").assertDoesNotExist()
-        composeRule.onNodeWithText("حالة النسخ التلقائي").assertExists()
-        composeRule.onNodeWithText("إنشاء نسخة V9").assertExists().assertIsNotEnabled()
-        composeRule.onNodeWithText("استعادة نسخة V9").assertExists().assertIsEnabled()
+        assertTextDoesNotExist("تصدير نسخة خام للإنقاذ")
+        assertTextExists("حالة النسخ التلقائي")
+        assertTextExists("إنشاء نسخة V9")
+        composeRule.onNodeWithText("إنشاء نسخة V9").assertIsNotEnabled()
+        assertTextExists("استعادة نسخة V9")
+        composeRule.onNodeWithText("استعادة نسخة V9").assertIsEnabled()
     }
 }
