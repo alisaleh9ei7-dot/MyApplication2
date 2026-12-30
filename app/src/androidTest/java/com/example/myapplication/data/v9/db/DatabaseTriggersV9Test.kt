@@ -750,19 +750,25 @@ class DatabaseTriggersV9Test {
         try {
             DatabaseTriggersV9.ensureTriggers(db)
             val itemId = insertItem(db)
-            val batchId = insertOpeningBatch(db, itemId)
-            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            val batchId = insertOpeningBatch(
+                db, itemId, qtyReceived = 2, qtyRemaining = 2, costRemaining = 100
+            )
+            insertOpeningMovement(db, batchId, itemId, 2, 100)
             val invoiceRef = "INV-TRIGGER-MOVEMENT"
             val saleId = insertSaleInvoice(db, invoiceRef, "cart-movement")
             val lineId = insertSaleLine(db, saleId, itemId)
             val allocId = insertSaleAllocation(db, lineId, batchId)
 
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=1, costRemaining=1 WHERE batchId=?",
+                arrayOf(batchId)
+            )
             assertTriggerRejected(db, "PHARMACY_V9:E_SALE_MOVEMENT_INVALID") {
                 insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -99, 2)
             }
 
             db.execSQL(
-                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                "UPDATE batches SET qtyRemaining=1, costRemaining=0 WHERE batchId=?",
                 arrayOf(batchId)
             )
             insertSaleMovement(db, batchId, itemId, saleId, allocId, invoiceRef, -1, -100, 2)
