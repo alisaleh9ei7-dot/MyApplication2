@@ -1,9 +1,10 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.DatabaseReadinessGate
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.domain.SupplierBalanceCalculatorV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
@@ -50,42 +51,43 @@ class PurchaseServiceV9(
         purchaseId: Long,
         paidAmount: Long = 0L
     ): PurchaseConfirmationResultV9 {
+        DatabaseReadinessGate.requireReady()
         if (paidAmount < 0L) return PurchaseConfirmationResultV9.InvalidPaidAmount
         return try {
-            database.withTransaction {
+            database.withReadyTransaction {
                 val purchaseDao = database.purchaseDao()
                 val itemDao = database.itemDao()
                 val movementDao = database.stockMovementDao()
                 val supplierDao = database.supplierDao()
 
                 val invoice = purchaseDao.getInvoice(purchaseId)
-                    ?: return@withTransaction PurchaseConfirmationResultV9.InvoiceNotFound
+                    ?: return@withReadyTransaction PurchaseConfirmationResultV9.InvoiceNotFound
                 when (invoice.status) {
-                    PurchaseStatus.CONFIRMED -> return@withTransaction PurchaseConfirmationResultV9.AlreadyConfirmed
-                    PurchaseStatus.CANCELLED -> return@withTransaction PurchaseConfirmationResultV9.NotDraft
+                    PurchaseStatus.CONFIRMED -> return@withReadyTransaction PurchaseConfirmationResultV9.AlreadyConfirmed
+                    PurchaseStatus.CANCELLED -> return@withReadyTransaction PurchaseConfirmationResultV9.NotDraft
                     PurchaseStatus.DRAFT -> Unit
                 }
                 if (invoice.confirmedAt != null || invoice.generalDiscount != 0L) {
-                    return@withTransaction PurchaseConfirmationResultV9.InvalidInvoice
+                    return@withReadyTransaction PurchaseConfirmationResultV9.InvalidInvoice
                 }
                 val paymentRequestUuid = purchasePaymentRequestUuid(invoice.requestUuid)
                 if (supplierDao.getEntryByRequestUuid(paymentRequestUuid) != null) {
-                    return@withTransaction PurchaseConfirmationResultV9.ExistingPaymentArtifact
+                    return@withReadyTransaction PurchaseConfirmationResultV9.ExistingPaymentArtifact
                 }
 
                 val lines = purchaseDao.linesFor(purchaseId).sortedBy { it.lineId }
-                if (lines.isEmpty()) return@withTransaction PurchaseConfirmationResultV9.EmptyInvoice
+                if (lines.isEmpty()) return@withReadyTransaction PurchaseConfirmationResultV9.EmptyInvoice
                 if (lines.map { it.itemId }.toSet().size != lines.size) {
-                    return@withTransaction PurchaseConfirmationResultV9.DuplicateItem
+                    return@withReadyTransaction PurchaseConfirmationResultV9.DuplicateItem
                 }
 
                 val purchaseRef = purchaseReference(purchaseId)
                 if (purchaseDao.hasPurchaseBatches(purchaseId) ||
                     purchaseDao.hasPurchaseMovements(purchaseRef)
-                ) return@withTransaction PurchaseConfirmationResultV9.ExistingPurchaseArtifacts
+                ) return@withReadyTransaction PurchaseConfirmationResultV9.ExistingPurchaseArtifacts
 
                 val now = clock.nowMillis()
-                if (now < 0L) return@withTransaction PurchaseConfirmationResultV9.InvalidInvoice
+                if (now < 0L) return@withReadyTransaction PurchaseConfirmationResultV9.InvalidInvoice
                 val todayEpochDay = Instant.ofEpochMilli(now)
                     .atZone(ZoneId.systemDefault())
                     .toLocalDate()
@@ -100,46 +102,46 @@ class PurchaseServiceV9(
                         line.unitPurchasePrice < 0L || line.lineDiscount != 0L ||
                         line.freeBoxes > 0L && line.unitPurchasePrice == 0L ||
                         line.proposedBoxSalePrice != null && line.proposedBoxSalePrice <= 0L
-                    ) return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
+                    ) return@withReadyTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
 
                     val item = itemDao.getById(line.itemId)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
+                        ?: return@withReadyTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
                     if (!item.isActive) {
-                        return@withTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
+                        return@withReadyTransaction PurchaseConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
                     // The legacy conversion column is retained for schema compatibility only.
                     // Confirmed stock is always posted as boxes, so its stored value is fixed to 1.
                     if (item.requiresExpiry) {
                         val expiryDate = line.expiryDate
-                            ?: return@withTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
+                            ?: return@withReadyTransaction PurchaseConfirmationResultV9.ExpiryRequired(line.itemId)
                         if (expiryDate < todayEpochDay) {
-                            return@withTransaction PurchaseConfirmationResultV9.ExpiryExpired(line.itemId, expiryDate)
+                            return@withReadyTransaction PurchaseConfirmationResultV9.ExpiryExpired(line.itemId, expiryDate)
                         }
                     }
 
                     val paidQty = line.paidBoxes
                     val freeQty = line.freeBoxes
                     val totalQty = add(paidQty, freeQty)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
-                    if (totalQty <= 0L) return@withTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
+                        ?: return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                    if (totalQty <= 0L) return@withReadyTransaction PurchaseConfirmationResultV9.InvalidPurchaseLine
 
                     val lineTotal = multiply(line.paidBoxes, line.unitPurchasePrice)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        ?: return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     val unitCost = roundHalfUp(lineTotal, totalQty)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        ?: return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     // costRemaining is the accounting source of truth. Do not replace
                     // the actual paid purchase amount with rounded unitCost × quantity.
                     val totalCost = lineTotal
                     val displayedExtendedCost = multiply(totalQty, unitCost)
-                        ?: return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        ?: return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     val roundingDelta = try {
                         Math.subtractExact(lineTotal, displayedExtendedCost)
                     } catch (_: ArithmeticException) {
-                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     }
                     invoiceTotal = invoiceTotal.add(BigInteger.valueOf(lineTotal))
                     if (invoiceTotal > LONG_MAX) {
-                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     }
                     planned += PlannedPurchaseLine(
                         line = line,
@@ -163,9 +165,9 @@ class PurchaseServiceV9(
                             activePaymentAmounts = supplierDao.activePaymentAmounts(invoice.supplierId) + paidAmount
                         )
                     } catch (_: ArithmeticException) {
-                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     } catch (_: IllegalArgumentException) {
-                        return@withTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
+                        return@withReadyTransaction PurchaseConfirmationResultV9.ArithmeticOverflow
                     }
                 }
                 for (plan in planned) {
