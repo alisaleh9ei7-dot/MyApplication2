@@ -1111,6 +1111,14 @@ class DatabaseTriggersV9Test {
                 db, batchId, otherItemId, -1, -100, "DAMAGED",
                 reversesMovementId = sale.openingMovementId
             )
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                customerReturnId = 1L
+            )
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                purchaseCorrectionLineId = 1L
+            )
         } finally {
             db.close()
             InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
@@ -1335,13 +1343,16 @@ class DatabaseTriggersV9Test {
         invoiceRef: String? = null,
         saleId: Long? = null,
         allocId: Long? = null,
-        reversesMovementId: Long? = null
+        reversesMovementId: Long? = null,
+        customerReturnId: Long? = null,
+        purchaseCorrectionLineId: Long? = null
     ) {
         var rejected = false
         try {
             insertStockOutMovementWithFields(
                 db, batchId, itemId, qtyDelta, costDelta, reason,
-                invoiceRef, saleId, allocId, reversesMovementId
+                invoiceRef, saleId, allocId, reversesMovementId,
+                customerReturnId, purchaseCorrectionLineId
             )
         } catch (_: android.database.sqlite.SQLiteException) {
             rejected = true
@@ -1362,17 +1373,20 @@ class DatabaseTriggersV9Test {
         invoiceRef: String? = null,
         saleId: Long? = null,
         allocId: Long? = null,
-        reversesMovementId: Long? = null
+        reversesMovementId: Long? = null,
+        customerReturnId: Long? = null,
+        purchaseCorrectionLineId: Long? = null
     ) {
         db.execSQL(
             """INSERT INTO stock_movements(
                 movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
                 saleId,allocId,reversesMovementId,reason,note,customerReturnId,
                 purchaseCorrectionLineId
-            ) VALUES(1,'STOCK_OUT',?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)""",
+            ) VALUES(1,'STOCK_OUT',?,?,?,?,?,?,?,?,?,?,?,?)""",
             arrayOf(
                 batchId, itemId, qtyDelta, costDelta, invoiceRef,
-                saleId, allocId, reversesMovementId, reason
+                saleId, allocId, reversesMovementId, reason, null,
+                customerReturnId, purchaseCorrectionLineId
             )
         )
     }
