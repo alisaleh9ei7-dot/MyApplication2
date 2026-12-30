@@ -242,6 +242,27 @@ class DatabasePreflightV9Test {
         }
     }
 
+    @Test
+    fun missingRequiredTableIsRejectedBeforeRoomOpens() {
+        createProductionDatabase()
+        val database = SQLiteDatabase.openDatabase(
+            testFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        database.execSQL("DROP TABLE item_changes")
+        database.close()
+
+        try {
+            assertEquals(
+                DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.REQUIRED_TABLE_MISSING),
+                DatabasePreflightV9.verify(context, testFile)
+            )
+        } finally {
+            context.deleteDatabase(testDb)
+        }
+    }
+
     private fun createProductionDatabase() {
         context.deleteDatabase(testDb)
         helper.createDatabase(testDb, 11).close()
