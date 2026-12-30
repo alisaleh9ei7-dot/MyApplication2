@@ -1094,6 +1094,60 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun confirmedSaleLineRejectsUpdateAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val sale = prepareConfirmedSale(
+                db, "INV-TRIGGER-SALE-LINE-IMMUTABLE", "cart-sale-line-immutable"
+            )
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_SALE_LINE_IMMUTABLE") {
+                db.execSQL(
+                    "UPDATE sales_lines SET qty=2 WHERE lineId=?",
+                    arrayOf(sale.lineId)
+                )
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun confirmedPurchaseRejectsNewLineAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db, "Confirmed purchase line supplier")
+            val firstItemId = insertItem(db, "Confirmed purchase existing item")
+            val secondItemId = insertItem(db, "Confirmed purchase late item")
+            val purchaseId = insertTriggerPurchaseInvoice(
+                db, supplierId, 100, "confirmed-purchase-line-insert"
+            )
+            val existingLineId = insertTriggerPurchaseLine(db, purchaseId, firstItemId)
+            val batchId = insertTriggerPurchaseBatch(
+                db, firstItemId, existingLineId, 1, 1, 100
+            )
+            insertTriggerPurchaseMovement(
+                db, batchId, firstItemId, 1, 100, "PUR-$purchaseId"
+            )
+            db.execSQL(
+                "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=2 WHERE purchaseId=?",
+                arrayOf(purchaseId)
+            )
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_LINE_NOT_DRAFT") {
+                insertTriggerPurchaseLine(db, purchaseId, secondItemId)
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     @Test
     fun saleAllocationsAreValidatedAndImmutable() {
         val db = helper.createDatabase(testDb, 16)
