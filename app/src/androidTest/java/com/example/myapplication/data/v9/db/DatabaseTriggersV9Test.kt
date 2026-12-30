@@ -260,6 +260,360 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun stockMovementsRejectUpdate() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+
+            var rejected = false
+            try {
+                db.execSQL("UPDATE stock_movements SET note = 'changed' WHERE batchId = ?", arrayOf(batchId))
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Stock movement UPDATE must be rejected", rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun stockMovementsRejectDelete() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+
+            var rejected = false
+            try {
+                db.execSQL("DELETE FROM stock_movements WHERE batchId = ?", arrayOf(batchId))
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Stock movement DELETE must be rejected", rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchBalanceUpdateEnforcesAllBounds() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId, qtyReceived = 2, qtyRemaining = 2, costRemaining = 200)
+
+            fun assertUpdateRejected(sql: String, args: Array<Any>) {
+                var rejected = false
+                try {
+                    db.execSQL(sql, args)
+                } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                    rejected = true
+                }
+                assertTrue("Expected batch balance update to be rejected: $sql", rejected)
+                db.query(
+                    "SELECT qtyRemaining, costRemaining FROM batches WHERE batchId = ?",
+                    arrayOf(batchId)
+                ).use { cursor ->
+                    check(cursor.moveToFirst())
+                    assertEquals(2, cursor.getInt(0))
+                    assertEquals(200L, cursor.getLong(1))
+                }
+            }
+
+            assertUpdateRejected(
+                "UPDATE batches SET qtyRemaining = ? WHERE batchId = ?",
+                arrayOf(-1, batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET costRemaining = ? WHERE batchId = ?",
+                arrayOf(-1L, batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET qtyRemaining = ? WHERE batchId = ?",
+                arrayOf(3, batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET qtyRemaining = ?, costRemaining = ? WHERE batchId = ?",
+                arrayOf(0, 100L, batchId)
+            )
+
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining = 0, costRemaining = 0 WHERE batchId = ?",
+                arrayOf(batchId)
+            )
+            db.query(
+                "SELECT qtyRemaining, costRemaining FROM batches WHERE batchId = ?",
+                arrayOf(batchId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
+                assertEquals(0L, cursor.getLong(1))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchesRejectDelete() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+
+            var rejected = false
+            try {
+                db.execSQL("DELETE FROM batches WHERE batchId = ?", arrayOf(batchId))
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Batch DELETE must be rejected", rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchSellableFlagIsImmutable() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+
+            var rejected = false
+            try {
+                db.execSQL("UPDATE batches SET isSellable = 0 WHERE batchId = ?", arrayOf(batchId))
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Changing isSellable must be rejected", rejected)
+
+            db.execSQL("UPDATE batches SET isSellable = 1 WHERE batchId = ?", arrayOf(batchId))
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchSupplierReturnedMustRemainZero() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+
+            var rejected = false
+            try {
+                db.execSQL(
+                    "UPDATE batches SET qtySupplierReturned = 1 WHERE batchId = ?",
+                    arrayOf(batchId)
+                )
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Non-zero supplier return quantity must be rejected", rejected)
+
+            db.execSQL(
+                "UPDATE batches SET qtySupplierReturned = 0 WHERE batchId = ?",
+                arrayOf(batchId)
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchSnapshotFieldsAreImmutable() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val secondItemId = insertItem(db)
+            val purchaseLineId = insertDraftPurchaseLine(db, itemId)
+            val batchId = insertOpeningBatch(db, itemId)
+
+            fun assertUpdateRejected(sql: String, args: Array<Any>) {
+                var rejected = false
+                try {
+                    db.execSQL(sql, args)
+                } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                    rejected = true
+                }
+                assertTrue("Expected batch snapshot update to be rejected: $sql", rejected)
+            }
+
+            assertUpdateRejected(
+                "UPDATE batches SET baseUnitsPerBox = 2 WHERE batchId = ?",
+                arrayOf(batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET itemId = ? WHERE batchId = ?",
+                arrayOf(secondItemId, batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET source = 'PURCHASE' WHERE batchId = ?",
+                arrayOf(batchId)
+            )
+            assertUpdateRejected(
+                "UPDATE batches SET purchaseLineId = ? WHERE batchId = ?",
+                arrayOf(purchaseLineId, batchId)
+            )
+
+            // No-op writes are permitted when the snapshot value does not change.
+            db.execSQL("UPDATE batches SET baseUnitsPerBox = 1 WHERE batchId = ?", arrayOf(batchId))
+            db.execSQL("UPDATE batches SET itemId = ? WHERE batchId = ?", arrayOf(itemId, batchId))
+            db.execSQL("UPDATE batches SET source = 'OPENING' WHERE batchId = ?", arrayOf(batchId))
+            db.execSQL("UPDATE batches SET purchaseLineId = NULL WHERE batchId = ?", arrayOf(batchId))
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun stockOutMovementMustMatchBatchDelta() {
+        val db = helper.createDatabase(testDb, 11)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+
+            val validBatchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, validBatchId, itemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining = 0, costRemaining = 0 WHERE batchId = ?",
+                arrayOf(validBatchId)
+            )
+            insertStockOutMovement(db, validBatchId, itemId, -1, -100)
+
+            val mismatchItemId = insertItem(db)
+            val mismatchBatchId = insertOpeningBatch(db, mismatchItemId)
+            insertOpeningMovement(db, mismatchBatchId, mismatchItemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining = 0, costRemaining = 0 WHERE batchId = ?",
+                arrayOf(mismatchBatchId)
+            )
+
+            var rejected = false
+            try {
+                insertStockOutMovement(db, mismatchBatchId, mismatchItemId, -1, -99)
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue("Mismatched STOCK_OUT movement delta must be rejected", rejected)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    private fun insertOpeningBatch(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        itemId: Long,
+        qtyReceived: Int = 1,
+        qtyRemaining: Int = 1,
+        costRemaining: Long = 100
+    ): Long {
+        db.execSQL(
+            """INSERT INTO batches(
+                itemId, baseUnitsPerBox, source, purchaseLineId, parentBatchId,
+                qtyReceived, qtyRemaining, qtySupplierReturned, costRemaining, unitCost,
+                costIsEstimated, salePrice, expiryDate, receivedAt, isSellable
+            ) VALUES(?,1,'OPENING',NULL,NULL,?,?,0,?,100,0,NULL,NULL,1,1)""",
+            arrayOf(itemId, qtyReceived, qtyRemaining, costRemaining)
+        )
+        return db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+    }
+
+    private fun insertOpeningMovement(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long
+    ) {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'OPENING',?,?,?, ?,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+            arrayOf(batchId, itemId, qtyDelta, costDelta)
+        )
+    }
+
+    private fun insertStockOutMovement(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long
+    ) {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate, type, batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, allocId, reversesMovementId, reason, note, customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'STOCK_OUT',?,?,?, ?,NULL,NULL,NULL,NULL,'DAMAGED',NULL,NULL,NULL)""",
+            arrayOf(batchId, itemId, qtyDelta, costDelta)
+        )
+    }
+
+    private fun insertDraftPurchaseLine(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        itemId: Long
+    ): Long {
+        db.execSQL(
+            "INSERT INTO suppliers(name, phone, notes, isActive, createdAt) VALUES('Trigger test supplier', NULL, NULL, 1, 1)"
+        )
+        val supplierId = db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+        db.execSQL(
+            """INSERT INTO purchase_invoices(
+                supplierId, supplierInvoiceNo, status, invoiceDate, generalDiscount,
+                netTotal, requestUuid, createdAt, confirmedAt
+            ) VALUES(?,NULL,'DRAFT',1,0,100,'trigger-test-purchase',1,NULL)""",
+            arrayOf(supplierId)
+        )
+        val purchaseId = db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+        db.execSQL(
+            """INSERT INTO purchase_lines(
+                purchaseId, itemId, baseUnitsPerBox, paidQty, freeQty, lineTotal,
+                lineDiscount, expiryDate, costIsEstimated, paidBoxes, freeBoxes,
+                unitPurchasePrice, unitCost, initialRoundingDelta
+            ) VALUES(?,?,1,1,0,100,0,NULL,0,1,0,100,100,0)""",
+            arrayOf(purchaseId, itemId)
+        )
+        return db.query("SELECT last_insert_rowid()").use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+    }
+
     private fun insertItem(db: androidx.sqlite.db.SupportSQLiteDatabase): Long {
         db.execSQL(
             """INSERT INTO items(
