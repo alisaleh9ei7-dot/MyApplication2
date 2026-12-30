@@ -1,5 +1,6 @@
 package com.example.myapplication.data.v9.db
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -76,6 +77,315 @@ class DatabaseTriggersV9Test {
         } finally {
             db.close()
             InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+
+    @Test
+    fun itemConversionFieldMustRemainNullAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            assertTriggerRejected(db, "PHARMACY_V9:E_BOX_ONLY") {
+                db.execSQL(
+                    """INSERT INTO items(
+                        tradeName,activeIngredient,strength,dosageForm,company,category,
+                        location,barcode,requiresPrescription,stripsPerBox,boxSalePrice,
+                        reorderLevel,isActive,createdAt,requiresExpiry
+                    ) VALUES('Non-box insert','','','','','',NULL,NULL,0,10,NULL,0,1,1,0)"""
+                )
+            }
+
+            val itemId = insertItem(db, "Box-only item update")
+            assertTriggerRejected(db, "PHARMACY_V9:E_BOX_ONLY") {
+                db.execSQL(
+                    "UPDATE items SET stripsPerBox=10 WHERE itemId=?",
+                    arrayOf(itemId)
+                )
+            }
+
+            db.execSQL(
+                "UPDATE items SET stripsPerBox=NULL WHERE itemId=?",
+                arrayOf(itemId)
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun purchaseLineBoxFactorMustRemainOneAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db, "Box-only purchase supplier")
+            val itemId = insertItem(db, "Box-only purchase item")
+            val purchaseId = insertTriggerPurchaseInvoice(
+                db, supplierId, 100, "box-only-purchase-line"
+            )
+
+            // Isolate the dedicated box-only guards from the overlapping value validators.
+            db.execSQL("DROP TRIGGER trg_v9_purchase_line_values_insert")
+            db.execSQL("DROP TRIGGER trg_v9_purchase_line_values_update")
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_BOX_ONLY") {
+                db.execSQL(
+                    """INSERT INTO purchase_lines(
+                        purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,
+                        lineDiscount,expiryDate,costIsEstimated,paidBoxes,freeBoxes,
+                        unitPurchasePrice,unitCost,initialRoundingDelta
+                    ) VALUES(?,?,2,1,0,100,0,NULL,0,1,0,100,100,0)""",
+                    arrayOf(purchaseId, itemId)
+                )
+            }
+
+            val lineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+            assertTriggerRejected(db, "PHARMACY_V9:E_BOX_ONLY") {
+                db.execSQL(
+                    "UPDATE purchase_lines SET baseUnitsPerBox=2 WHERE lineId=?",
+                    arrayOf(lineId)
+                )
+            }
+            db.execSQL(
+                "UPDATE purchase_lines SET baseUnitsPerBox=1 WHERE lineId=?",
+                arrayOf(lineId)
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun batchSourceRequiresPilotPurchaseOrOpeningShape() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Batch source item")
+            val otherItemId = insertItem(db, "Batch source other item")
+            val supplierId = insertTriggerSupplier(db, "Batch source supplier")
+            val purchaseId = insertTriggerPurchaseInvoice(
+                db, supplierId, 100, "batch-source-validation"
+            )
+            val purchaseLineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+            val validParentBatchId = insertOpeningBatch(db, itemId)
+
+            fun assertBatchRejected(
+                item: Long = itemId,
+                source: String = "OPENING",
+                baseUnitsPerBox: Int = 1,
+                purchaseLine: Long? = null,
+                parentBatch: Long? = null,
+                qtySupplierReturned: Int = 0,
+                isSellable: Int = 1
+            ) {
+                assertTriggerRejected(db, "PHARMACY_V9:E_BATCH_SOURCE_INVALID") {
+                    db.execSQL(
+                        """INSERT INTO batches(
+                            itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,
+                            qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,
+                            costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+                        ) VALUES(?,?,?,?,?,1,1,?,100,100,0,NULL,NULL,1,?)""",
+                        arrayOf(
+                            item, baseUnitsPerBox, source, purchaseLine, parentBatch,
+                            qtySupplierReturned, isSellable
+                        )
+                    )
+                }
+            }
+
+            assertBatchRejected(source = "CUSTOMER_RETURN")
+            assertBatchRejected(source = "PURCHASE")
+            assertBatchRejected(source = "PURCHASE", purchaseLine = purchaseLineId, item = otherItemId)
+            assertBatchRejected(purchaseLine = purchaseLineId)
+            assertBatchRejected(parentBatch = validParentBatchId)
+            assertBatchRejected(baseUnitsPerBox = 2)
+            assertBatchRejected(qtySupplierReturned = 1)
+            assertBatchRejected(isSellable = 0)
+
+            // Both permitted source shapes remain insertable.
+            insertOpeningBatch(db, itemId)
+            val validPurchaseBatchId = insertTriggerPurchaseBatch(
+                db, itemId, purchaseLineId, 1, 1, 100
+            )
+            assertTrue(validPurchaseBatchId > 0)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun openingMovementRejectsInvalidSourceLinksAndItemMismatch() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Opening movement item")
+            val otherItemId = insertItem(db, "Opening movement other item")
+
+            val wrongItemBatch = insertOpeningBatch(db, itemId)
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, wrongItemBatch, otherItemId, 1, 100
+                )
+            }
+
+            val invoiceBatch = insertOpeningBatch(db, itemId)
+            assertTriggerRejected(db, "PHARMACY_V9:E_OPENING_MOVEMENT_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, invoiceBatch, itemId, 1, 100, invoiceRef = "OPEN-REF"
+                )
+            }
+
+            val validBatch = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, validBatch, itemId, 1, 100)
+            var duplicateRejected = false
+            try {
+                insertOpeningMovement(db, validBatch, itemId, 0, 0)
+            } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                duplicateRejected = true
+            }
+            assertTrue("A second OPENING movement for the same batch must be rejected", duplicateRejected)
+
+            val validResult = DatabaseVerifierV9.verify(db)
+            assertTrue(validResult.errors.joinToString(), validResult.isValid)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun unsupportedMovementTypesAreRejectedAtSqlBoundary() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Movement type item")
+            val batchId = insertOpeningBatch(db, itemId)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_MOVEMENT_TYPE_UNSUPPORTED") {
+                db.execSQL(
+                    """INSERT INTO stock_movements(
+                        movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                        saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                        purchaseCorrectionLineId
+                    ) VALUES(1,'PURCHASE_CORRECTION',?,?,1,100,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+                    arrayOf(batchId, itemId)
+                )
+            }
+
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(result.errors.joinToString(), result.isValid)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun movementLinkShapeRejectsDeferredReferencesOnOpeningAndPurchase() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Movement link item")
+            val openingBatchId = insertOpeningBatch(db, itemId)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_MOVEMENT_LINK_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, openingBatchId, itemId, 1, 100, customerReturnId = 1
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_MOVEMENT_LINK_INVALID") {
+                insertOpeningMovementWithLinks(
+                    db, openingBatchId, itemId, 1, 100, purchaseCorrectionLineId = 1
+                )
+            }
+
+            val supplierId = insertTriggerSupplier(db, "Movement link supplier")
+            val purchaseId = insertTriggerPurchaseInvoice(
+                db, supplierId, 100, "movement-link-purchase"
+            )
+            val lineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+            val purchaseBatchId = insertTriggerPurchaseBatch(
+                db, itemId, lineId, 1, 1, 100
+            )
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_MOVEMENT_LINK_INVALID") {
+                insertPurchaseMovementWithDeferredReference(
+                    db, purchaseBatchId, itemId, purchaseId, customerReturnId = 1
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_MOVEMENT_LINK_INVALID") {
+                insertPurchaseMovementWithDeferredReference(
+                    db, purchaseBatchId, itemId, purchaseId, purchaseCorrectionLineId = 1
+                )
+            }
+
+            insertOpeningMovement(db, openingBatchId, itemId, 1, 100)
+            insertTriggerPurchaseMovement(
+                db, purchaseBatchId, itemId, 1, 100, "PUR-$purchaseId"
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun repairsChangedKnownTriggerDefinition() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            db.execSQL("DROP TRIGGER trg_v9_movements_no_update")
+            db.execSQL(
+                """CREATE TRIGGER trg_v9_movements_no_update
+                   BEFORE UPDATE ON stock_movements
+                   BEGIN SELECT 1; END"""
+            )
+
+            DatabaseTriggersV9.ensureTriggers(db)
+
+            val repairedSql = db.query(
+                "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_v9_movements_no_update'"
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getString(0)
+            }
+            assertTrue(
+                "Changed trigger definition must be replaced with the canonical guard",
+                repairedSql.contains("PHARMACY_V9:E_MOVEMENT_IMMUTABLE")
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun ensureTriggersSupportsDirectSQLiteDatabaseStartupPath() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val roomDb = helper.createDatabase(testDb, 16)
+        roomDb.close()
+        val sqlite = SQLiteDatabase.openDatabase(
+            context.getDatabasePath(testDb).absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            DatabaseTriggersV9.ensureTriggers(sqlite)
+            val installed = sqlite.rawQuery(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name NOT LIKE 'sqlite_%'",
+                null
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                cursor.getInt(0)
+            }
+            assertEquals(DatabaseTriggersV9.TRIGGERS.size, installed)
+        } finally {
+            sqlite.close()
+            context.deleteDatabase(testDb)
         }
     }
 
@@ -1279,6 +1589,51 @@ class DatabaseTriggersV9Test {
         assertTrue(
             "Expected trigger rejection $expectedMessage, got: $rejectionMessage",
             rejectionMessage.orEmpty().contains(expectedMessage)
+        )
+    }
+
+
+    private fun insertOpeningMovementWithLinks(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long,
+        invoiceRef: String? = null,
+        saleId: Long? = null,
+        allocId: Long? = null,
+        reversesMovementId: Long? = null,
+        customerReturnId: Long? = null,
+        purchaseCorrectionLineId: Long? = null
+    ) {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'OPENING',?,?,?,?,?,?,?, ?,NULL,NULL,?,?)""",
+            arrayOf(
+                batchId, itemId, qtyDelta, costDelta, invoiceRef, saleId,
+                allocId, reversesMovementId, customerReturnId, purchaseCorrectionLineId
+            )
+        )
+    }
+
+    private fun insertPurchaseMovementWithDeferredReference(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        purchaseId: Long,
+        customerReturnId: Long? = null,
+        purchaseCorrectionLineId: Long? = null
+    ) {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'PURCHASE',?,?,1,100, 'PUR-' || ?,NULL,NULL,NULL,NULL,NULL,?,?)""",
+            arrayOf(batchId, itemId, purchaseId, customerReturnId, purchaseCorrectionLineId)
         )
     }
 
