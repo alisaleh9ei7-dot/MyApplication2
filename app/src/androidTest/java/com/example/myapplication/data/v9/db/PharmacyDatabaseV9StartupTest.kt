@@ -236,6 +236,7 @@ class PharmacyDatabaseV9StartupTest {
 
     @Test
     fun corruptedExistingDatabaseEntersSafeModeWithoutSilentRepair() {
+        var corruptBatchId = -1L
         val created = PharmacyDatabaseV9.getDatabase(context)
         try {
             val db = created.openHelper.writableDatabase
@@ -258,7 +259,7 @@ class PharmacyDatabaseV9StartupTest {
                 ) VALUES(?,1,'OPENING',NULL,NULL,1,1,0,100,100,0,NULL,NULL,1,1)""",
                 arrayOf(itemId)
             )
-            val batchId = db.query("SELECT last_insert_rowid()").use { cursor ->
+            corruptBatchId = db.query("SELECT last_insert_rowid()").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 cursor.getLong(0)
             }
@@ -268,7 +269,7 @@ class PharmacyDatabaseV9StartupTest {
                     saleId,allocId,reversesMovementId,reason,note,customerReturnId,
                     purchaseCorrectionLineId
                 ) VALUES(1,'OPENING',?,?,1,100,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
-                arrayOf(batchId, itemId)
+                arrayOf(corruptBatchId, itemId)
             )
         } finally {
             created.close()
@@ -284,7 +285,8 @@ class PharmacyDatabaseV9StartupTest {
         try {
             raw.execSQL("DROP TRIGGER trg_v9_batches_balance_bounds")
             raw.execSQL(
-                "UPDATE batches SET qtyRemaining=2 WHERE batchId=1"
+                "UPDATE batches SET qtyRemaining=2 WHERE batchId=?",
+                arrayOf(corruptBatchId)
             )
         } finally {
             raw.close()
@@ -308,8 +310,8 @@ class PharmacyDatabaseV9StartupTest {
         )
         try {
             inspection.rawQuery(
-                "SELECT qtyRemaining FROM batches WHERE batchId=1",
-                null
+                "SELECT qtyRemaining FROM batches WHERE batchId=?",
+                arrayOf(corruptBatchId)
             ).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(2, cursor.getInt(0))
