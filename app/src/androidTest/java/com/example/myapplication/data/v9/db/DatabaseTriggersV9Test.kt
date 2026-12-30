@@ -828,6 +828,172 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun purchaseInvoiceConfirmationRequiresCompletePosting() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db)
+            val itemId = insertItem(db)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_INITIAL_STATE") {
+                db.execSQL(
+                    """INSERT INTO purchase_invoices(
+                        supplierId,supplierInvoiceNo,status,invoiceDate,generalDiscount,
+                        netTotal,requestUuid,createdAt,confirmedAt
+                    ) VALUES(?,NULL,'CONFIRMED',1,0,100,'invalid-initial-purchase',1,1)""",
+                    arrayOf(supplierId)
+                )
+            }
+
+            val purchaseId = insertTriggerPurchaseInvoice(db, supplierId, 100, "purchase-confirm")
+            val lineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_STATE_TRANSITION") {
+                db.execSQL(
+                    "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=2 WHERE purchaseId=?",
+                    arrayOf(purchaseId)
+                )
+            }
+
+            val batchId = insertTriggerPurchaseBatch(db, itemId, lineId, 1, 1, 100)
+            insertTriggerPurchaseMovement(db, batchId, itemId, 1, 100, "PUR-" + purchaseId)
+
+            db.execSQL(
+                "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=2 WHERE purchaseId=?",
+                arrayOf(purchaseId)
+            )
+            assertEquals("CONFIRMED", db.query(
+                "SELECT status FROM purchase_invoices WHERE purchaseId=?",
+                arrayOf(purchaseId)
+            ).use { cursor -> check(cursor.moveToFirst()); cursor.getString(0) })
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun purchaseLinesValidateValuesAndRemainEditableInDraft() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db)
+            val itemId = insertItem(db)
+            val purchaseId = insertTriggerPurchaseInvoice(db, supplierId, 100, "purchase-line-values")
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_LINE_INVALID") {
+                insertTriggerPurchaseLine(
+                    db, purchaseId, itemId, unitPurchasePrice = -1
+                )
+            }
+
+            val lineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_LINE_INVALID") {
+                db.execSQL(
+                    "UPDATE purchase_lines SET unitPurchasePrice=-1 WHERE lineId=?",
+                    arrayOf(lineId)
+                )
+            }
+
+            db.execSQL(
+                "UPDATE purchase_lines SET unitPurchasePrice=120, lineTotal=120 WHERE lineId=?",
+                arrayOf(lineId)
+            )
+            db.query(
+                "SELECT unitPurchasePrice,lineTotal FROM purchase_lines WHERE lineId=?",
+                arrayOf(lineId)
+            ).use { cursor ->
+                check(cursor.moveToFirst())
+                assertEquals(120L, cursor.getLong(0))
+                assertEquals(120L, cursor.getLong(1))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun confirmedPurchaseHeaderAndLinesAreImmutableAndCannotBeDeleted() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db)
+            val itemId = insertItem(db)
+            val purchaseId = insertTriggerPurchaseInvoice(db, supplierId, 100, "purchase-immutable")
+            val lineId = insertTriggerPurchaseLine(db, purchaseId, itemId)
+            val batchId = insertTriggerPurchaseBatch(db, itemId, lineId, 1, 1, 100)
+            insertTriggerPurchaseMovement(db, batchId, itemId, 1, 100, "PUR-" + purchaseId)
+            db.execSQL(
+                "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=2 WHERE purchaseId=?",
+                arrayOf(purchaseId)
+            )
+
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_HEADER_IMMUTABLE") {
+                db.execSQL(
+                    "UPDATE purchase_invoices SET supplierInvoiceNo='CHANGED' WHERE purchaseId=?",
+                    arrayOf(purchaseId)
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_LINE_IMMUTABLE") {
+                db.execSQL(
+                    "UPDATE purchase_lines SET unitPurchasePrice=101 WHERE lineId=?",
+                    arrayOf(lineId)
+                )
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_LINE_DELETE_NOT_ALLOWED") {
+                db.execSQL("DELETE FROM purchase_lines WHERE lineId=?", arrayOf(lineId))
+            }
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_DELETE_NOT_ALLOWED") {
+                db.execSQL("DELETE FROM purchase_invoices WHERE purchaseId=?", arrayOf(purchaseId))
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun purchaseMovementMustMatchDraftPurchaseAndBatch() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val supplierId = insertTriggerSupplier(db)
+            val firstItemId = insertItem(db, "Purchase movement item 1")
+            val secondItemId = insertItem(db, "Purchase movement item 2")
+            val purchaseId = insertTriggerPurchaseInvoice(db, supplierId, 200, "purchase-movement")
+            val firstLineId = insertTriggerPurchaseLine(db, purchaseId, firstItemId)
+            val secondLineId = insertTriggerPurchaseLine(
+                db, purchaseId, secondItemId, paidBoxes = 2, paidQty = 2,
+                unitPurchasePrice = 50, lineTotal = 100
+            )
+
+            val firstBatchId = insertTriggerPurchaseBatch(db, firstItemId, firstLineId, 1, 1, 100)
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_MOVEMENT_INVALID") {
+                insertTriggerPurchaseMovement(
+                    db, firstBatchId, firstItemId, 1, 100, "WRONG-PURCHASE-REF"
+                )
+            }
+            insertTriggerPurchaseMovement(
+                db, firstBatchId, firstItemId, 1, 100, "PUR-" + purchaseId
+            )
+
+            val secondBatchId = insertTriggerPurchaseBatch(
+                db, secondItemId, secondLineId, 2, 1, 100
+            )
+            assertTriggerRejected(db, "PHARMACY_V9:E_PURCHASE_MOVEMENT_INVALID") {
+                insertTriggerPurchaseMovement(
+                    db, secondBatchId, secondItemId, 1, 100, "PUR-" + purchaseId
+                )
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     private data class SaleFixture(
         val saleId: Long,
         val itemId: Long,
@@ -1050,6 +1216,97 @@ class DatabaseTriggersV9Test {
             ) VALUES(1,'STOCK_OUT',?,?,?, ?,NULL,NULL,NULL,NULL,'DAMAGED',NULL,NULL,NULL)""",
             arrayOf(batchId, itemId, qtyDelta, costDelta)
         )
+    }
+
+
+    private fun insertTriggerSupplier(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        name: String = "Purchase trigger supplier"
+    ): Long {
+        db.execSQL(
+            "INSERT INTO suppliers(name,phone,notes,isActive,createdAt) VALUES(?,NULL,NULL,1,1)",
+            arrayOf(name)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertTriggerPurchaseInvoice(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        supplierId: Long,
+        netTotal: Long,
+        requestUuid: String
+    ): Long {
+        db.execSQL(
+            """INSERT INTO purchase_invoices(
+                supplierId,supplierInvoiceNo,status,invoiceDate,generalDiscount,
+                netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(?,NULL,'DRAFT',1,0,?,?,1,NULL)""",
+            arrayOf(supplierId, netTotal, requestUuid)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertTriggerPurchaseLine(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        purchaseId: Long,
+        itemId: Long,
+        paidBoxes: Int = 1,
+        freeBoxes: Int = 0,
+        paidQty: Int = paidBoxes,
+        freeQty: Int = freeBoxes,
+        unitPurchasePrice: Long = 100,
+        lineTotal: Long = 100
+    ): Long {
+        db.execSQL(
+            """INSERT INTO purchase_lines(
+                purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,
+                lineDiscount,expiryDate,costIsEstimated,paidBoxes,freeBoxes,
+                unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(?,?,1,?,?,?,0,NULL,0,?,?,?, ?,0)""",
+            arrayOf(
+                purchaseId, itemId, paidQty, freeQty, lineTotal,
+                paidBoxes, freeBoxes, unitPurchasePrice, unitPurchasePrice
+            )
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertTriggerPurchaseBatch(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        itemId: Long,
+        purchaseLineId: Long,
+        qtyReceived: Int,
+        qtyRemaining: Int,
+        costRemaining: Long
+    ): Long {
+        db.execSQL(
+            """INSERT INTO batches(
+                itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,
+                qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,
+                costIsEstimated,salePrice,expiryDate,receivedAt,isSellable
+            ) VALUES(?,1,'PURCHASE',?,NULL,?,?,0,?,100,0,NULL,NULL,1,1)""",
+            arrayOf(itemId, purchaseLineId, qtyReceived, qtyRemaining, costRemaining)
+        )
+        return lastInsertId(db)
+    }
+
+    private fun insertTriggerPurchaseMovement(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long,
+        invoiceRef: String
+    ): Long {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'PURCHASE',?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
+            arrayOf(batchId, itemId, qtyDelta, costDelta, invoiceRef)
+        )
+        return lastInsertId(db)
     }
 
     private fun insertDraftPurchaseLine(
