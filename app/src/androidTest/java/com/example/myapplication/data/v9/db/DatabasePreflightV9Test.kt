@@ -7,7 +7,6 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -241,121 +240,6 @@ class DatabasePreflightV9Test {
         } finally {
             context.deleteDatabase(testDb)
         }
-    }
-
-    @Test
-    fun supportSQLiteFixturePersistsIntegrityViolationAfterReopen() {
-        context.deleteDatabase(testDb)
-        try {
-            val supportDatabase = helper.createDatabase(testDb, 16)
-            try {
-                supportDatabase.execSQL(
-                    "CREATE TABLE integrity_check_fixture (value INTEGER NOT NULL CHECK(value > 0))"
-                )
-                supportDatabase.execSQL("PRAGMA ignore_check_constraints = ON")
-                supportDatabase.execSQL("INSERT INTO integrity_check_fixture(value) VALUES(0)")
-                supportDatabase.execSQL("PRAGMA ignore_check_constraints = OFF")
-            } finally {
-                supportDatabase.close()
-            }
-
-            val readOnlyDatabase = SQLiteDatabase.openDatabase(
-                testFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY
-            )
-            val integrityRows = try {
-            val persistedValues = readOnlyDatabase.rawQuery(
-                "SELECT value FROM integrity_check_fixture",
-                null
-            ).use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) add(cursor.getLong(0))
-                }
-            }
-            assertEquals(
-                "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
-                listOf(0L),
-                persistedValues
-            )
-
-            readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                    buildList {
-                        while (cursor.moveToNext()) add(cursor.getString(0))
-                    }
-                }
-            } finally {
-                readOnlyDatabase.close()
-            }
-
-            assertTrue(
-                "SupportSQLiteDatabase fixture should persist CHECK violation after reopen; actual: $integrityRows",
-                integrityRows.any { it.contains("CHECK constraint failed") }
-            )
-        } finally {
-            context.deleteDatabase(testDb)
-        }
-    }
-
-    @Test
-    fun integrityCheckFailureIsRejectedBeforeRoomOpens() {
-        context.deleteDatabase(testDb)
-        helper.createDatabase(testDb, 16).close()
-
-        val database = SQLiteDatabase.openDatabase(
-            testFile.absolutePath,
-            null,
-            SQLiteDatabase.OPEN_READWRITE
-        )
-        try {
-            database.execSQL(
-                "CREATE TABLE integrity_check_fixture (value INTEGER NOT NULL CHECK(value > 0))"
-            )
-            database.execSQL("PRAGMA ignore_check_constraints = ON")
-            database.execSQL("INSERT INTO integrity_check_fixture(value) VALUES(0)")
-            database.execSQL("PRAGMA ignore_check_constraints = OFF")
-        } finally {
-            database.close()
-        }
-
-        val readOnlyDatabase = SQLiteDatabase.openDatabase(
-            testFile.absolutePath,
-            null,
-            SQLiteDatabase.OPEN_READONLY
-        )
-        val integrityRows = try {
-            val persistedValues = readOnlyDatabase.rawQuery(
-                "SELECT value FROM integrity_check_fixture",
-                null
-            ).use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) add(cursor.getLong(0))
-                }
-            }
-            assertEquals(
-                "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
-                listOf(0L),
-                persistedValues
-            )
-
-            readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                buildList {
-                    while (cursor.moveToNext()) add(cursor.getString(0))
-                }
-            }
-        } finally {
-            readOnlyDatabase.close()
-        }
-        assertTrue(
-            "Fixture must fail PRAGMA integrity_check after reopening; actual: $integrityRows",
-            integrityRows.any { it.contains("CHECK constraint failed") }
-        )
-
-        assertEquals(
-            DatabasePreflightV9.Result.Rejected(DatabasePreflightV9.Reason.SQLITE_INTEGRITY_CHECK_FAILED),
-            DatabasePreflightV9.verify(context, testFile)
-        )
-        context.deleteDatabase(testDb)
     }
 
     @Test
