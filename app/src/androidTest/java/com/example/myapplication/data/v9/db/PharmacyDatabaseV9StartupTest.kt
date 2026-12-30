@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -362,6 +363,94 @@ class PharmacyDatabaseV9StartupTest {
 
         assertTrue(failure is IllegalStateException)
         assertTrue(failure?.message.orEmpty().startsWith("E_SAFE_MODE:"))
+    }
+
+
+    @Test
+    fun startup_recoversInterruptedRestoreFromVerifiedBackupBeforeRoomOpens() {
+        val created = PharmacyDatabaseV9.getDatabase(context)
+        created.openHelper.writableDatabase.execSQL(
+            """INSERT INTO settings ("key", value, description)
+               VALUES ('restore-journal-startup', 'original', NULL)"""
+        )
+        created.close()
+        resetSingleton()
+
+        val databaseFile = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val backupFile = File(databaseFile.path + ".bak")
+        val journalFile = File(databaseFile.path + ".restore_journal")
+
+        V9RestoreJournal.begin(databaseFile)
+        assertTrue(databaseFile.renameTo(backupFile))
+        databaseFile.writeText("interrupted partial restore")
+
+        val reopened = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            val sqlite = reopened.openHelper.writableDatabase
+            assertEquals(16, sqlite.version)
+            sqlite.query(
+                """SELECT value FROM settings WHERE "key"='restore-journal-startup'"""
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("original", it.getString(0))
+            }
+            assertFalse(backupFile.exists())
+            assertFalse(journalFile.exists())
+            assertFalse(File(databaseFile.path + ".restore_rolled_back").exists())
+            assertFalse(File(databaseFile.path + ".restore_recovery.tmp").exists())
+        } finally {
+            reopened.close()
+            resetSingleton()
+        }
+    }
+
+    @Test
+    fun startup_keepsCommittedRestoreAndCleansJournalBeforeRoomOpens() {
+        val created = PharmacyDatabaseV9.getDatabase(context)
+        created.openHelper.writableDatabase.execSQL(
+            """INSERT INTO settings ("key", value, description)
+               VALUES ('restore-journal-committed', 'original', NULL)"""
+        )
+        created.close()
+        resetSingleton()
+
+        val databaseFile = context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME)
+        val backupFile = File(databaseFile.path + ".bak")
+        val journalFile = File(databaseFile.path + ".restore_journal")
+        val committedFile = File(databaseFile.path + ".restore_committed")
+
+        V9RestoreJournal.begin(databaseFile)
+        assertTrue(databaseFile.renameTo(backupFile))
+        assertTrue(backupFile.copyTo(databaseFile).isFile)
+
+        SQLiteDatabase.openDatabase(
+            databaseFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READWRITE
+        ).use { sqlite ->
+            sqlite.execSQL(
+                """UPDATE settings SET value='restored' WHERE "key"='restore-journal-committed'"""
+            )
+        }
+        V9RestoreJournal.markCommitted(databaseFile)
+
+        val reopened = PharmacyDatabaseV9.getDatabase(context)
+        try {
+            val sqlite = reopened.openHelper.writableDatabase
+            assertEquals(16, sqlite.version)
+            sqlite.query(
+                """SELECT value FROM settings WHERE "key"='restore-journal-committed'"""
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("restored", it.getString(0))
+            }
+            assertFalse(backupFile.exists())
+            assertFalse(journalFile.exists())
+            assertFalse(committedFile.exists())
+        } finally {
+            reopened.close()
+            resetSingleton()
+        }
     }
 
     private fun resetSingleton() {
