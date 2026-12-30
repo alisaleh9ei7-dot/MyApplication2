@@ -264,22 +264,22 @@ class DatabasePreflightV9Test {
                 null,
                 SQLiteDatabase.OPEN_READONLY
             )
+            val integrityRows = try {
             val persistedValues = readOnlyDatabase.rawQuery(
-            "SELECT value FROM integrity_check_fixture",
-            null
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.getLong(0))
+                "SELECT value FROM integrity_check_fixture",
+                null
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getLong(0))
+                }
             }
-        }
-        assertEquals(
-            "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
-            listOf(0L),
-            persistedValues
-        )
+            assertEquals(
+                "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
+                listOf(0L),
+                persistedValues
+            )
 
-        val integrityRows = try {
-                readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+            readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                     buildList {
                         while (cursor.moveToNext()) add(cursor.getString(0))
                     }
@@ -323,21 +323,21 @@ class DatabasePreflightV9Test {
             null,
             SQLiteDatabase.OPEN_READONLY
         )
-        val persistedValues = readOnlyDatabase.rawQuery(
-            "SELECT value FROM integrity_check_fixture",
-            null
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) add(cursor.getLong(0))
-            }
-        }
-        assertEquals(
-            "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
-            listOf(0L),
-            persistedValues
-        )
-
         val integrityRows = try {
+            val persistedValues = readOnlyDatabase.rawQuery(
+                "SELECT value FROM integrity_check_fixture",
+                null
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getLong(0))
+                }
+            }
+            assertEquals(
+                "CHECK fixture row must still exist with value 0 after reopening; actual: $persistedValues",
+                listOf(0L),
+                persistedValues
+            )
+
             readOnlyDatabase.rawQuery("PRAGMA integrity_check", null).use { cursor ->
                 buildList {
                     while (cursor.moveToNext()) add(cursor.getString(0))
