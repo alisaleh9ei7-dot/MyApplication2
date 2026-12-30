@@ -994,6 +994,127 @@ class DatabaseTriggersV9Test {
         }
     }
 
+
+    @Test
+    fun stockOutRejectsUnsupportedReasons() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+
+            for (reason in listOf<String?>(null, "", "RETURNED", "EXPIRED_UNKNOWN")) {
+                assertStockOutRejected(db, batchId, itemId, -1, -100, reason)
+            }
+
+            // All three supported reasons are accepted by the SQL boundary.
+            for (reason in listOf("EXPIRED", "DAMAGED", "ENTRY_ERROR")) {
+                db.execSQL(
+                    "UPDATE batches SET qtyRemaining=1, costRemaining=100 WHERE batchId=?",
+                    arrayOf(batchId)
+                )
+                insertStockOutMovementWithFields(db, batchId, itemId, -1, -100, reason)
+                // A new batch is required for the next accepted reason.
+                if (reason != "ENTRY_ERROR") {
+                    val nextBatch = insertOpeningBatch(db, itemId)
+                    insertOpeningMovement(db, nextBatch, itemId, 1, 100)
+                    db.execSQL(
+                        "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                        arrayOf(nextBatch)
+                    )
+                }
+            }
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun stockOutRejectsInvalidQuantityAndCostSigns() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db)
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+
+            assertStockOutRejected(db, batchId, itemId, 0, -100, "DAMAGED")
+            assertStockOutRejected(db, batchId, itemId, 1, -100, "DAMAGED")
+            assertStockOutRejected(db, batchId, itemId, -1, 1, "DAMAGED")
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun stockOutRejectsMissingBatchAndMismatchedItem() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Stock out item 1")
+            val otherItemId = insertItem(db, "Stock out item 2")
+            val batchId = insertOpeningBatch(db, itemId)
+            insertOpeningMovement(db, batchId, itemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+
+            assertStockOutRejected(db, 999999L, itemId, -1, -100, "DAMAGED")
+            assertStockOutRejected(db, batchId, otherItemId, -1, -100, "DAMAGED")
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
+    @Test
+    fun stockOutRejectsForbiddenSaleAndInvoiceReferences() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val sale = prepareConfirmedSale(db, "INV-STOCKOUT-LINK", "stockout-link-cart")
+            val otherItemId = insertItem(db, "Stock out link item")
+            val batchId = insertOpeningBatch(db, otherItemId)
+            insertOpeningMovement(db, batchId, otherItemId, 1, 100)
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=0, costRemaining=0 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                invoiceRef = sale.invoiceRef
+            )
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                saleId = sale.saleId
+            )
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                saleId = sale.saleId, allocId = sale.lineId
+            )
+            assertStockOutRejected(
+                db, batchId, otherItemId, -1, -100, "DAMAGED",
+                reversesMovementId = sale.openingMovementId
+            )
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     private data class SaleFixture(
         val saleId: Long,
         val itemId: Long,
@@ -1198,6 +1319,59 @@ class DatabaseTriggersV9Test {
                 purchaseCorrectionLineId
             ) VALUES(1,'OPENING',?,?,?, ?,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL)""",
             arrayOf(batchId, itemId, qtyDelta, costDelta)
+        )
+    }
+
+
+    private fun assertStockOutRejected(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long,
+        reason: String?,
+        invoiceRef: String? = null,
+        saleId: Long? = null,
+        allocId: Long? = null,
+        reversesMovementId: Long? = null
+    ) {
+        var rejected = false
+        try {
+            insertStockOutMovementWithFields(
+                db, batchId, itemId, qtyDelta, costDelta, reason,
+                invoiceRef, saleId, allocId, reversesMovementId
+            )
+        } catch (_: android.database.sqlite.SQLiteException) {
+            rejected = true
+        }
+        assertTrue(
+            "Invalid STOCK_OUT must be rejected (qty=$qtyDelta, cost=$costDelta, reason=$reason)",
+            rejected
+        )
+    }
+
+    private fun insertStockOutMovementWithFields(
+        db: androidx.sqlite.db.SupportSQLiteDatabase,
+        batchId: Long,
+        itemId: Long,
+        qtyDelta: Int,
+        costDelta: Long,
+        reason: String?,
+        invoiceRef: String? = null,
+        saleId: Long? = null,
+        allocId: Long? = null,
+        reversesMovementId: Long? = null
+    ) {
+        db.execSQL(
+            """INSERT INTO stock_movements(
+                movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef,
+                saleId,allocId,reversesMovementId,reason,note,customerReturnId,
+                purchaseCorrectionLineId
+            ) VALUES(1,'STOCK_OUT',?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)""",
+            arrayOf(
+                batchId, itemId, qtyDelta, costDelta, invoiceRef,
+                saleId, allocId, reversesMovementId, reason
+            )
         )
     }
 
