@@ -207,8 +207,10 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
          * the marker only after the first verification succeeds.
          */
         fun closeAndReset() = synchronized(this) {
-            INSTANCE?.close()
+            val previous = INSTANCE
             INSTANCE = null
+            DatabaseReadinessGate.markNotReady()
+            previous?.close()
         }
 
         fun markRestoredDatabaseVerified(context: Context) {
@@ -300,12 +302,36 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
-        fun getDatabase(context: Context): PharmacyDatabaseV9 =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: openProtectedDatabase(context.applicationContext).also {
-                    INSTANCE = it
+        fun getDatabase(context: Context): PharmacyDatabaseV9 {
+            INSTANCE?.let {
+                DatabaseReadinessGate.requireReady()
+                return it
+            }
+            return synchronized(this) {
+                INSTANCE?.let {
+                    DatabaseReadinessGate.requireReady()
+                    return@synchronized it
+                }
+                if (DatabaseReadinessGate.isSafeMode) {
+                    DatabaseReadinessGate.requireReady()
+                }
+                DatabaseReadinessGate.beginStartup()
+                try {
+                    openProtectedDatabase(context.applicationContext).also {
+                        DatabaseReadinessGate.markReady()
+                        INSTANCE = it
+                    }
+                } catch (failure: Throwable) {
+                    val safeFailure = if (failure is SafeModeException) {
+                        failure
+                    } else {
+                        safeMode("V9 database startup failed", failure)
+                    }
+                    DatabaseReadinessGate.enterSafeMode(safeFailure.reason)
+                    throw safeFailure
                 }
             }
+        }
 
         private fun openProtectedDatabase(context: Context): PharmacyDatabaseV9 {
             val databaseFile = context.getDatabasePath(DATABASE_NAME)
@@ -515,7 +541,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
-        private fun safeMode(reason: String, cause: Throwable? = null): IllegalStateException =
-            IllegalStateException("E_SAFE_MODE: $reason", cause)
+        private fun safeMode(reason: String, cause: Throwable? = null): SafeModeException =
+            SafeModeException(reason, cause)
     }
 }
