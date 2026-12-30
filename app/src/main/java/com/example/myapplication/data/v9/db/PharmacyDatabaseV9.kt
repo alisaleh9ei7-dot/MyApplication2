@@ -302,34 +302,28 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
-        fun getDatabase(context: Context): PharmacyDatabaseV9 {
+        fun getDatabase(context: Context): PharmacyDatabaseV9 = synchronized(this) {
             INSTANCE?.let {
                 DatabaseReadinessGate.requireReady()
-                return it
+                return@synchronized it
             }
-            return synchronized(this) {
-                INSTANCE?.let {
-                    DatabaseReadinessGate.requireReady()
-                    return@synchronized it
+            if (DatabaseReadinessGate.isSafeMode) {
+                DatabaseReadinessGate.requireReady()
+            }
+            DatabaseReadinessGate.beginStartup()
+            try {
+                openProtectedDatabase(context.applicationContext).also {
+                    DatabaseReadinessGate.markReady()
+                    INSTANCE = it
                 }
-                if (DatabaseReadinessGate.isSafeMode) {
-                    DatabaseReadinessGate.requireReady()
+            } catch (failure: Throwable) {
+                val safeFailure = if (failure is SafeModeException) {
+                    failure
+                } else {
+                    safeMode("V9 database startup failed", failure)
                 }
-                DatabaseReadinessGate.beginStartup()
-                try {
-                    openProtectedDatabase(context.applicationContext).also {
-                        DatabaseReadinessGate.markReady()
-                        INSTANCE = it
-                    }
-                } catch (failure: Throwable) {
-                    val safeFailure = if (failure is SafeModeException) {
-                        failure
-                    } else {
-                        safeMode("V9 database startup failed", failure)
-                    }
-                    DatabaseReadinessGate.enterSafeMode(safeFailure.reason)
-                    throw safeFailure
-                }
+                DatabaseReadinessGate.enterSafeMode(safeFailure.reason)
+                throw safeFailure
             }
         }
 
