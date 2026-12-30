@@ -195,7 +195,7 @@ fun SettingsScreenV9(
         )
     }
 
-    if (csvConfirming) {
+    if (safeModeMessage == null && csvConfirming) {
         AlertDialog(
             onDismissRequest = { csvConfirming = false },
             title = { Text("تأكيد استيراد CSV") },
@@ -243,6 +243,7 @@ fun SettingsScreenV9(
         modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        if (safeModeMessage == null) {
         Text("المظهر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Card(
                 shape = RoundedCornerShape(18.dp),
@@ -268,10 +269,6 @@ fun SettingsScreenV9(
                     onCheckedChange = onDarkThemeChange
                 )
             }
-        }
-        safeModeMessage?.let {
-            Text("الوضع الآمن: تعذر فتح قاعدة V9. يمكنك استعادة نسخة احتياطية سليمة فقط.", color = MaterialTheme.colorScheme.error)
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         Card(
                 shape = RoundedCornerShape(18.dp),
@@ -425,7 +422,19 @@ fun SettingsScreenV9(
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                } else {
+            Text(
+                "الوضع الآمن: تعذر فتح قاعدة V9. يمكنك تصدير نسخة إنقاذ خام أو استعادة نسخة احتياطية سليمة فقط.",
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                safeModeMessage,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Text("النسخ الاحتياطي والاستعادة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("هذه العمليات تخص قاعدة V9 فقط. لا تخلط النسخة مع قاعدة V7.")
                 Card(
                 shape = RoundedCornerShape(18.dp),
