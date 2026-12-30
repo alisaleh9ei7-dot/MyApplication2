@@ -452,6 +452,27 @@ fun SettingsScreenV9(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Text(
+                        if (safeModeMessage == null) {
+                            "تنبيه: الاستعادة تستبدل بيانات V9 الحالية بمحتوى النسخة المختارة. راجع اختيارك وأنشئ نسخة احتياطية من بياناتك الحالية قبل المتابعة. سيطلب التطبيق تأكيداً قبل البدء."
+                        } else {
+                            "الوضع الآمن: الاستعادة تستبدل قاعدة V9 الحالية. اختر نسخة احتياطية سليمة ومعروفة فقط؛ لا يمكن إنشاء نسخة احتياطية عادية من القاعدة المتعذر فتحها."
+                        },
+                        modifier = Modifier.padding(8.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                if (safeModeMessage == null) {
                 Text("حالة النسخ التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text("آخر نسخة ناجحة: ${formatBackupTime(backupStatus.lastSuccessAt)}")
                 Text("آخر محاولة: ${formatBackupTime(backupStatus.lastAttemptAt)}")
@@ -469,7 +490,34 @@ fun SettingsScreenV9(
                     },
                     style = MaterialTheme.typography.bodySmall
                 )
-                if (safeModeMessage != null) {
+                Button(
+                shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !backingUp && !restoring && database != null,
+                    onClick = {
+                        backingUp = true
+                        scope.launch {
+                            try {
+                                val uri = BackupManager.createBackupV9(context)
+                                if (uri != null) {
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/zip"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "حفظ نسخة V9 الاحتياطية"))
+                                } else {
+                                    Toast.makeText(context, "فشل إنشاء نسخة V9 الاحتياطية.", Toast.LENGTH_LONG).show()
+                                }
+                            } catch (failure: Exception) {
+                                Toast.makeText(context, failure.message ?: "تعذر إنشاء النسخة.", Toast.LENGTH_LONG).show()
+                            } finally {
+                                backingUp = false
+                            }
+                        }
+                    }
+                ) { Text(if (backingUp) "جارٍ إنشاء النسخة..." else "إنشاء نسخة V9") }
+                } else {
                     OutlinedButton(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -515,33 +563,6 @@ fun SettingsScreenV9(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                Button(
-                shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !backingUp && !restoring && database != null,
-                    onClick = {
-                        backingUp = true
-                        scope.launch {
-                            try {
-                                val uri = BackupManager.createBackupV9(context)
-                                if (uri != null) {
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/zip"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(intent, "حفظ نسخة V9 الاحتياطية"))
-                                } else {
-                                    Toast.makeText(context, "فشل إنشاء نسخة V9 الاحتياطية.", Toast.LENGTH_LONG).show()
-                                }
-                            } catch (failure: Exception) {
-                                Toast.makeText(context, failure.message ?: "تعذر إنشاء النسخة.", Toast.LENGTH_LONG).show()
-                            } finally {
-                                backingUp = false
-                            }
-                        }
-                    }
-                ) { Text(if (backingUp) "جارٍ إنشاء النسخة..." else "إنشاء نسخة V9") }
                 OutlinedButton(
                 shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
