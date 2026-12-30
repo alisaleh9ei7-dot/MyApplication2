@@ -23,6 +23,7 @@ import com.example.myapplication.data.v9.service.SupplierPaymentResultV9
 import com.example.myapplication.data.v9.service.SupplierPaymentServiceV9
 import com.example.myapplication.data.v9.service.SupplierSetupDraftV9
 import com.example.myapplication.data.v9.service.SupplierSetupServiceV9
+import com.example.myapplication.data.v9.service.SupplierUpdateDraftV9
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +104,7 @@ class DatabaseReadinessGateTest {
             { SaleCancellationServiceV9(database).cancelConfirmedSale(1L) },
             { StockOutServiceV9(database).record(1L, 1L, StockOutReasonV9.EXPIRED) },
             { SupplierSetupServiceV9(database).create(SupplierSetupDraftV9("blocked")) },
+            { SupplierSetupServiceV9(database).update(1L, SupplierUpdateDraftV9(name = "blocked", phone = null, notes = null)) },
             { supplierPaymentService.recordPayment(1L, "invalid", -1L, -1L) },
             { supplierPaymentService.cancelPayment(1L, "blocked") },
             { expenseService.add(0L, "") },
