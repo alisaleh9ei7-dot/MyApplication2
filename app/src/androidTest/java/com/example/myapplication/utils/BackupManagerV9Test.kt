@@ -375,6 +375,17 @@ class BackupManagerV9Test {
     }
 
     @Test
+    fun restoreBackupV9_rejectsArchiveOverCopyLimitWithoutChangingLiveDatabase() {
+        assertRejectedArchivePreservesLiveDatabase(
+            scenario = "archive_over_copy_limit",
+            archiveEntries = { liveDbFile, _ ->
+                listOf(PharmacyDatabaseV9.DATABASE_NAME to liveDbFile.readBytes())
+            },
+            maxArchiveBytes = 64L
+        )
+    }
+
+    @Test
     fun restoreBackupV9_rejectsMissingDatabaseAndUnexpectedEntriesWithoutChangingLiveDatabase() {
         assertRejectedArchivePreservesLiveDatabase("missing_database") { _, _ ->
             listOf("README.txt" to "not a database".toByteArray(Charsets.UTF_8))
@@ -508,7 +519,8 @@ class BackupManagerV9Test {
 
     private fun assertRejectedArchivePreservesLiveDatabase(
         scenario: String,
-        archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>
+        archiveEntries: (liveDbFile: File, workDir: File) -> List<Pair<String, ByteArray>>,
+        maxArchiveBytes: Long? = null
     ) = runBlocking {
         val isolatedRoot = File(context.cacheDir, "backup_manager_v9_reject_$scenario")
         isolatedRoot.deleteRecursively()
@@ -545,9 +557,22 @@ class BackupManagerV9Test {
             }
 
             assertTrue(dbFile.isFile)
-            assertFalse(
-                "Invalid V9 archive should be rejected: $scenario",
+            if (maxArchiveBytes != null) {
+                assertTrue("Fixture archive must exceed the injected limit", archive.length() > maxArchiveBytes)
+            }
+            val restoreAccepted = if (maxArchiveBytes == null) {
                 BackupManager.restoreBackupV9(isolatedContext, Uri.fromFile(archive))
+            } else {
+                BackupManager.restoreBackupV9WithArchiveLimitForTest(
+                    isolatedContext,
+                    Uri.fromFile(archive),
+                    maxArchiveBytes
+                )
+            }
+            assertFalse("Invalid V9 archive should be rejected: $scenario", restoreAccepted)
+            assertFalse(
+                "Partial ZIP copy should be removed after rejection: $scenario",
+                File(isolatedContext.cacheDir, "temp_restore_v9.zip").exists()
             )
 
             val reopened = PharmacyDatabaseV9.getDatabase(isolatedContext)
