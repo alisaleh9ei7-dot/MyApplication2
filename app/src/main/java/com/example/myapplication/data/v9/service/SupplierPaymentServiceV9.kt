@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.domain.SupplierBalanceCalculatorV9
 import com.example.myapplication.data.v9.domain.SupplierBalanceV9
 import com.example.myapplication.data.v9.entity.RecordStatus
@@ -58,28 +59,28 @@ class SupplierPaymentServiceV9(
         entryDate: Long,
         reference: String? = null,
         note: String? = null
-    ): SupplierPaymentResultV9 = database.withTransaction {
+    ): SupplierPaymentResultV9 = database.withReadyTransaction {
         val dao = database.supplierDao()
         if (dao.getSupplier(supplierId) == null) {
-            return@withTransaction SupplierPaymentResultV9.SupplierNotFound
+            return@withReadyTransaction SupplierPaymentResultV9.SupplierNotFound
         }
-        if (amount < 0L) return@withTransaction SupplierPaymentResultV9.InvalidAmount
-        if (entryDate < 0L) return@withTransaction SupplierPaymentResultV9.InvalidDate
+        if (amount < 0L) return@withReadyTransaction SupplierPaymentResultV9.InvalidAmount
+        if (entryDate < 0L) return@withReadyTransaction SupplierPaymentResultV9.InvalidDate
 
         val cleanUuid = requestUuid.trim().lowercase(Locale.ROOT)
-        if (!isCanonicalUuid(cleanUuid)) return@withTransaction SupplierPaymentResultV9.InvalidRequestUuid
+        if (!isCanonicalUuid(cleanUuid)) return@withReadyTransaction SupplierPaymentResultV9.InvalidRequestUuid
         val cleanReference = reference?.trim()?.takeIf { it.isNotEmpty() }
         val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
 
         val existing = dao.getEntryByRequestUuid(cleanUuid)
         if (existing != null) {
-            return@withTransaction resolveExisting(
+            return@withReadyTransaction resolveExisting(
                 existing, supplierId, amount, entryDate, cleanReference, cleanNote
             )
         }
 
         val before = readBalance(supplierId)
-            ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            ?: return@withReadyTransaction SupplierPaymentResultV9.ArithmeticOverflow
         val afterBalance = BigInteger.valueOf(before.balance).subtract(BigInteger.valueOf(amount))
         val afterPayments = BigInteger.valueOf(before.activePayments).add(BigInteger.valueOf(amount))
         val after = try {
@@ -88,7 +89,7 @@ class SupplierPaymentServiceV9(
                 balance = afterBalance.longValueExact()
             )
         } catch (_: ArithmeticException) {
-            return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            return@withReadyTransaction SupplierPaymentResultV9.ArithmeticOverflow
         }
 
         val entryId = dao.insertEntry(
@@ -105,8 +106,8 @@ class SupplierPaymentServiceV9(
         )
         if (entryId == -1L) {
             val raced = dao.getEntryByRequestUuid(cleanUuid)
-                ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
-            return@withTransaction resolveExisting(
+                ?: return@withReadyTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            return@withReadyTransaction resolveExisting(
                 raced, supplierId, amount, entryDate, cleanReference, cleanNote
             )
         }
@@ -137,20 +138,20 @@ class SupplierPaymentServiceV9(
         entryId: Long,
         reason: String,
         cancelledAt: Long = clock.nowMillis()
-    ): SupplierPaymentResultV9 = database.withTransaction {
+    ): SupplierPaymentResultV9 = database.withReadyTransaction {
         val dao = database.supplierDao()
         val entry = dao.getEntry(entryId)
-            ?: return@withTransaction SupplierPaymentResultV9.EntryNotFound
+            ?: return@withReadyTransaction SupplierPaymentResultV9.EntryNotFound
         if (entry.type != SupplierEntryType.PAYMENT || entry.status != RecordStatus.ACTIVE ||
             entry.cancelReason != null || entry.cancelledAt != null
-        ) return@withTransaction SupplierPaymentResultV9.NotActivePayment
+        ) return@withReadyTransaction SupplierPaymentResultV9.NotActivePayment
 
         val cleanReason = reason.trim()
-        if (cleanReason.isEmpty()) return@withTransaction SupplierPaymentResultV9.InvalidReason
-        if (cancelledAt < 0L) return@withTransaction SupplierPaymentResultV9.InvalidDate
+        if (cleanReason.isEmpty()) return@withReadyTransaction SupplierPaymentResultV9.InvalidReason
+        if (cancelledAt < 0L) return@withReadyTransaction SupplierPaymentResultV9.InvalidDate
 
         val before = readBalance(entry.supplierId)
-            ?: return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            ?: return@withReadyTransaction SupplierPaymentResultV9.ArithmeticOverflow
         val afterBalance = BigInteger.valueOf(before.balance).add(BigInteger.valueOf(entry.amount))
         val afterPayments = BigInteger.valueOf(before.activePayments).subtract(BigInteger.valueOf(entry.amount))
         val after = try {
@@ -159,11 +160,11 @@ class SupplierPaymentServiceV9(
                 balance = afterBalance.longValueExact()
             )
         } catch (_: ArithmeticException) {
-            return@withTransaction SupplierPaymentResultV9.ArithmeticOverflow
+            return@withReadyTransaction SupplierPaymentResultV9.ArithmeticOverflow
         }
 
         if (dao.cancelActivePayment(entryId, cleanReason, cancelledAt) != 1) {
-            return@withTransaction SupplierPaymentResultV9.NotActivePayment
+            return@withReadyTransaction SupplierPaymentResultV9.NotActivePayment
         }
         SupplierPaymentResultV9.Cancelled(entryId, after)
     }
