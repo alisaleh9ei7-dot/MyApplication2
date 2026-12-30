@@ -1,9 +1,9 @@
 package com.example.myapplication.data.v9.service
 
-import androidx.room.withTransaction
 import com.example.myapplication.core.AppClock
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.db.withReadyTransaction
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.BatchSource
 import com.example.myapplication.data.v9.entity.MovementType
@@ -42,38 +42,38 @@ class SaleServiceV9(
 ) {
     suspend fun confirmPendingSale(saleId: Long): SaleConfirmationResultV9 {
         return try {
-            database.withTransaction {
+            database.withReadyTransaction {
                 val salesDao = database.salesDao()
                 val batchDao = database.batchDao()
                 val itemDao = database.itemDao()
                 val movementDao = database.stockMovementDao()
 
                 val invoice = salesDao.getInvoice(saleId)
-                    ?: return@withTransaction SaleConfirmationResultV9.InvoiceNotFound
+                    ?: return@withReadyTransaction SaleConfirmationResultV9.InvoiceNotFound
                 when (invoice.status) {
-                    SaleStatus.CONFIRMED -> return@withTransaction SaleConfirmationResultV9.AlreadyConfirmed
-                    SaleStatus.CANCELLED -> return@withTransaction SaleConfirmationResultV9.AlreadyCancelled
+                    SaleStatus.CONFIRMED -> return@withReadyTransaction SaleConfirmationResultV9.AlreadyConfirmed
+                    SaleStatus.CANCELLED -> return@withReadyTransaction SaleConfirmationResultV9.AlreadyCancelled
                     SaleStatus.PENDING -> Unit
                 }
 
                 val lines = salesDao.linesFor(saleId).sortedBy { it.lineId }
-                if (lines.isEmpty()) return@withTransaction SaleConfirmationResultV9.EmptyInvoice
+                if (lines.isEmpty()) return@withReadyTransaction SaleConfirmationResultV9.EmptyInvoice
                 // A PENDING invoice must not already have posted stock or allocation rows.
                 if (salesDao.allocationsFor(saleId).isNotEmpty() ||
                     movementDao.forSaleId(saleId).isNotEmpty()
-                ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                ) return@withReadyTransaction SaleConfirmationResultV9.InvalidSaleLine
                 if (invoice.confirmedAt != null || invoice.cancelledAt != null ||
                     invoice.cancelReason != null
-                ) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                ) return@withReadyTransaction SaleConfirmationResultV9.InvalidSaleLine
                 if (lines.any { !isValidLine(it) }) {
-                    return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                    return@withReadyTransaction SaleConfirmationResultV9.InvalidSaleLine
                 }
                 if (!validateInvoiceTotals(invoice, lines)) {
-                    return@withTransaction SaleConfirmationResultV9.InvalidInvoiceTotals
+                    return@withReadyTransaction SaleConfirmationResultV9.InvalidInvoiceTotals
                 }
 
                 val now = clock.nowMillis()
-                if (now < 0L) return@withTransaction SaleConfirmationResultV9.InvalidSaleLine
+                if (now < 0L) return@withReadyTransaction SaleConfirmationResultV9.InvalidSaleLine
                 val todayEpochDay = Instant.ofEpochMilli(now)
                     .atZone(clock.timeZone().toZoneId())
                     .toLocalDate()
@@ -85,14 +85,14 @@ class SaleServiceV9(
 
                 for (line in lines) {
                     val item = itemDao.getById(line.itemId)
-                        ?: return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
+                        ?: return@withReadyTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
                     if (!item.isActive) {
-                        return@withTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
+                        return@withReadyTransaction SaleConfirmationResultV9.ItemUnavailable(line.itemId)
                     }
                     val eligible = batchDao.sellableFefo(line.itemId, todayEpochDay)
                     val available = sumAvailable(eligible, virtualBalances)
                     if (available < line.qty) {
-                        return@withTransaction SaleConfirmationResultV9.InsufficientStock(
+                        return@withReadyTransaction SaleConfirmationResultV9.InsufficientStock(
                             line.itemId, line.qty, available
                         )
                     }
@@ -105,7 +105,7 @@ class SaleServiceV9(
                         val balance = virtualBalances.getOrPut(batch.batchId) {
                             if (batch.qtyRemaining <= 0L || batch.costRemaining < 0L ||
                                 batch.unitCost < 0L
-                            ) return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                            ) return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                             VirtualBatchBalance(batch.qtyRemaining, batch.costRemaining)
                         }
                         if (balance.qtyRemaining <= 0L) continue
@@ -114,14 +114,14 @@ class SaleServiceV9(
                             costRemaining = balance.costRemaining,
                             qtyRemaining = balance.qtyRemaining,
                             qtyOut = takeQty
-                        ) ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                        ) ?: return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                         takes += LineTake(batch, takeQty, costOut)
                         balance.qtyRemaining -= takeQty
                         balance.costRemaining -= costOut
                         remaining -= takeQty
                     }
                     if (remaining != 0L) {
-                        return@withTransaction SaleConfirmationResultV9.InsufficientStock(
+                        return@withReadyTransaction SaleConfirmationResultV9.InsufficientStock(
                             line.itemId, line.qty, line.qty - remaining
                         )
                     }
@@ -131,12 +131,12 @@ class SaleServiceV9(
                         val referenceCost = when (take.batch.source) {
                             BatchSource.PURCHASE -> {
                                 val unitPrice = database.purchaseDao().unitPurchasePriceForBatch(take.batch.batchId)
-                                    ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                                    ?: return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                                 multiplyExactNonNegative(unitPrice, take.qty)
-                                    ?: return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                                    ?: return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                             }
                             BatchSource.OPENING -> take.cost
-                            else -> return@withTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                            else -> return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                         }
                         planned += PlannedAllocation(
                             lineId = line.lineId, itemId = line.itemId, batch = take.batch,
