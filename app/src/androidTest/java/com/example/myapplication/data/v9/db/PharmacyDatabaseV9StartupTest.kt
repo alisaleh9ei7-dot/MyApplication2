@@ -41,6 +41,7 @@ class PharmacyDatabaseV9StartupTest {
     fun freshOpenWritesMarkerOnlyAfterDatabaseCreationCompletes() {
         val database = PharmacyDatabaseV9.getDatabase(context)
         try {
+            assertTrue(DatabaseReadinessGate.isReady)
             assertTrue(context.getDatabasePath(PharmacyDatabaseV9.DATABASE_NAME).isFile)
             assertTrue(marker.isFile)
             assertEquals("database=pharmacy_v9.db\nversion=16", marker.readText().trim())
@@ -309,6 +310,8 @@ class PharmacyDatabaseV9StartupTest {
             failure?.message.orEmpty().contains("batch_balance_bounds") ||
                 failure?.message.orEmpty().contains("batch_ledger_quantity_mismatch")
         )
+        assertTrue(DatabaseReadinessGate.isSafeMode)
+        assertEquals(DatabaseReadinessStateV9.SAFE_MODE, DatabaseReadinessGate.state)
 
         val inspection = SQLiteDatabase.openDatabase(
             databaseFile.absolutePath,
@@ -454,6 +457,7 @@ class PharmacyDatabaseV9StartupTest {
     }
 
     private fun resetSingleton() {
+        DatabaseReadinessGate.resetForTests()
         val instanceField = PharmacyDatabaseV9::class.java.getDeclaredField("INSTANCE")
         instanceField.isAccessible = true
         (instanceField.get(null) as? PharmacyDatabaseV9)?.close()
