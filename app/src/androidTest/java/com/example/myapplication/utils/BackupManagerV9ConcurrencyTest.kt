@@ -276,11 +276,11 @@ class BackupManagerV9ConcurrencyTest {
 
             snapshot?.close()
             context.deleteDatabase(copyName)
-            DatabaseReadinessGate.resetForTests()
 
             if (startedTasks.all { it.isCompleted }) {
                 tasks.cancel()
                 live?.close()
+                DatabaseReadinessGate.resetForTests()
                 context.deleteDatabase(liveName)
                 published.delete()
             } else {
