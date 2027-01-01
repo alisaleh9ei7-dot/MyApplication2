@@ -200,28 +200,21 @@ fun ExpensesScreenV9(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            onClick = { selectedFilterMonthText = selectedFilterMonth.minusMonths(1).toString() }
-                        ) { Text("الشهر السابق", maxLines = 1) }
-                        Button(
-                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            onClick = { selectedFilterMonthText = YearMonth.now(zone).toString() }
-                        ) { Text(selectedFilterMonth.toString(), maxLines = 1) }
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            onClick = { selectedFilterMonthText = selectedFilterMonth.plusMonths(1).toString() }
-                        ) { Text("الشهر التالي", maxLines = 1) }
+                        TextButton(onClick = {
+                            selectedFilterMonthText = selectedFilterMonth.minusMonths(1).toString()
+                        }) { Text("الشهر السابق") }
+                        Text(selectedFilterMonth.toString(), fontWeight = FontWeight.Bold)
+                        TextButton(onClick = {
+                            selectedFilterMonthText = selectedFilterMonth.plusMonths(1).toString()
+                        }) { Text("الشهر التالي") }
                     }
+                    TextButton(
+                        onClick = { selectedFilterMonthText = YearMonth.now(zone).toString() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
