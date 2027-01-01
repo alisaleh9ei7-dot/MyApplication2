@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -239,7 +240,11 @@ fun DashboardScreenV9(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("ملخص اليوم والشهر الحالي", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { refresh++ }) { Text("تحديث") }
+            OutlinedButton(
+                onClick = { refresh++ },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+            ) { Text("تحديث") }
         }
 
         summaryError?.let {
