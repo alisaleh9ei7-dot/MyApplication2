@@ -465,13 +465,27 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    item?.tradeName ?: "صنف غير متاح",
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        item?.tradeName ?: "صنف غير متاح",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text("المتاح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            availableQty?.let { "$it علبة" } ?: "جارٍ التحميل",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
                                 item?.let {
                                     val details = listOf(it.dosageForm, it.strength, it.company)
                                         .filter(String::isNotBlank)
@@ -490,14 +504,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("المتاح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            availableQty?.let { "$it علبة" } ?: "جارٍ التحميل",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("سعر البيع", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
@@ -518,20 +524,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                             lastPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير متاح",
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                    val profitEstimate = profitEstimates[line.itemId]
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("الربح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(
-                                            profitEstimate?.let { (profit, estimated) ->
-                                                formatCurrencyV9(profit, currencySymbol) + if (estimated) " (تقديري)" else ""
-                                            } ?: "غير متاح",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = profitEstimate?.first?.let {
-                                                if (it >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                            } ?: MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -556,13 +548,35 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                             }
                                         ) { Icon(Icons.Default.Add, contentDescription = "زيادة الكمية") }
                                     }
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
                                         Text("الإجمالي", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
                                             runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—"),
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    val profitEstimate = profitEstimates[line.itemId]
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text("الربح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            profitEstimate?.let { (profit, estimated) ->
+                                                formatCurrencyV9(profit, currencySymbol) + if (estimated) " (تقديري)" else ""
+                                            } ?: "غير متاح",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = profitEstimate?.first?.let {
+                                                if (it >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                            } ?: MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     TextButton(
