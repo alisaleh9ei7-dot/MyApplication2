@@ -278,6 +278,93 @@ fun ReportsScreenV9(
 }
 
 @Composable
+private fun MonthlySummaryAndProfitReportV9(
+    month: YearMonth,
+    summary: MonthlySummaryReportV9?,
+    profit: MonthlyProfitReportV9?,
+    loading: Boolean,
+    error: String?,
+    currencySymbol: String,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onCurrentMonth: () -> Unit
+) {
+    fun money(value: BigInteger): String =
+        if (value >= BigInteger.valueOf(Long.MIN_VALUE) && value <= BigInteger.valueOf(Long.MAX_VALUE)) {
+            formatCurrencyV9(value.toLong(), currencySymbol)
+        } else "—"
+
+    val purchaseTotal = remember(summary) {
+        summary?.let { BigInteger.valueOf(it.purchasesTotal).add(BigInteger.valueOf(it.correctionDelta)) } ?: BigInteger.ZERO
+    }
+    val netSales = remember(profit) {
+        profit?.let { BigInteger.valueOf(it.salesTotal).subtract(BigInteger.valueOf(it.cancellationsTotal)) } ?: BigInteger.ZERO
+    }
+    val referenceCost = BigInteger.valueOf(profit?.referenceCostOfSales ?: 0L)
+    val actualCost = BigInteger.valueOf(profit?.actualCostOfSales ?: 0L)
+    val basicProfit = netSales.subtract(referenceCost)
+    val promotionEffect = referenceCost.subtract(actualCost)
+    val finalProfit = netSales.subtract(actualCost)
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onPreviousMonth) { Text("الشهر السابق") }
+            Text(month.toString(), fontWeight = FontWeight.Bold)
+            TextButton(shape = RoundedCornerShape(12.dp), onClick = onNextMonth) { Text("الشهر التالي") }
+        }
+        TextButton(shape = RoundedCornerShape(12.dp), onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (loading) {
+            androidx.compose.material3.CircularProgressIndicator()
+        } else if (summary != null && profit != null && error == null) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                item {
+                    ReportCardV9 {
+                        Text("الملخص الشهري", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("المبيعات", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(money(BigInteger.valueOf(summary.salesTotal)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("عدد فواتير المبيعات: ${summary.salesCount}", style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("المشتريات بعد التصحيحات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(money(purchaseTotal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("فواتير الشراء: ${summary.purchasesCount}")
+                        Text("أثر التصحيحات: ${formatCurrencyV9(summary.correctionDelta, currencySymbol)}")
+                        Text("عدد التصحيحات المؤكدة: ${summary.correctionCount}", style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("المصاريف", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(money(BigInteger.valueOf(summary.expensesTotal)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("عدد المصاريف: ${summary.expensesCount}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                item {
+                    ReportCardV9 {
+                        Text("الأرباح الشهرية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("صافي المبيعات: ${money(netSales)}")
+                        Text("الربح النهائي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(money(finalProfit), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("تفاصيل حساب الربح", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("المبيعات المؤكدة: ${money(BigInteger.valueOf(profit.salesTotal))}")
+                        Text("عدد الفواتير: ${profit.salesCount}", style = MaterialTheme.typography.bodySmall)
+                        Text("إلغاءات الفواتير: ${money(BigInteger.valueOf(profit.cancellationsTotal))}")
+                        Text("عدد الإلغاءات: ${profit.cancellationCount}", style = MaterialTheme.typography.bodySmall)
+                        Text("تكلفة المبيعات المرجعية: ${money(referenceCost)}")
+                        Text("الربح الأساسي: ${money(basicProfit)}", fontWeight = FontWeight.SemiBold)
+                        Text("أثر العرض المحقق: ${money(promotionEffect)}")
+                        Text("التكلفة الفعلية للمبيعات: ${money(actualCost)}")
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("بنود مستقلة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("خسائر الشطب بالتكلفة الفعلية: ${money(BigInteger.valueOf(profit.writeOffLoss))}")
+                        Text("المصاريف: ${money(BigInteger.valueOf(profit.expensesTotal))}")
+                        Text("لا تُخصم خسائر الشطب أو المصاريف مرة ثانية من الربح النهائي.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MonthlySummaryReportV9Screen(
     month: YearMonth,
     summary: MonthlySummaryReportV9?,
