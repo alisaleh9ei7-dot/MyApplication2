@@ -15,6 +15,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -220,9 +223,15 @@ fun ExpensesScreenV9(
                 modifier = Modifier.heightIn(min = 36.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 4.dp)
             ) {
-                Text(if (showFilters) "إخفاء" else "الفلاتر" + if (
-                    filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
-                ) " • نشطة" else "")
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(if (showFilters) "إخفاء" else "الفلاتر" + if (
+                        filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
+                    ) " • نشطة" else "")
+                    androidx.compose.material3.Icon(
+                        imageVector = if (showFilters) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (showFilters) "إخفاء خيارات التصفية" else "إظهار خيارات التصفية"
+                    )
+                }
             }
         }
 
