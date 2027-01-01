@@ -942,7 +942,7 @@ fun InventoryScreenV9(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     Text(
-                        "تعديل الكمية يسجل حركة تسوية جديدة. تكلفة الوحدة لا تعيد تقييم التكلفة التاريخية أو الفواتير السابقة.",
+                        "زيادة الكمية تضيف تكلفة الوحدات المضافة بسعر الوحدة الجديد، وخفضها يخصم التكلفة المتبقية بالتوزيع النسبي. تغيير تكلفة الوحدة وحده لا يعيد تقييم المخزون أو الفواتير السابقة.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
