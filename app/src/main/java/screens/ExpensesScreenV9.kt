@@ -71,10 +71,13 @@ fun ExpensesScreenV9(
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var filterStartDate by rememberSaveable { mutableStateOf<Long?>(null) }
-    var filterEndDate by rememberSaveable { mutableStateOf<Long?>(null) }
-    var showFilterStartPicker by remember { mutableStateOf(false) }
-    var showFilterEndPicker by remember { mutableStateOf(false) }
+    var selectedFilterMonthText by rememberSaveable {
+        mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString())
+    }
+    val selectedFilterMonth = remember(selectedFilterMonthText) {
+        runCatching { YearMonth.parse(selectedFilterMonthText) }
+            .getOrElse { YearMonth.now(ZoneId.systemDefault()) }
+    }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var selectedStatusFilter by rememberSaveable { mutableStateOf("all") }
 
@@ -87,75 +90,25 @@ fun ExpensesScreenV9(
 
     val zone = ZoneId.systemDefault()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = selectedExpenseDate.toDatePickerMillis(zone))
-    val filterStartPickerState = rememberDatePickerState(
-        initialSelectedDateMillis = (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-    )
-    val filterEndPickerState = rememberDatePickerState(
-        initialSelectedDateMillis = (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-    )
-    val filterStartLocalDate = filterStartDate?.let {
-        Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
-    }
-    val filterEndLocalDate = filterEndDate?.let {
-        Instant.ofEpochMilli(it).atZone(zone).toLocalDate()
-    }
-    val invalidFilterDateRange = filterStartLocalDate != null &&
-        filterEndLocalDate != null && filterStartLocalDate.isAfter(filterEndLocalDate)
     val normalizedSearch = searchQuery.trim().lowercase()
-    val filteredExpenses = if (invalidFilterDateRange) {
-        emptyList()
-    } else {
-        expenses.filter { expense ->
-            val expenseDate = Instant.ofEpochMilli(expense.expenseDate).atZone(zone).toLocalDate()
-            val matchesSearch = normalizedSearch.isEmpty() ||
-                expense.category.lowercase().contains(normalizedSearch) ||
-                expense.description.orEmpty().lowercase().contains(normalizedSearch)
-            val matchesStart = filterStartLocalDate == null || !expenseDate.isBefore(filterStartLocalDate)
-            val matchesEnd = filterEndLocalDate == null || !expenseDate.isAfter(filterEndLocalDate)
-            val matchesStatus = when (selectedStatusFilter) {
-                "active" -> expense.status == RecordStatus.ACTIVE
-                "cancelled" -> expense.status == RecordStatus.CANCELLED
-                else -> true
-            }
-            matchesSearch && matchesStart && matchesEnd && matchesStatus
+    val filteredExpenses = expenses.filter { expense ->
+        val expenseMonth = YearMonth.from(Instant.ofEpochMilli(expense.expenseDate).atZone(zone))
+        val matchesMonth = expenseMonth == selectedFilterMonth
+        val matchesSearch = normalizedSearch.isEmpty() ||
+            expense.category.lowercase().contains(normalizedSearch) ||
+            expense.description.orEmpty().lowercase().contains(normalizedSearch)
+        val matchesStatus = when (selectedStatusFilter) {
+            "active" -> expense.status == RecordStatus.ACTIVE
+            "cancelled" -> expense.status == RecordStatus.CANCELLED
+            else -> true
         }
+        matchesMonth && matchesSearch && matchesStatus
     }
-    val currentMonth = YearMonth.now(zone)
     val monthTotal = expenses.filter {
         it.status == RecordStatus.ACTIVE &&
-            YearMonth.from(Instant.ofEpochMilli(it.expenseDate).atZone(zone)) == currentMonth
+            YearMonth.from(Instant.ofEpochMilli(it.expenseDate).atZone(zone)) == selectedFilterMonth
     }.fold(java.math.BigInteger.ZERO) { acc, expense ->
         acc.add(java.math.BigInteger.valueOf(expense.amount))
-    }
-
-    if (showFilterStartPicker) {
-        DatePickerDialog(
-            onDismissRequest = { showFilterStartPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    filterStartPickerState.selectedDateMillis?.let {
-                        filterStartDate = it.toLocalExpenseDateMillis(zone)
-                    }
-                    showFilterStartPicker = false
-                }) { Text("اختيار") }
-            },
-            dismissButton = { TextButton(onClick = { showFilterStartPicker = false }) { Text("إلغاء") } }
-        ) { DatePicker(state = filterStartPickerState) }
-    }
-
-    if (showFilterEndPicker) {
-        DatePickerDialog(
-            onDismissRequest = { showFilterEndPicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    filterEndPickerState.selectedDateMillis?.let {
-                        filterEndDate = it.toLocalExpenseDateMillis(zone)
-                    }
-                    showFilterEndPicker = false
-                }) { Text("اختيار") }
-            },
-            dismissButton = { TextButton(onClick = { showFilterEndPicker = false }) { Text("إلغاء") } }
-        ) { DatePicker(state = filterEndPickerState) }
     }
 
     if (showExpenseDatePicker) {
@@ -226,7 +179,7 @@ fun ExpensesScreenV9(
             ) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(if (showFilters) "إخفاء" else "الفلاتر" + if (
-                        filterStartDate != null || filterEndDate != null || selectedStatusFilter != "all"
+                        selectedFilterMonth != YearMonth.now(zone) || selectedStatusFilter != "all"
                     ) " • نشطة" else "")
                     androidx.compose.material3.Icon(
                         imageVector = if (showFilters) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -245,42 +198,29 @@ fun ExpensesScreenV9(
                     modifier = Modifier.fillMaxWidth().padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            onClick = {
-                                filterStartPickerState.selectedDateMillis =
-                                    (filterStartDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                                showFilterStartPicker = true
-                            }
-                        ) {
-                            Text(
-                                filterStartDate?.let {
-                                    "من: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                                        .withZone(zone).format(Instant.ofEpochMilli(it))
-                                } ?: "من تاريخ",
-                                maxLines = 1
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f).heightIn(min = 36.dp),
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                            onClick = {
-                                filterEndPickerState.selectedDateMillis =
-                                    (filterEndDate ?: System.currentTimeMillis()).toDatePickerMillis(zone)
-                                showFilterEndPicker = true
-                            }
-                        ) {
-                            Text(
-                                filterEndDate?.let {
-                                    "إلى: " + DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                                        .withZone(zone).format(Instant.ofEpochMilli(it))
-                                } ?: "إلى تاريخ",
-                                maxLines = 1
-                            )
-                        }
+                            onClick = { selectedFilterMonthText = selectedFilterMonth.minusMonths(1).toString() }
+                        ) { Text("الشهر السابق", maxLines = 1) }
+                        Button(
+                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            onClick = { selectedFilterMonthText = YearMonth.now(zone).toString() }
+                        ) { Text(selectedFilterMonth.toString(), maxLines = 1) }
+                        OutlinedButton(
+                            modifier = Modifier.weight(1f).heightIn(min = 36.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                            onClick = { selectedFilterMonthText = selectedFilterMonth.plusMonths(1).toString() }
+                        ) { Text("الشهر التالي", maxLines = 1) }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -312,21 +252,18 @@ fun ExpensesScreenV9(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Text(
-                            if (invalidFilterDateRange) "تاريخ البداية يجب ألا يتجاوز تاريخ النهاية."
-                            else "النتائج: ${filteredExpenses.size} من ${expenses.size}",
+                            "النتائج: ${filteredExpenses.size} من ${expenses.size}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (invalidFilterDateRange) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(
                             onClick = {
                                 searchQuery = ""
-                                filterStartDate = null
-                                filterEndDate = null
+                                selectedFilterMonthText = YearMonth.now(zone).toString()
                                 selectedStatusFilter = "all"
                             },
-                            enabled = searchQuery.isNotEmpty() || filterStartDate != null ||
-                                filterEndDate != null || selectedStatusFilter != "all"
+                            enabled = searchQuery.isNotEmpty() ||
+                                selectedFilterMonth != YearMonth.now(zone) || selectedStatusFilter != "all"
                         ) { Text("مسح") }
                     }
                 }
