@@ -460,97 +460,115 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                 availableQty = database.batchDao().totalRemainingForItem(line.itemId)
                                 lastPurchasePrice = database.purchaseDao().lastConfirmedUnitPurchasePrice(line.itemId)
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                Text(
+                                    item?.tradeName ?: "صنف غير متاح",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                item?.let {
+                                    val details = listOf(it.dosageForm, it.strength, it.company)
+                                        .filter(String::isNotBlank)
+                                        .joinToString(" • ")
+                                    if (details.isNotBlank()) {
                                         Text(
-                                            item?.tradeName ?: "صنف غير متاح",
-                                            modifier = Modifier.weight(1f),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2
+                                            details,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        item?.let {
-                                            val details = listOf(it.dosageForm, it.strength, it.company)
-                                                .filter(String::isNotBlank)
-                                                .joinToString(" • ")
-                                            if (details.isNotBlank()) {
-                                                Text(
-                                                    details,
-                                                    modifier = Modifier.weight(1f),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 2
-                                                )
-                                            }
-                                        }
                                     }
-                                    Text(
-                                        "المتاح: ${availableQty?.let { "$it علبة" } ?: "جارٍ التحميل"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "سعر البيع: ${formatCurrencyV9(line.unitPrice, currencySymbol)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "آخر سعر شراء مؤكد: ${lastPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير متاح"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    val profitEstimate = profitEstimates[line.itemId]
-                                    Text(
-                                        profitEstimate?.let { (profit, estimated) ->
-                                            "الربح: ${formatCurrencyV9(profit, currencySymbol)}${if (estimated) " (تقديري)" else ""}"
-                                        } ?: "الربح: غير متاح",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = profitEstimate?.first?.let {
-                                            if (it >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                        } ?: MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("المتاح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            availableQty?.let { "$it علبة" } ?: "جارٍ التحميل",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("سعر البيع", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            formatCurrencyV9(line.unitPrice, currencySymbol),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("آخر سعر شراء مؤكد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            lastPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير متاح",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    val profitEstimate = profitEstimates[line.itemId]
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("الربح", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            profitEstimate?.let { (profit, estimated) ->
+                                                formatCurrencyV9(profit, currencySymbol) + if (estimated) " (تقديري)" else ""
+                                            } ?: "غير متاح",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = profitEstimate?.first?.let {
+                                                if (it >= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                            } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         IconButton(
                                             enabled = !pending && !busy && line.qty > 1L,
                                             onClick = {
                                                 cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = line.qty - 1L) else it }
                                             }
-                                        ) {
-                                            Icon(Icons.Default.Remove, contentDescription = "تقليل الكمية")
-                                        }
+                                        ) { Icon(Icons.Default.Remove, contentDescription = "تقليل الكمية") }
                                         Text(line.qty.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                         IconButton(
                                             enabled = !pending && !busy && availableQty != null && line.qty < availableQty!!,
                                             onClick = {
                                                 cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = line.qty + 1L) else it }
                                             }
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = "زيادة الكمية")
-                                        }
+                                        ) { Icon(Icons.Default.Add, contentDescription = "زيادة الكمية") }
                                     }
-                                    Text(
-                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 2
-                                    )
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("الإجمالي", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—"),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     TextButton(
                                         shape = RoundedCornerShape(12.dp),
                                         enabled = !pending && !busy,
                                         onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                                     ) { Text("حذف") }
                                 }
                             }
