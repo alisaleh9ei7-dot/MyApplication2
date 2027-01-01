@@ -66,6 +66,7 @@ import java.util.Locale
 @Composable
 fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     val context = LocalContext.current
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val invoices by database.salesDao().observeInvoices().collectAsState(initial = emptyList())
     val settings by database.settingDao().observeAll().collectAsState(initial = emptyList())
     val currencySymbol = currencySymbolFromSettingsV9(settings)
@@ -217,6 +218,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (showSummaryCards) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -234,6 +236,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 )
                 Text("$todayConfirmedCount فاتورة مؤكدة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+        }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
