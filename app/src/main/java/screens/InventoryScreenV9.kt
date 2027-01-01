@@ -121,7 +121,7 @@ fun InventoryScreenV9(
     var showMovementHistory by rememberSaveable { mutableStateOf(false) }
     var expandedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showHistoricalBatches by rememberSaveable { mutableStateOf(false) }
-    var showInventorySummary by rememberSaveable { mutableStateOf(false) }
+    var showInventorySummary by rememberSaveable { mutableStateOf(true) }
     var showOpeningPicker by rememberSaveable { mutableStateOf(false) }
     var showOpeningForm by rememberSaveable { mutableStateOf(false) }
     var openingItem by remember { mutableStateOf<ItemEntity?>(null) }
