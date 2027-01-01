@@ -347,7 +347,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
-                    val openInvoiceDetails = {
+                    val openInvoiceDetails: () -> Unit = {
                         detailSaleId = invoice.saleId
                         selectedDetails = emptyList()
                         detailsLoading = true
