@@ -825,6 +825,7 @@ private fun NewPurchaseItemDialog(
         },
         confirmButton = {
             TextButton(shape = RoundedCornerShape(12.dp), 
+                colors = successTextButtonColors(),
                 enabled = !busy && tradeName.isNotBlank(),
                 onClick = {
                     onSave(
