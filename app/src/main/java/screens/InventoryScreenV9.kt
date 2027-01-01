@@ -992,7 +992,13 @@ private fun InventorySortDropdownV9(
             readOnly = true,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("ترتيب / تصفية") }
+            label = { Text("ترتيب / تصفية") },
+            trailingIcon = {
+                androidx.compose.material3.Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (expanded) "إغلاق خيارات التصفية" else "فتح خيارات التصفية"
+                )
+            }
         )
         Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
