@@ -779,7 +779,7 @@ class DatabaseTriggersV9Test {
 
     @Test
     fun batchBalanceUpdateEnforcesAllBounds() {
-        val db = helper.createDatabase(testDb, 11)
+        val db = helper.createDatabase(testDb, 16)
         try {
             DatabaseTriggersV9.ensureTriggers(db)
             val itemId = insertItem(db)
