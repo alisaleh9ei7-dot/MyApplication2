@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,7 +148,7 @@ fun AppMainShell(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+                    Image(painter = painterResource(id = R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(48.dp))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("My Pharmacy", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
                     Text("إدارة المبيعات والمخزون", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -156,17 +158,17 @@ fun AppMainShell(
 
                 Text("الرئيسية", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DrawerItem("لوحة التحكم", Icons.Default.Home, currentScreen == "dashboard") { currentScreen = "dashboard"; scope.launch { drawerState.close() } }
-                DrawerItem("المبيعات", Icons.Default.ShoppingCart, currentScreen == "sales") { currentScreen = "sales"; scope.launch { drawerState.close() } }
-                DrawerItem("سجل المبيعات", Icons.Default.List, currentScreen == "sales_log") { currentScreen = "sales_log"; scope.launch { drawerState.close() } }
+                DrawerItem("المبيعات", Icons.Default.PointOfSale, currentScreen == "sales") { currentScreen = "sales"; scope.launch { drawerState.close() } }
+                DrawerItem("سجل المبيعات", Icons.Default.ReceiptLong, currentScreen == "sales_log") { currentScreen = "sales_log"; scope.launch { drawerState.close() } }
 
                 Text("الإدارة", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                DrawerItem("الأصناف", Icons.Default.List, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
-                DrawerItem("المخزون", Icons.Default.List, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
+                DrawerItem("الأصناف", Icons.Default.Category, currentScreen == "items") { currentScreen = "items"; scope.launch { drawerState.close() } }
+                DrawerItem("المخزون", Icons.Default.Inventory2, currentScreen == "inventory") { currentScreen = "inventory"; scope.launch { drawerState.close() } }
                 DrawerItem("نواقص المخزون", Icons.Default.Warning, currentScreen == "shortages") { currentScreen = "shortages"; scope.launch { drawerState.close() } }
-                DrawerItem("المشتريات", Icons.Default.ShoppingCart, currentScreen == "purchases") { currentScreen = "purchases"; scope.launch { drawerState.close() } }
+                DrawerItem("المشتريات", Icons.Default.AddShoppingCart, currentScreen == "purchases") { currentScreen = "purchases"; scope.launch { drawerState.close() } }
                 DrawerItem("الموردون", Icons.Default.Person, currentScreen == "suppliers") { currentScreen = "suppliers"; scope.launch { drawerState.close() } }
-                DrawerItem("التقارير", Icons.Default.Info, currentScreen == "reports") { currentScreen = "reports"; scope.launch { drawerState.close() } }
-                DrawerItem("المصاريف", Icons.Default.Info, currentScreen == "expenses") { currentScreen = "expenses"; scope.launch { drawerState.close() } }
+                DrawerItem("التقارير", Icons.Default.Assessment, currentScreen == "reports") { currentScreen = "reports"; scope.launch { drawerState.close() } }
+                DrawerItem("المصاريف", Icons.Default.Paid, currentScreen == "expenses") { currentScreen = "expenses"; scope.launch { drawerState.close() } }
                 DrawerItem("الإعدادات", Icons.Default.Settings, currentScreen == "settings") { currentScreen = "settings"; scope.launch { drawerState.close() } }
                 }
             }
