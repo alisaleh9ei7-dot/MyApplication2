@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.core.Money
 import com.example.myapplication.core.SystemAppClock
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.dao.SupplierInvoiceSummaryV9
 import com.example.myapplication.data.v9.domain.SupplierBalanceV9
 import com.example.myapplication.data.v9.entity.RecordStatus
 import com.example.myapplication.data.v9.entity.SupplierEntryType
@@ -59,6 +60,8 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val suppliers by database.supplierDao().observeActiveSuppliers().collectAsState(initial = emptyList())
     val balances = remember { mutableStateMapOf<Long, SupplierBalanceV9>() }
+    var invoiceSummaries by remember { mutableStateOf<Map<Long, SupplierInvoiceSummaryV9>>(emptyMap()) }
+    var invoiceSummariesLoaded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var selectedSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
     var editingSupplier by remember { mutableStateOf<SupplierEntity?>(null) }
@@ -113,6 +116,14 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 else -> Unit
             }
         }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(database) {
+        invoiceSummariesLoaded = false
+        invoiceSummaries = runCatching {
+            database.supplierDao().confirmedInvoiceSummaries().associateBy { it.supplierId }
+        }.getOrDefault(emptyMap())
+        invoiceSummariesLoaded = true
     }
 
     androidx.compose.runtime.LaunchedEffect(historySupplier?.supplierId) {
@@ -583,6 +594,27 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                            }
+                            val invoiceSummary = invoiceSummaries[supplier.supplierId]
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "آخر فاتورة: " + if (!invoiceSummariesLoaded) "جارٍ التحميل..." else
+                                        invoiceSummary?.latestInvoiceDate?.let {
+                                            DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                                .withZone(ZoneId.systemDefault())
+                                                .format(Instant.ofEpochMilli(it))
+                                        } ?: "لا توجد",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "الفواتير المؤكدة: ${if (invoiceSummariesLoaded) invoiceSummary?.invoiceCount ?: 0 else "—"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
