@@ -163,14 +163,6 @@ fun ExpensesScreenV9(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) },
-                shape = RoundedCornerShape(14.dp)
-            )
             OutlinedButton(
                 onClick = { showFilters = !showFilters },
                 shape = RoundedCornerShape(12.dp),
@@ -187,6 +179,14 @@ fun ExpensesScreenV9(
                     )
                 }
             }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("بحث في المصاريف", style = MaterialTheme.typography.labelSmall) },
+                shape = RoundedCornerShape(14.dp)
+            )
         }
 
         AnimatedVisibility(visible = showFilters) {
