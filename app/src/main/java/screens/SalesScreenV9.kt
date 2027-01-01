@@ -24,8 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -454,26 +457,16 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                             shape = MaterialTheme.shapes.medium
                         ) {
-                            var quantityDraft by remember(line.itemId, line.qty) {
-                                mutableStateOf(line.qty.toString())
-                            }
-                            LaunchedEffect(quantityDraft, line.itemId) {
-                                val requestedQty = quantityDraft.toLongOrNull()
-                                if (requestedQty != null && requestedQty > 0L) {
-                                    val available = database.batchDao().totalRemainingForItem(line.itemId)
-                                    if (requestedQty > available) {
-                                        message = "الكمية المتاحة: $available علبة."
-                                    } else {
-                                        cart = cart.map {
-                                            if (it.itemId == line.itemId) it.copy(qty = requestedQty) else it
-                                        }
-                                    }
-                                }
+                            var availableQty by remember(line.itemId) { mutableStateOf<Long?>(null) }
+                            var lastPurchasePrice by remember(line.itemId) { mutableStateOf<Long?>(null) }
+                            LaunchedEffect(line.itemId) {
+                                availableQty = database.batchDao().totalRemainingForItem(line.itemId)
+                                lastPurchasePrice = database.purchaseDao().lastConfirmedUnitPurchasePrice(line.itemId)
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
@@ -482,8 +475,26 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2
                                     )
+                                    item?.let {
+                                        val details = listOf(it.dosageForm, it.strength, it.company)
+                                            .filter(String::isNotBlank)
+                                            .joinToString(" • ")
+                                        if (details.isNotBlank()) {
+                                            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                     Text(
-                                        "سعر العلبة: ${formatCurrencyV9(line.unitPrice, currencySymbol)}",
+                                        "المتاح: ${availableQty?.let { "$it علبة" } ?: "جارٍ التحميل"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "سعر البيع: ${formatCurrencyV9(line.unitPrice, currencySymbol)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        "آخر سعر شراء مؤكد: ${lastPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير متاح"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -505,17 +516,27 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    OutlinedTextField(
-                                        value = quantityDraft,
-                                        onValueChange = { raw -> quantityDraft = raw.filter(Char::isDigit).take(9) },
-                                        modifier = Modifier.width(82.dp),
-                                        singleLine = true,
-                                        enabled = !pending && !busy,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        label = { Text("الكمية") }
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        IconButton(
+                                            enabled = !pending && !busy && line.qty > 1L,
+                                            onClick = {
+                                                cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = line.qty - 1L) else it }
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Remove, contentDescription = "تقليل الكمية")
+                                        }
+                                        Text(line.qty.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        IconButton(
+                                            enabled = !pending && !busy && availableQty != null && line.qty < availableQty!!,
+                                            onClick = {
+                                                cart = cart.map { if (it.itemId == line.itemId) it.copy(qty = line.qty + 1L) else it }
+                                            }
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = "زيادة الكمية")
+                                        }
+                                    }
                                     TextButton(
-                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         enabled = !pending && !busy,
                                         onClick = { cart = cart.filterNot { it.itemId == line.itemId } },
                                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
