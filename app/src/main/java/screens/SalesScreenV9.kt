@@ -513,11 +513,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("آخر سعر شراء مؤكد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Text(
