@@ -61,6 +61,8 @@ import java.util.Date
 fun SettingsScreenV9(
     database: PharmacyDatabaseV9?,
     safeModeMessage: String? = null,
+    homeScreen: String,
+    onHomeScreenChange: (String) -> Unit,
     isDarkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
 ) {
@@ -269,6 +271,44 @@ fun SettingsScreenV9(
                     checked = isDarkTheme,
                     onCheckedChange = onDarkThemeChange
                 )
+            }
+        }
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("الصفحة الرئيسية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "تُفتح هذه الصفحة عند تشغيل التطبيق في المرة القادمة.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (homeScreen == "dashboard") {
+                        Button(onClick = { onHomeScreenChange("dashboard") }, modifier = Modifier.weight(1f)) { Text("لوحة التحكم") }
+                    } else {
+                        OutlinedButton(onClick = { onHomeScreenChange("dashboard") }, modifier = Modifier.weight(1f)) { Text("لوحة التحكم") }
+                    }
+                    if (homeScreen == "items") {
+                        Button(onClick = { onHomeScreenChange("items") }, modifier = Modifier.weight(1f)) { Text("الأصناف") }
+                    } else {
+                        OutlinedButton(onClick = { onHomeScreenChange("items") }, modifier = Modifier.weight(1f)) { Text("الأصناف") }
+                    }
+                    if (homeScreen == "sales") {
+                        Button(onClick = { onHomeScreenChange("sales") }, modifier = Modifier.weight(1f)) { Text("المبيعات") }
+                    } else {
+                        OutlinedButton(onClick = { onHomeScreenChange("sales") }, modifier = Modifier.weight(1f)) { Text("المبيعات") }
+                    }
+                }
             }
         }
         Card(
