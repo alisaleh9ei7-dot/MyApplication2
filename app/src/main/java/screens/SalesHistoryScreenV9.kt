@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
@@ -347,22 +347,23 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(filteredInvoices, key = { it.saleId }) { invoice ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            detailSaleId = invoice.saleId
-                            selectedDetails = emptyList()
-                            detailsLoading = true
-                            scope.launch {
-                                try {
-                                    selectedDetails = database.salesDao().lineDetailsFor(invoice.saleId)
-                                } catch (failure: Exception) {
-                                    message = failure.message ?: "تعذر تحميل تفاصيل الفاتورة."
-                                    detailSaleId = null
-                                } finally {
-                                    detailsLoading = false
-                                }
+                    val openInvoiceDetails = {
+                        detailSaleId = invoice.saleId
+                        selectedDetails = emptyList()
+                        detailsLoading = true
+                        scope.launch {
+                            try {
+                                selectedDetails = database.salesDao().lineDetailsFor(invoice.saleId)
+                            } catch (failure: Exception) {
+                                message = failure.message ?: "تعذر تحميل تفاصيل الفاتورة."
+                                detailSaleId = null
+                            } finally {
+                                detailsLoading = false
                             }
-                        },
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -406,29 +407,68 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (invoice.status == SaleStatus.CONFIRMED) {
-                                Button(onClick = {
-                                    selectedSaleId = invoice.saleId
-                                    cancelReason = ""
-                                    message = null
-                                }) { Text("إلغاء الفاتورة كاملة") }
-                            } else if (invoice.status == SaleStatus.PENDING) {
-                                Button(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
-                                    busy = true
-                                    scope.launch {
-                                        try {
-                                            when (val result = SaleServiceV9(database).confirmPendingSale(invoice.saleId)) {
-                                                is SaleConfirmationResultV9.Confirmed -> message = "تم تأكيد الفاتورة " + invoice.displayNo + "."
-                                                is SaleConfirmationResultV9.InsufficientStock -> message = "المخزون غير كافٍ؛ المتاح " + result.availableBaseQty + " علبة."
-                                                else -> message = "تعذر تأكيد الفاتورة المعلقة: " + result::class.simpleName
+                            when (invoice.status) {
+                                SaleStatus.CONFIRMED -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            onClick = openInvoiceDetails
+                                        ) { Text("التفاصيل") }
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            onClick = {
+                                                selectedSaleId = invoice.saleId
+                                                cancelReason = ""
+                                                message = null
                                             }
-                                        } catch (failure: Exception) {
-                                            message = failure.message ?: "حدث خطأ أثناء تأكيد الفاتورة."
-                                        } finally {
-                                            busy = false
-                                        }
+                                        ) { Text("إلغاء الفاتورة") }
                                     }
-                                }) { Text("إعادة محاولة تأكيد البيع") }
+                                }
+                                SaleStatus.PENDING -> {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            onClick = openInvoiceDetails
+                                        ) { Text("التفاصيل") }
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            enabled = !busy,
+                                            onClick = {
+                                                busy = true
+                                                scope.launch {
+                                                    try {
+                                                        when (val result = SaleServiceV9(database).confirmPendingSale(invoice.saleId)) {
+                                                            is SaleConfirmationResultV9.Confirmed -> message = "تم تأكيد الفاتورة " + invoice.displayNo + "."
+                                                            is SaleConfirmationResultV9.InsufficientStock -> message = "المخزون غير كافٍ؛ المتاح " + result.availableBaseQty + " علبة."
+                                                            else -> message = "تعذر تأكيد الفاتورة المعلقة: " + result::class.simpleName
+                                                        }
+                                                    } catch (failure: Exception) {
+                                                        message = failure.message ?: "حدث خطأ أثناء تأكيد الفاتورة."
+                                                    } finally {
+                                                        busy = false
+                                                    }
+                                                }
+                                            }
+                                        ) { Text("إعادة محاولة تأكيد البيع") }
+                                    }
+                                }
+                                SaleStatus.CANCELLED -> {
+                                    OutlinedButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        onClick = openInvoiceDetails
+                                    ) { Text("التفاصيل") }
+                                }
                             }
                         }
                     }
