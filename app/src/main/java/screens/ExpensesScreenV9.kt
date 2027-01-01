@@ -160,6 +160,18 @@ fun ExpensesScreenV9(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Button(
+                onClick = { showAddForm = !showAddForm },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(if (showAddForm) "إخفاء نموذج الإضافة" else "إضافة مصروف")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
         ) {
