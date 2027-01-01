@@ -52,8 +52,6 @@ import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
-import com.example.myapplication.data.v9.dao.MonthlySummaryReportV9
-import com.example.myapplication.data.v9.dao.MonthlyProfitReportV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
 import java.time.LocalDate
@@ -365,153 +363,6 @@ private fun MonthlySummaryAndProfitReportV9(
 }
 
 @Composable
-private fun MonthlySummaryReportV9Screen(
-    month: YearMonth,
-    summary: MonthlySummaryReportV9?,
-    loading: Boolean,
-    error: String?,
-    currencySymbol: String,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onCurrentMonth: () -> Unit
-) {
-    val purchaseTotal = remember(summary) {
-        summary?.let { BigInteger.valueOf(it.purchasesTotal).add(BigInteger.valueOf(it.correctionDelta)) } ?: BigInteger.ZERO
-    }
-    fun money(value: BigInteger): String =
-        if (value >= BigInteger.valueOf(Long.MIN_VALUE) && value <= BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(value.toLong(), currencySymbol) else "—"
-    var showSummaryDetails by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(shape = RoundedCornerShape(12.dp), onClick = onPreviousMonth) { Text("الشهر السابق") }
-            Text(month.toString(), fontWeight = FontWeight.Bold)
-            TextButton(shape = RoundedCornerShape(12.dp), onClick = onNextMonth) { Text("الشهر التالي") }
-        }
-        TextButton(shape = RoundedCornerShape(12.dp), onClick = onCurrentMonth) { Text("هذا الشهر", style = MaterialTheme.typography.labelLarge) }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (loading) { androidx.compose.material3.CircularProgressIndicator() }
-        else if (summary != null && error == null) {
-            ReportDetailsToggleV9(
-                expanded = showSummaryDetails,
-                onToggle = { showSummaryDetails = !showSummaryDetails },
-                label = "تفاصيل الملخص الشهري"
-            )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                item { ReportCardV9 {
-                    Text("المبيعات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        money(BigInteger.valueOf(summary.salesTotal)),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    AnimatedVisibility(visible = showSummaryDetails, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                        Text("عدد الفواتير: ${summary.salesCount}", style = MaterialTheme.typography.bodySmall)
-                    }
-                } }
-                item { ReportCardV9 {
-                    Text("المشتريات بعد التصحيحات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        money(purchaseTotal),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    AnimatedVisibility(visible = showSummaryDetails, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("فواتير الشراء: ${summary.purchasesCount}", style = MaterialTheme.typography.bodySmall)
-                            Text("أثر التصحيحات: ${formatCurrencyV9(summary.correctionDelta, currencySymbol)}", style = MaterialTheme.typography.bodySmall)
-                            Text("عدد التصحيحات المؤكدة: ${summary.correctionCount}", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                } }
-                item { ReportCardV9 {
-                    Text("المصاريف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        money(BigInteger.valueOf(summary.expensesTotal)),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    AnimatedVisibility(visible = showSummaryDetails, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                        Text("عدد المصاريف: ${summary.expensesCount}", style = MaterialTheme.typography.bodySmall)
-                    }
-                } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MonthlyProfitReportV9Screen(
-    month:YearMonth, summary:MonthlyProfitReportV9?, loading:Boolean, error:String?,
-    currencySymbol:String, onPreviousMonth:()->Unit, onNextMonth:()->Unit, onCurrentMonth:()->Unit
-) {
-    val netSales=remember(summary){summary?.let{BigInteger.valueOf(it.salesTotal).subtract(BigInteger.valueOf(it.cancellationsTotal))}?:BigInteger.ZERO}
-    val reference=BigInteger.valueOf(summary?.referenceCostOfSales?:0L)
-    val actual=BigInteger.valueOf(summary?.actualCostOfSales?:0L)
-    val basic=netSales.subtract(reference)
-    val promotion=reference.subtract(actual)
-    val finalProfit=netSales.subtract(actual)
-    fun money(v:BigInteger)=if(v>=BigInteger.valueOf(Long.MIN_VALUE)&&v<=BigInteger.valueOf(Long.MAX_VALUE))formatCurrencyV9(v.toLong(),currencySymbol) else "—"
-    var showProfitDetails by rememberSaveable { mutableStateOf(false) }
-    Column(modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            TextButton(shape = RoundedCornerShape(12.dp), onClick=onPreviousMonth){Text("الشهر السابق")}
-            Text(month.toString(),fontWeight=FontWeight.Bold)
-            TextButton(shape = RoundedCornerShape(12.dp), onClick=onNextMonth){Text("الشهر التالي")}
-        }
-        TextButton(shape = RoundedCornerShape(12.dp), onClick=onCurrentMonth){Text("هذا الشهر", style = MaterialTheme.typography.labelLarge)}
-        error?.let{Text(it,color=MaterialTheme.colorScheme.error)}
-        if(loading) androidx.compose.material3.CircularProgressIndicator()
-        else if(summary!=null&&error==null) {
-            ReportDetailsToggleV9(
-                expanded = showProfitDetails,
-                onToggle = { showProfitDetails = !showProfitDetails },
-                label = "تفاصيل حساب الربح"
-            )
-            LazyColumn(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                item{ReportCardV9{
-                    Text("حساب الربح الشهري",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                    Text(
-                        "صافي المبيعات: ${money(netSales)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        "الربح النهائي: ${money(finalProfit)}",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    AnimatedVisibility(visible = showProfitDetails, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("المبيعات المؤكدة: ${money(BigInteger.valueOf(summary.salesTotal))}")
-                            Text("عدد الفواتير: ${summary.salesCount}",style=MaterialTheme.typography.bodySmall)
-                            Text("إلغاءات الفواتير: ${money(BigInteger.valueOf(summary.cancellationsTotal))}")
-                            Text("عدد الإلغاءات: ${summary.cancellationCount}",style=MaterialTheme.typography.bodySmall)
-                            Text("تكلفة المبيعات المرجعية: ${money(reference)}")
-                            Text("الربح الأساسي: ${money(basic)}",fontWeight=FontWeight.SemiBold)
-                            Text("أثر العرض المحقق: ${money(promotion)}")
-                            Text("التكلفة الفعلية للمبيعات: ${money(actual)}")
-                        }
-                    }
-                }}
-                item {
-                    AnimatedVisibility(visible = showProfitDetails, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                        ReportCardV9 {
-                            Text("بنود مستقلة",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                            Text("خسائر الشطب بالتكلفة الفعلية: ${money(BigInteger.valueOf(summary.writeOffLoss))}")
-                            Text("المصاريف: ${money(BigInteger.valueOf(summary.expensesTotal))}")
-                            Text("لا تُخصم خسائر الشطب أو المصاريف مرة ثانية من الربح النهائي.")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ReportDetailsToggleV9(
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -585,28 +436,6 @@ private fun TopSellingItemsReportV9(
 }
 
 @Composable
-private fun InventoryReportV9(rows: List<CurrentInventoryReportRowV9>) {
-    if (rows.isEmpty()) {
-        Text("لا توجد أصناف في المخزون.")
-    } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            item { Text("عدد الأصناف: ${rows.size}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(rows, key = { it.itemId }) { row ->
-                ReportCardV9 {
-                    Text(row.tradeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    val details = listOf(row.strength, row.company).filter { it.isNotBlank() }.joinToString(" • ")
-                    if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("الرصيد: ${row.qtyRemaining} علبة")
-                        Text("الدفعات: ${row.batchCount}")
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ExpiryReportV9(
     rows: List<BatchExpiryReportRowV9>,
     todayEpochDay: Long,
@@ -651,28 +480,6 @@ private fun ExpiredReportV9(rows: List<BatchExpiryReportRowV9>) {
                         "انتهت الصلاحية: ${ExpiryDatePolicy.formatEpochDay(row.expiryDate)}",
                         color = MaterialTheme.colorScheme.error
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodaySalesReportV9(rows: List<TodaySalesReportRowV9>, currencySymbol: String) {
-    val total = rows.fold(java.math.BigInteger.ZERO) { acc, row -> acc.add(java.math.BigInteger.valueOf(row.netTotal)) }
-    Text("الفواتير: ${rows.size} • إجمالي المبيعات: ${if (total <= java.math.BigInteger.valueOf(Long.MAX_VALUE)) formatCurrencyV9(total.toLong(), currencySymbol) else "—"}", fontWeight = FontWeight.Bold)
-    if (rows.isEmpty()) {
-        Text("لا توجد مبيعات مؤكدة اليوم.")
-    } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            items(rows, key = { it.saleId }) { row ->
-                ReportCardV9 {
-                    Text(row.displayNo, fontWeight = FontWeight.Bold)
-                    Text(row.customerName ?: "زبون نقدي", style = MaterialTheme.typography.bodySmall)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(row.confirmedAt)))
-                        Text(formatCurrencyV9(row.netTotal, currencySymbol), fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
