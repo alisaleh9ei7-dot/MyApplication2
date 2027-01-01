@@ -88,7 +88,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
 
     val shortages = remember(inventory, defaultThreshold, selectedCompany) {
         inventory.filter { row ->
-            val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
+            val threshold = row.reorderLevel
             row.qtyRemaining <= threshold &&
                 (selectedCompany == "كل الشركات" || row.company.equals(selectedCompany, ignoreCase = true))
         }
@@ -269,7 +269,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(shortages, key = { it.itemId }) { row ->
-                    val threshold = if (row.reorderLevel > 0L) row.reorderLevel else defaultThreshold
+                    val threshold = row.reorderLevel
                     val canAdd = activeItems.any { it.itemId == row.itemId }
                     val alreadyAdded = cart.any { it.itemId == row.itemId }
                     Card(
