@@ -109,7 +109,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 label = { Text("ابحث بالاسم أو المادة أو الباركود", style = MaterialTheme.typography.bodySmall) },

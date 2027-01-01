@@ -453,14 +453,14 @@ fun InventoryScreenV9(
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(2.2f).height(50.dp),
+                        modifier = Modifier.weight(2.5f).height(56.dp),
                         singleLine = true,
                         label = { Text("اسم، مادة، شركة، موقع، باركود", style = MaterialTheme.typography.bodySmall) }
                     )
                     InventorySortDropdownV9(
                         selected = selectedSort,
                         onSelected = { selectedSort = it },
-                        modifier = Modifier.weight(0.8f)
+                        modifier = Modifier.weight(0.7f)
                     )
                 }
             }
