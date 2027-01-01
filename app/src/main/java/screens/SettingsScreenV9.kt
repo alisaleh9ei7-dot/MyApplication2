@@ -304,10 +304,43 @@ fun SettingsScreenV9(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("بيانات الصيدلية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(pharmacyName, { pharmacyName = it }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم الصيدلية") }, singleLine = true)
-                OutlinedTextField(pharmacyPhone, { pharmacyPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("الهاتف") }, singleLine = true)
-                OutlinedTextField(pharmacyAddress, { pharmacyAddress = it }, modifier = Modifier.fillMaxWidth(), label = { Text("العنوان") })
-                OutlinedTextField(currencySymbol, { currencySymbol = it }, modifier = Modifier.fillMaxWidth(), label = { Text("رمز العملة") }, singleLine = true)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        pharmacyName,
+                        { pharmacyName = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("اسم الصيدلية") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        pharmacyPhone,
+                        { pharmacyPhone = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("الهاتف") },
+                        singleLine = true
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        pharmacyAddress,
+                        { pharmacyAddress = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("العنوان") }
+                    )
+                    OutlinedTextField(
+                        currencySymbol,
+                        { currencySymbol = it },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("رمز العملة") },
+                        singleLine = true
+                    )
+                }
             }
         }
         Card(
@@ -318,20 +351,25 @@ fun SettingsScreenV9(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("التنبيهات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    lowStockThreshold,
-                    { lowStockThreshold = it.filter(Char::isDigit) },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("حد النواقص الافتراضي") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    expiryAlertDays,
-                    { expiryAlertDays = it.filter(Char::isDigit) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("تنبيه الصلاحية بالأيام") },
-                    singleLine = true
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        lowStockThreshold,
+                        { lowStockThreshold = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("حد النواقص الافتراضي") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        expiryAlertDays,
+                        { expiryAlertDays = it.filter(Char::isDigit) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text("تنبيه الصلاحية بالأيام") },
+                        singleLine = true
+                    )
+                }
             }
         }
         Button(
