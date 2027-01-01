@@ -56,6 +56,7 @@ import java.util.UUID
 @Composable
 fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
     val currencySymbol = rememberCurrencySymbolV9(database)
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val suppliers by database.supplierDao().observeActiveSuppliers().collectAsState(initial = emptyList())
     val balances = remember { mutableStateMapOf<Long, SupplierBalanceV9>() }
     val scope = rememberCoroutineScope()
@@ -475,6 +476,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
         }
     }
 
+        if (showSummaryCards) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SupplierSummaryCard(
                 title = "عدد الموردين",
@@ -511,6 +513,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
         }
         Text(
             "الرصيد الموجب: مبلغ مستحق للمورد على الصيدلية • الرصيد السالب: رصيد دائن للصيدلية.",
