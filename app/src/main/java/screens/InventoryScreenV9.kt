@@ -46,6 +46,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -394,7 +396,7 @@ fun InventoryScreenV9(
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        TextButton(
+        OutlinedButton(
             onClick = { showInventorySummary = !showInventorySummary },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -647,7 +649,13 @@ fun InventoryScreenV9(
                                             MaterialTheme.colorScheme.primary,
                                             Modifier.weight(1f)
                                         )
-                                        Text("التفاصيل", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                                        OutlinedButton(
+                                            onClick = { expandedItemId = if (expanded) null else item.itemId },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)
+                                        ) {
+                                            Text("التفاصيل", style = MaterialTheme.typography.labelMedium)
+                                        }
                                     }
                                 }
                                 if (expanded && fullItem != null) {
