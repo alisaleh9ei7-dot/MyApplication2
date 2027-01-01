@@ -205,6 +205,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                         }
                     }
                     Button(
+                        colors = successButtonColors(),
                         shape = RoundedCornerShape(12.dp),
                         onClick = {
                             if (cart.isEmpty() || busy) return@Button
@@ -565,6 +566,7 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                         )
                                     }
                                     TextButton(
+                                        colors = dangerTextButtonColors(),
                                         shape = RoundedCornerShape(12.dp),
                                         enabled = !pending && !busy,
                                         onClick = { cart = cart.filterNot { it.itemId == line.itemId } },

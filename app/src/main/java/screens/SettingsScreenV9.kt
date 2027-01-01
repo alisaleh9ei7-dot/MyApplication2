@@ -171,6 +171,7 @@ fun SettingsScreenV9(
             },
             confirmButton = {
                 TextButton(
+                colors = successTextButtonColors(),
                 shape = RoundedCornerShape(12.dp),
                     enabled = !restoring && !backingUp,
                     onClick = {
@@ -205,6 +206,7 @@ fun SettingsScreenV9(
             text = { Text("سيُنشئ التطبيق نسخة احتياطية من قاعدة V9 أولاً، ثم يستورد الأصناف والدفعات في معاملة واحدة. لن يتم الاستيراد إذا فشل النسخ الاحتياطي أو لم تعد القاعدة فارغة.") },
             confirmButton = {
                 TextButton(
+                colors = successTextButtonColors(),
                 shape = RoundedCornerShape(12.dp),
                     enabled = !csvImporting,
                     onClick = {
@@ -413,6 +415,7 @@ fun SettingsScreenV9(
             }
         }
         Button(
+            colors = successButtonColors(),
                 shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving && database != null,

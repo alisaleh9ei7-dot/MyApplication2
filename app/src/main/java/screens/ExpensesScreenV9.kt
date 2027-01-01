@@ -132,7 +132,7 @@ fun ExpensesScreenV9(
             title = { Text("إلغاء المصروف") },
             text = { Text("سيُحتفظ بسجل المصروف ويُعلَّم كملغى، دون حذفه من قاعدة البيانات.") },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(colors = dangerTextButtonColors(), enabled = !busy, onClick = {
                     val expense = selectedForCancel ?: return@TextButton
                     busy = true
                     scope.launch {
@@ -366,6 +366,7 @@ fun ExpensesScreenV9(
                         }
                     }
                     Button(
+                        colors = successButtonColors(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         enabled = !busy,

@@ -234,7 +234,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = !editBusy, onClick = {
+                TextButton(colors = successTextButtonColors(), enabled = !editBusy, onClick = {
                     val supplier = editingSupplier ?: return@TextButton
                     editBusy = true
                     editError = null
@@ -305,7 +305,7 @@ fun SuppliersScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(colors = successTextButtonColors(), enabled = !busy, onClick = {
                     val supplier = selectedSupplier ?: return@TextButton
                     val amount = Money.parse(amountText)
                     if (amount == null || amount <= 0L) {

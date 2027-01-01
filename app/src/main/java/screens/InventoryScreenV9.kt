@@ -264,7 +264,7 @@ fun InventoryScreenV9(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(colors = successTextButtonColors(), enabled = !busy, onClick = {
                     val qty = openingQty.toLongOrNull()
                     val cost = Money.parse(openingCost)
                     val expiry = if (openingExpiry.text.isBlank()) null else ExpiryDatePolicy.parseExpiryDateToEpochDay(openingExpiry.text)
@@ -357,7 +357,7 @@ fun InventoryScreenV9(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                TextButton(colors = successTextButtonColors(), enabled = !busy, onClick = {
                     val qty = stockOutQty.toLongOrNull()
                     if (qty == null || qty <= 0L) {
                         message = "أدخل كمية علب صحيحة."

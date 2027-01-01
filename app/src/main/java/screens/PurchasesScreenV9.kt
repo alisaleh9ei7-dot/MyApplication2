@@ -352,7 +352,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         OutlinedButton(shape = RoundedCornerShape(12.dp), 
                                             enabled = !busy,
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                            colors = dangerOutlinedButtonColors(),
                                             onClick = {
                                                 scope.launch {
                                                     val result = draftService.removeLine(currentDraft.purchaseId, line.lineId)
@@ -457,6 +457,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             enabled = !busy
                         )
                         Button(
+                            colors = successButtonColors(),
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             enabled = !busy && lines.isNotEmpty(),
@@ -471,6 +472,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("تأكيد الشراء") }
                         TextButton(shape = RoundedCornerShape(12.dp), 
+                            colors = dangerTextButtonColors(),
                             enabled = !busy,
                             onClick = { showDeleteDraftDialog = true },
                             modifier = Modifier.fillMaxWidth()
@@ -545,6 +547,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             },
             confirmButton = {
                 TextButton(shape = RoundedCornerShape(12.dp), 
+                    colors = successTextButtonColors(),
                     enabled = !busy && lines.isNotEmpty(),
                     onClick = {
                         val paidAmount = if (paidAmountText.isBlank()) 0L else Money.parse(paidAmountText)
@@ -591,6 +594,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
             text = { Text("هل تريد حذف مسودة الشراء رقم ${currentDraft.purchaseId}؟ لا يمكن التراجع عن هذا الإجراء.") },
             confirmButton = {
                 TextButton(shape = RoundedCornerShape(12.dp), 
+                    colors = dangerTextButtonColors(),
                     enabled = !busy,
                     onClick = {
                         showDeleteDraftDialog = false
@@ -861,7 +865,7 @@ private fun SupplierCreateDialog(
             }
         },
         confirmButton = {
-            TextButton(shape = RoundedCornerShape(12.dp), onClick = {
+            TextButton(shape = RoundedCornerShape(12.dp), colors = successTextButtonColors(), onClick = {
                 val amount = Money.parse(opening, allowNegative = true) ?: 0L
                 if (name.isNotBlank()) onSave(name, phone.ifBlank { null }, amount)
             }) { Text("حفظ") }
@@ -1119,6 +1123,7 @@ private fun PurchaseLineDialog(
                 Text("إضافة صنف إلى الفاتورة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 fields()
                 Button(
+                    colors = successButtonColors(),
                     enabled = !busy,
                     onClick = saveLine,
                     modifier = Modifier.fillMaxWidth()
@@ -1131,7 +1136,7 @@ private fun PurchaseLineDialog(
             title = { Text("تعديل صنف في المسودة") },
             text = { fields() },
             confirmButton = {
-                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = saveLine) { Text(if (busy) "جارٍ الحفظ..." else "حفظ التعديل") }
+                TextButton(shape = RoundedCornerShape(12.dp), colors = successTextButtonColors(), enabled = !busy, onClick = saveLine) { Text(if (busy) "جارٍ الحفظ..." else "حفظ التعديل") }
             },
             dismissButton = { TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = onDismiss) { Text("إلغاء") } }
         )

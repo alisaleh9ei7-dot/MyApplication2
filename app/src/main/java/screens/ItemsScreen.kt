@@ -478,7 +478,7 @@ internal fun ItemEditorDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(colors = successButtonColors(), onClick = {
                 val parsedPrice = if (salePrice.isBlank()) null else Money.parse(salePrice)
                 val parsedReorder = reorderLevel.trim().toLongOrNull()
                 when {

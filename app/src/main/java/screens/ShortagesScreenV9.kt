@@ -400,7 +400,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                             Text(line.tradeName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                             Text(line.company, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
-                                        TextButton(shape = RoundedCornerShape(12.dp), onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
+                                        TextButton(shape = RoundedCornerShape(12.dp), colors = dangerTextButtonColors(), onClick = { cart.removeAll { it.itemId == line.itemId } }) { Text("حذف") }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(

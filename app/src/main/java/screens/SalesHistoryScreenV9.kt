@@ -183,7 +183,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                 }
             },
             confirmButton = {
-                TextButton(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
+                TextButton(shape = RoundedCornerShape(12.dp), colors = dangerTextButtonColors(), enabled = !busy, onClick = {
                     busy = true
                     scope.launch {
                         try {
@@ -305,7 +305,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                     "الإجمالي: ${formatCurrencyV9(invoice.netTotal, currencySymbol)}",
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Button(shape = RoundedCornerShape(12.dp), enabled = !busy, onClick = {
+                                Button(shape = RoundedCornerShape(12.dp), colors = successButtonColors(), enabled = !busy, onClick = {
                                     busy = true
                                     message = null
                                     scope.launch {
@@ -422,6 +422,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                             onClick = openInvoiceDetails
                                         ) { Text("التفاصيل") }
                                         Button(
+                                            colors = dangerButtonColors(),
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(12.dp),
                                             onClick = {
@@ -443,6 +444,7 @@ fun SalesHistoryScreenV9(database: PharmacyDatabaseV9) {
                                             onClick = openInvoiceDetails
                                         ) { Text("التفاصيل") }
                                         Button(
+                                            colors = successButtonColors(),
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(12.dp),
                                             enabled = !busy,
