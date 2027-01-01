@@ -97,6 +97,7 @@ fun InventoryScreenV9(
     topBarAction: InventoryTopBarAction? = null,
     onTopBarActionHandled: () -> Unit = {}
 ) {
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val inventory by remember(database) { database.batchDao().observeInventory() }.collectAsState(initial = emptyList())
     val batches by remember(database) { database.batchDao().observeRemainingBatches() }.collectAsState(initial = emptyList())
     val batchDetails by remember(database) { database.batchDao().observeBatchDetails() }.collectAsState(initial = emptyList())
@@ -397,6 +398,7 @@ fun InventoryScreenV9(
         modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
+        if (showSummaryCards) {
         OutlinedButton(
             onClick = { showInventorySummary = !showInventorySummary },
             modifier = Modifier.fillMaxWidth()
@@ -439,6 +441,7 @@ fun InventoryScreenV9(
                     }
                 }
             }
+        }
         }
         Card(
             modifier = Modifier.fillMaxWidth(),
