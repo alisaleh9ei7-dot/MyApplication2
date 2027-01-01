@@ -122,6 +122,20 @@ interface ReportDaoV9 {
         toMillis: Long
     ): List<TodaySalesReportRowV9>
 
+    /** Dashboard chart includes only invoices that are still confirmed. */
+    @Query("""
+        SELECT saleId AS saleId, displayNo AS displayNo, confirmedAt AS confirmedAt,
+            customerName AS customerName, netTotal AS netTotal
+        FROM sales_invoices
+        WHERE status = 'CONFIRMED'
+          AND confirmedAt >= :fromMillis AND confirmedAt < :toMillis
+        ORDER BY confirmedAt DESC, saleId DESC
+    """)
+    suspend fun confirmedSalesRowsByConfirmationDate(
+        fromMillis: Long,
+        toMillis: Long
+    ): List<TodaySalesReportRowV9>
+
     /**
      * Monthly confirmed sales by item. Allocations are counted in a correlated subquery
      * so splitting one sale line across several batches never multiplies its quantity or value.
