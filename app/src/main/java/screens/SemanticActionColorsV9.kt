@@ -2,7 +2,6 @@ package com.example.myapplication.ui.screens
 
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -27,12 +26,12 @@ internal fun dangerButtonColors() = ButtonDefaults.buttonColors(
 )
 
 @Composable
-internal fun successTextButtonColors() = TextButtonDefaults.textButtonColors(
+internal fun successTextButtonColors() = ButtonDefaults.textButtonColors(
     contentColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) DarkGreenText else LightGreenText
 )
 
 @Composable
-internal fun dangerTextButtonColors() = TextButtonDefaults.textButtonColors(
+internal fun dangerTextButtonColors() = ButtonDefaults.textButtonColors(
     contentColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) DarkRedText else LightRedText
 )
 
