@@ -811,10 +811,22 @@ class DatabaseTriggersV9Test {
                 "UPDATE batches SET costRemaining = ? WHERE batchId = ?",
                 arrayOf(-1L, batchId)
             )
-            assertUpdateRejected(
-                "UPDATE batches SET qtyRemaining = ? WHERE batchId = ?",
-                arrayOf(3, batchId)
+            // A quantity increase is valid only when the matching append-only adjustment
+            // movement is inserted in the same transaction.
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining = 3, costRemaining = 300 WHERE batchId = ?",
+                arrayOf(batchId)
             )
+            val beforeMovement = DatabaseVerifierV9.verify(db)
+            assertTrue(beforeMovement.errors.any { it.startsWith("batch_ledger_quantity_mismatch") })
+            assertTrue(beforeMovement.errors.any { it.startsWith("batch_ledger_cost_mismatch") })
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate,type,batchId,itemId,qtyDelta,costDelta,reason,note
+                ) VALUES(2,'BATCH_ADJUSTMENT',?,?,1,100,'MANUAL_BATCH_EDIT','test adjustment')""",
+                arrayOf(batchId, itemId)
+            )
+            assertTrue(DatabaseVerifierV9.verify(db).isValid)
             assertUpdateRejected(
                 "UPDATE batches SET qtyRemaining = ?, costRemaining = ? WHERE batchId = ?",
                 arrayOf(0, 100L, batchId)

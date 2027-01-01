@@ -225,7 +225,7 @@ class DatabaseVerifierV9Test {
                 )
             },
             CorruptionFixture("batch_balance_bounds") { db ->
-                insertBatch(db, itemId = 1, qtyReceived = 1, qtyRemaining = 2)
+                insertBatch(db, itemId = 1, qtyReceived = 1, qtyRemaining = -1)
             },
             CorruptionFixture("batch_ledger_quantity_mismatch") { db ->
                 insertBatch(db, itemId = 1, qtyReceived = 2, qtyRemaining = 1)
