@@ -351,7 +351,7 @@ object DatabaseTriggersV9 {
         """CREATE TRIGGER trg_v9_batch_adjustment_validate BEFORE INSERT ON stock_movements
            WHEN NEW.type = 'BATCH_ADJUSTMENT' AND (
              NEW.batchId IS NULL OR NEW.qtyDelta = 0
-             OR NEW.reason <> 'MANUAL_BATCH_EDIT'
+             OR NEW.reason IS NOT 'MANUAL_BATCH_EDIT'
              OR NEW.saleId IS NOT NULL OR NEW.allocId IS NOT NULL
              OR NEW.invoiceRef IS NOT NULL OR NEW.reversesMovementId IS NOT NULL
              OR NEW.customerReturnId IS NOT NULL OR NEW.purchaseCorrectionLineId IS NOT NULL
@@ -394,7 +394,7 @@ object DatabaseTriggersV9 {
                   OR NEW.purchaseCorrectionLineId IS NOT NULL
              ))
              OR (NEW.type = 'BATCH_ADJUSTMENT' AND (
-                  NEW.reason <> 'MANUAL_BATCH_EDIT'
+                  NEW.reason IS NOT 'MANUAL_BATCH_EDIT'
                   OR NEW.saleId IS NOT NULL OR NEW.allocId IS NOT NULL
                   OR NEW.invoiceRef IS NOT NULL OR NEW.reversesMovementId IS NOT NULL
                   OR NEW.customerReturnId IS NOT NULL

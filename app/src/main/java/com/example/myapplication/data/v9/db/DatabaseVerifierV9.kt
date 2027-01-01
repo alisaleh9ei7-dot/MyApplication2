@@ -360,7 +360,7 @@ object DatabaseVerifierV9 {
                         OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
                         OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))
                   OR (m.type = 'BATCH_ADJUSTMENT' AND (
-                        m.reason <> 'MANUAL_BATCH_EDIT'
+                        m.reason IS NOT 'MANUAL_BATCH_EDIT'
                         OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
                         OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
                         OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))"""
