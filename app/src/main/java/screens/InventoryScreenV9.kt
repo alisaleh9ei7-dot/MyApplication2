@@ -148,6 +148,8 @@ fun InventoryScreenV9(
     var batchQtyInput by rememberSaveable { mutableStateOf("") }
     var batchEditorFeedback by remember { mutableStateOf<String?>(null) }
     val openBatchEditor: (InventoryBatchDetailRowV9) -> Unit = { batch ->
+        expandedItemId = null
+        showHistoricalBatches = false
         editingBatch = batch
         batchExpiryInput = batch.expiryDate?.let { ExpiryDatePolicy.formatEpochDay(it) } ?: ""
         batchUnitCostInput = batch.unitCost.toString()
