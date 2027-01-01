@@ -784,6 +784,7 @@ class DatabaseTriggersV9Test {
             DatabaseTriggersV9.ensureTriggers(db)
             val itemId = insertItem(db)
             val batchId = insertOpeningBatch(db, itemId, qtyReceived = 2, qtyRemaining = 2, costRemaining = 200)
+            insertOpeningMovement(db, batchId, itemId, 2, 200)
 
             fun assertUpdateRejected(sql: String, args: Array<Any>) {
                 var rejected = false
@@ -811,8 +812,13 @@ class DatabaseTriggersV9Test {
                 "UPDATE batches SET costRemaining = ? WHERE batchId = ?",
                 arrayOf(-1L, batchId)
             )
-            // A quantity increase is valid only when the matching append-only adjustment
-            // movement is inserted in the same transaction.
+            assertUpdateRejected(
+                "UPDATE batches SET qtyRemaining = ?, costRemaining = ? WHERE batchId = ?",
+                arrayOf(0, 100L, batchId)
+            )
+
+            // A quantity increase is valid only when its matching append-only movement
+            // explains both the quantity and cost deltas.
             db.execSQL(
                 "UPDATE batches SET qtyRemaining = 3, costRemaining = 300 WHERE batchId = ?",
                 arrayOf(batchId)
@@ -827,15 +833,18 @@ class DatabaseTriggersV9Test {
                 arrayOf(batchId, itemId)
             )
             assertTrue(DatabaseVerifierV9.verify(db).isValid)
-            assertUpdateRejected(
-                "UPDATE batches SET qtyRemaining = ?, costRemaining = ? WHERE batchId = ?",
-                arrayOf(0, 100L, batchId)
-            )
 
             db.execSQL(
                 "UPDATE batches SET qtyRemaining = 0, costRemaining = 0 WHERE batchId = ?",
                 arrayOf(batchId)
             )
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate,type,batchId,itemId,qtyDelta,costDelta,reason,note
+                ) VALUES(3,'BATCH_ADJUSTMENT',?,?,-3,-300,'MANUAL_BATCH_EDIT','zero remaining')""",
+                arrayOf(batchId, itemId)
+            )
+            assertTrue(DatabaseVerifierV9.verify(db).isValid)
             db.query(
                 "SELECT qtyRemaining, costRemaining FROM batches WHERE batchId = ?",
                 arrayOf(batchId)
