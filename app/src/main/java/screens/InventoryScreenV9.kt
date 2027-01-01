@@ -453,7 +453,7 @@ fun InventoryScreenV9(
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        modifier = Modifier.weight(2.5f).height(56.dp),
+                        modifier = Modifier.weight(2.5f).heightIn(min = 56.dp),
                         singleLine = true,
                         label = { Text("اسم، مادة، شركة، موقع، باركود", style = MaterialTheme.typography.bodySmall) }
                     )
