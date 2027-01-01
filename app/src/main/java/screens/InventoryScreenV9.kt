@@ -74,6 +74,7 @@ import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.WarningAmber
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
+import com.example.myapplication.data.v9.dao.InventoryBatchDetailRowV9
 import com.example.myapplication.data.v9.entity.BatchEntity
 import com.example.myapplication.data.v9.entity.ItemEntity
 import com.example.myapplication.data.v9.entity.MovementType
@@ -82,6 +83,8 @@ import com.example.myapplication.data.v9.service.OpeningStockServiceV9
 import com.example.myapplication.data.v9.service.StockOutReasonV9
 import com.example.myapplication.data.v9.service.StockOutResultV9
 import com.example.myapplication.data.v9.service.StockOutServiceV9
+import com.example.myapplication.data.v9.service.BatchEditResultV9
+import com.example.myapplication.data.v9.service.BatchEditServiceV9
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.Instant
@@ -136,6 +139,23 @@ fun InventoryScreenV9(
     var stockOutQty by rememberSaveable { mutableStateOf("1") }
     var stockOutReason by rememberSaveable { mutableStateOf(StockOutReasonV9.DAMAGED.name) }
     var stockOutNote by rememberSaveable { mutableStateOf("") }
+
+    var editingBatch by remember { mutableStateOf<InventoryBatchDetailRowV9?>(null) }
+    var showBatchEditor by rememberSaveable { mutableStateOf(false) }
+    var batchExpiryInput by rememberSaveable { mutableStateOf("") }
+    var batchUnitCostInput by rememberSaveable { mutableStateOf("") }
+    var batchSalePriceInput by rememberSaveable { mutableStateOf("") }
+    var batchQtyInput by rememberSaveable { mutableStateOf("") }
+    var batchEditorFeedback by remember { mutableStateOf<String?>(null) }
+    val openBatchEditor: (InventoryBatchDetailRowV9) -> Unit = { batch ->
+        editingBatch = batch
+        batchExpiryInput = batch.expiryDate?.let { ExpiryDatePolicy.formatEpochDay(it) } ?: ""
+        batchUnitCostInput = batch.unitCost.toString()
+        batchSalePriceInput = batch.salePrice?.toString() ?: ""
+        batchQtyInput = batch.qtyRemaining.toString()
+        batchEditorFeedback = null
+        showBatchEditor = true
+    }
 
     var busy by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
@@ -757,23 +777,30 @@ fun InventoryScreenV9(
                                                                 Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
                                                             }
                                                         }
-                                                        TextButton(
-                                                            enabled = !busy && batch.qtyRemaining > 0L,
-                                                            onClick = {
-                                                                val selected = batches.firstOrNull { it.batchId == batch.batchId }
-                                                                if (selected != null) {
-                                                                    expandedItemId = null
-                                                                    selectedBatch = selected
-                                                                    stockOutQty = "1"
-                                                                    stockOutReason = StockOutReasonV9.DAMAGED.name
-                                                                    stockOutNote = ""
-                                                                    message = null
-                                                                    showStockOutForm = true
-                                                                }
-                                                            },
-                                                            modifier = Modifier.align(Alignment.End)
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.End
                                                         ) {
-                                                            Text("شطب من هذه الدفعة")
+                                                            TextButton(onClick = { openBatchEditor(batch) }) {
+                                                                Text("تعديل بيانات الدفعة")
+                                                            }
+                                                            TextButton(
+                                                                enabled = !busy && batch.qtyRemaining > 0L,
+                                                                onClick = {
+                                                                    val selected = batches.firstOrNull { it.batchId == batch.batchId }
+                                                                    if (selected != null) {
+                                                                        expandedItemId = null
+                                                                        selectedBatch = selected
+                                                                        stockOutQty = "1"
+                                                                        stockOutReason = StockOutReasonV9.DAMAGED.name
+                                                                        stockOutNote = ""
+                                                                        message = null
+                                                                        showStockOutForm = true
+                                                                    }
+                                                                }
+                                                            ) {
+                                                                Text("شطب من هذه الدفعة")
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -836,6 +863,12 @@ fun InventoryScreenV9(
                                                                     Text("تاريخ الفاتورة: ${runCatching { LocalDate.ofEpochDay(date).toString() }.getOrDefault("-")}", style = MaterialTheme.typography.bodySmall)
                                                                 }
                                                             }
+                                                            TextButton(
+                                                                onClick = { openBatchEditor(batch) },
+                                                                modifier = Modifier.align(Alignment.End)
+                                                            ) {
+                                                                Text("تعديل بيانات الدفعة")
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -867,6 +900,112 @@ fun InventoryScreenV9(
                 }
             }
         }
+    }
+
+    if (showBatchEditor && editingBatch != null) {
+        val batch = editingBatch!!
+        val batchItem = catalog.firstOrNull { it.itemId == batch.itemId }
+        AlertDialog(
+            onDismissRequest = { if (!busy) showBatchEditor = false },
+            title = { Text("تعديل بيانات الدفعة #${batch.batchId}") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(batchItem?.tradeName ?: "الصنف #${batch.itemId}", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = batchExpiryInput,
+                        onValueChange = { batchExpiryInput = it.filter { ch -> ch.isDigit() || ch == '/' }.take(7) },
+                        label = { Text("الصلاحية (MM/YYYY)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = batchUnitCostInput,
+                        onValueChange = { batchUnitCostInput = it.filter(Char::isDigit).take(12) },
+                        label = { Text("تكلفة الشراء للوحدة") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = batchSalePriceInput,
+                        onValueChange = { batchSalePriceInput = it.filter(Char::isDigit).take(12) },
+                        label = { Text("سعر البيع للوحدة (اتركه فارغاً لاستخدام سعر الصنف)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
+                        value = batchQtyInput,
+                        onValueChange = { batchQtyInput = it.filter(Char::isDigit).take(12) },
+                        label = { Text("الكمية المتبقية بالعلب") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Text(
+                        "تعديل الكمية يسجل حركة تسوية جديدة. تكلفة الوحدة لا تعيد تقييم التكلفة التاريخية أو الفواتير السابقة.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    batchEditorFeedback?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { showBatchEditor = false }) { Text("إلغاء") }
+            },
+            confirmButton = {
+                TextButton(colors = successTextButtonColors(), enabled = !busy, onClick = {
+                    val expiry = if (batchExpiryInput.isBlank()) null
+                        else ExpiryDatePolicy.parseExpiryDateToEpochDay(batchExpiryInput)
+                    val unitCost = batchUnitCostInput.toLongOrNull()
+                    val salePrice = if (batchSalePriceInput.isBlank()) null else batchSalePriceInput.toLongOrNull()
+                    val qty = batchQtyInput.toLongOrNull()
+                    when {
+                        batchExpiryInput.isNotBlank() && expiry == null ->
+                            batchEditorFeedback = "أدخل تاريخ صلاحية صحيحاً بصيغة MM/YYYY."
+                        unitCost == null || unitCost < 0L ->
+                            batchEditorFeedback = "أدخل تكلفة وحدة صحيحة."
+                        batchSalePriceInput.isNotBlank() && (salePrice == null || salePrice <= 0L) ->
+                            batchEditorFeedback = "سعر البيع يجب أن يكون أكبر من صفر أو يُترك فارغاً."
+                        qty == null || qty < 0L ->
+                            batchEditorFeedback = "أدخل كمية متبقية صحيحة."
+                        else -> {
+                            busy = true
+                            batchEditorFeedback = null
+                            scope.launch {
+                                try {
+                                    when (BatchEditServiceV9(database).update(
+                                        batchId = batch.batchId,
+                                        expiryDate = expiry,
+                                        unitCost = unitCost,
+                                        salePrice = salePrice,
+                                        qtyRemaining = qty
+                                    )) {
+                                        is BatchEditResultV9.Saved -> {
+                                            message = "تم تعديل بيانات الدفعة."
+                                            showBatchEditor = false
+                                            editingBatch = null
+                                        }
+                                        BatchEditResultV9.BatchNotFound -> batchEditorFeedback = "الدفعة غير موجودة."
+                                        BatchEditResultV9.ItemNotFound -> batchEditorFeedback = "الصنف المرتبط بالدفعة غير موجود."
+                                        BatchEditResultV9.ExpiryRequired -> batchEditorFeedback = "هذا الصنف يتطلب تاريخ صلاحية."
+                                        BatchEditResultV9.InvalidUnitCost -> batchEditorFeedback = "تكلفة الوحدة غير صحيحة."
+                                        BatchEditResultV9.InvalidSalePrice -> batchEditorFeedback = "سعر البيع غير صحيح."
+                                        BatchEditResultV9.InvalidQuantity -> batchEditorFeedback = "الكمية غير صحيحة."
+                                        BatchEditResultV9.InvalidBalance -> batchEditorFeedback = "تعذر احتساب تكلفة تسوية الكمية."
+                                        BatchEditResultV9.InvalidClock -> batchEditorFeedback = "تعذر قراءة وقت الجهاز."
+                                        BatchEditResultV9.StaleBatch -> batchEditorFeedback = "تغيرت بيانات الدفعة؛ أغلق النافذة وافتحها مجدداً."
+                                    }
+                                } catch (_: Exception) {
+                                    batchEditorFeedback = "تعذر حفظ التعديل؛ لم تُعتمد أي تغييرات."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    }
+                }) { Text("حفظ التعديلات") }
+            }
+        )
     }
 
     if (showItemEditor && editingItem != null) {
@@ -926,6 +1065,7 @@ private fun movementTypeLabelV9(type: MovementType): String = when (type) {
     MovementType.CUSTOMER_RETURN -> "مرتجع زبون"
     MovementType.STOCK_OUT -> "شطب"
     MovementType.PURCHASE_CORRECTION -> "تصحيح شراء"
+    MovementType.BATCH_ADJUSTMENT -> "تسوية تعديل دفعة"
 }
 
 private fun stockOutReasonLabelV9(reason: String): String = when (reason) {
