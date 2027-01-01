@@ -171,7 +171,7 @@ fun SettingsScreenV9(
             },
             confirmButton = {
                 TextButton(
-                colors = successTextButtonColors(),
+                colors = dangerTextButtonColors(),
                 shape = RoundedCornerShape(12.dp),
                     enabled = !restoring && !backingUp,
                     onClick = {
