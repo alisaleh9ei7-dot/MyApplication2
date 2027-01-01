@@ -223,7 +223,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                TextButton(shape = RoundedCornerShape(12.dp), onClick = { showSupplierDialog = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { showSupplierDialog = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("مورد +")
                 }
             }
@@ -344,15 +344,15 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                         horizontalAlignment = Alignment.End,
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        TextButton(shape = RoundedCornerShape(12.dp), 
+                                        OutlinedButton(shape = RoundedCornerShape(12.dp), 
                                             enabled = !busy,
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
                                             onClick = { editingLine = line }
                                         ) { Text("تعديل", style = MaterialTheme.typography.labelMedium) }
-                                        TextButton(shape = RoundedCornerShape(12.dp), 
+                                        OutlinedButton(shape = RoundedCornerShape(12.dp), 
                                             enabled = !busy,
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                             onClick = {
                                                 scope.launch {
                                                     val result = draftService.removeLine(currentDraft.purchaseId, line.lineId)
@@ -379,7 +379,7 @@ fun PurchasesScreenV9(database: PharmacyDatabaseV9) {
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(shape = RoundedCornerShape(12.dp), onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                    OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { purchaseSummaryExpanded = !purchaseSummaryExpanded }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
                                         Text(if (purchaseSummaryExpanded) "إخفاء تفاصيل الكميات ↑" else "إظهار تفاصيل الكميات ↓")
                                     }
                                 }
