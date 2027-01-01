@@ -110,6 +110,22 @@ class BatchEditServiceV9Test {
             database.batchDao().getById(batchId)!!.costRemaining
         )
         assertEquals(2, database.stockMovementDao().forBatch(batchId).size)
+
+        val reduced = BatchEditServiceV9(database, FixedAppClock(now + 2)).update(
+            batchId = batchId,
+            expiryDate = saved.expiryDate,
+            unitCost = 135,
+            salePrice = saved.salePrice,
+            qtyRemaining = 1
+        )
+        assertTrue(reduced is BatchEditResultV9.Saved)
+        val afterReduction = database.batchDao().getById(batchId)!!
+        assertEquals(1L, afterReduction.qtyRemaining)
+        assertEquals(107L, afterReduction.costRemaining)
+        val allMovements = database.stockMovementDao().forBatch(batchId)
+        assertEquals(3, allMovements.size)
+        assertEquals(-2L, allMovements.last().qtyDelta)
+        assertEquals(-213L, allMovements.last().costDelta)
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
     }
 
