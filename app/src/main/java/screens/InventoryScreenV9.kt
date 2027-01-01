@@ -577,8 +577,8 @@ fun InventoryScreenV9(
                                 modifier = Modifier.width(5.dp).fillMaxHeight().background(statusColor)
                             )
                             Column(
-                                modifier = Modifier.weight(1f).padding(9.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.weight(1f).padding(7.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -611,7 +611,7 @@ fun InventoryScreenV9(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         InventoryMetricV9("الرصيد", "${item.qtyRemaining}", if (item.qtyRemaining <= itemThreshold) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, Modifier.weight(1f))
@@ -625,14 +625,14 @@ fun InventoryScreenV9(
                                 ) {
                                     Text(
                                         statusLabel,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         InventoryMetricV9(
