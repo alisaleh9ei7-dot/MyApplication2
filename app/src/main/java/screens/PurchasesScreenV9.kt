@@ -1000,7 +1000,7 @@ private fun PurchaseLineDialog(
                             },
                             label = { Text("ابحث عن صنف") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier = Modifier.fillMaxWidth().height(56.dp).menuAnchor(MenuAnchorType.PrimaryEditable),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).menuAnchor(MenuAnchorType.PrimaryEditable),
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium,
                             enabled = !busy
