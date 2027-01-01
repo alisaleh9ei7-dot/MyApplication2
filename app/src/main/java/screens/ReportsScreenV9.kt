@@ -52,6 +52,8 @@ import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.utils.ExpiryDatePolicy
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
 import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
+import com.example.myapplication.data.v9.dao.MonthlySummaryReportV9
+import com.example.myapplication.data.v9.dao.MonthlyProfitReportV9
 import com.example.myapplication.data.v9.db.PharmacyDatabaseV9
 import java.time.Instant
 import java.time.LocalDate
@@ -74,8 +76,6 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
     val today = LocalDate.now(zone)
     val expiryDays = database.settingDao().getValue("expiry_alert_days")
         ?.toLongOrNull()?.coerceIn(1L, 365L) ?: 90L
-    val from = today.atStartOfDay(zone).toInstant().toEpochMilli()
-    val to = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
     val dao = database.reportDao()
     return V9ReportsData(
         expiring = dao.expiringBatchRows(today.toEpochDay(), today.plusDays(expiryDays).toEpochDay()),
