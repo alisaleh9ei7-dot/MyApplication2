@@ -112,7 +112,7 @@ class SaleCancellationServiceV9(
             val batch = batchDao.getById(batchId)
                 ?: return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (batch.itemId != movement.itemId || batch.qtyRemaining < 0L ||
-                batch.costRemaining < 0L || batch.qtyReceived < batch.qtyRemaining
+                batch.costRemaining < 0L
             ) return@withReadyTransaction SaleCancellationResultV9.InvalidSaleLedger
             if (movementDao.isSaleBlockedByPurchaseCorrection(batchId, movement.movementId)) {
                 return@withReadyTransaction SaleCancellationResultV9.PurchaseCorrectionBlocksCancellation
