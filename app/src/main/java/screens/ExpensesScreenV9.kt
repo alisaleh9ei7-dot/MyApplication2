@@ -485,6 +485,7 @@ fun ExpensesScreenV9(
                             )
                             if (expense.status == RecordStatus.ACTIVE) {
                                 TextButton(
+                                    colors = dangerTextButtonColors(),
                                     onClick = { selectedForCancel = expense },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                 ) { Text("إلغاء") }
