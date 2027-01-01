@@ -466,18 +466,31 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        item?.tradeName ?: "صنف غير متاح",
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2
-                                    )
-                                    item?.let {
-                                        val details = listOf(it.dosageForm, it.strength, it.company)
-                                            .filter(String::isNotBlank)
-                                            .joinToString(" • ")
-                                        if (details.isNotBlank()) {
-                                            Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            item?.tradeName ?: "صنف غير متاح",
+                                            modifier = Modifier.weight(1f),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2
+                                        )
+                                        item?.let {
+                                            val details = listOf(it.dosageForm, it.strength, it.company)
+                                                .filter(String::isNotBlank)
+                                                .joinToString(" • ")
+                                            if (details.isNotBlank()) {
+                                                Text(
+                                                    details,
+                                                    modifier = Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2
+                                                )
+                                            }
                                         }
                                     }
                                     Text(
@@ -494,12 +507,6 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                         "آخر سعر شراء مؤكد: ${lastPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير متاح"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Text(
-                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
                                     )
                                     val profitEstimate = profitEstimates[line.itemId]
                                     Text(
@@ -532,6 +539,13 @@ fun SalesScreenV9(database: PharmacyDatabaseV9, state: SalesScreenStateV9? = nul
                                             Icon(Icons.Default.Add, contentDescription = "زيادة الكمية")
                                         }
                                     }
+                                    Text(
+                                        "الإجمالي: ${runCatching { formatCurrencyV9(Math.multiplyExact(line.qty, line.unitPrice), currencySymbol) }.getOrDefault("—")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 2
+                                    )
                                     TextButton(
                                         shape = RoundedCornerShape(12.dp),
                                         enabled = !pending && !busy,
