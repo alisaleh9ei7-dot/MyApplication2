@@ -70,6 +70,12 @@ interface SupplierDaoV9 {
         ORDER BY invoiceDate DESC, purchaseId DESC""")
     suspend fun confirmedPurchaseHistory(supplierId: Long): List<SupplierPurchaseHistoryV9>
 
+    @Query("""SELECT supplierId, COUNT(*) AS invoiceCount, MAX(invoiceDate) AS latestInvoiceDate
+        FROM purchase_invoices
+        WHERE status = 'CONFIRMED'
+        GROUP BY supplierId""")
+    suspend fun confirmedInvoiceSummaries(): List<SupplierInvoiceSummaryV9>
+
     @Query("""SELECT entryId, type, amount, entryDate, status, reference, note, cancelReason, cancelledAt
         FROM supplier_entries
         WHERE supplierId = :supplierId
@@ -98,6 +104,12 @@ data class SupplierPurchaseHistoryV9(
     val supplierInvoiceNo: String?,
     val invoiceDate: Long,
     val netTotal: Long
+)
+
+data class SupplierInvoiceSummaryV9(
+    val supplierId: Long,
+    val invoiceCount: Int,
+    val latestInvoiceDate: Long?
 )
 
 data class SupplierEntryHistoryV9(
