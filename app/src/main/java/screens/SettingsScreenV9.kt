@@ -65,6 +65,7 @@ fun SettingsScreenV9(
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val settingsFlow = remember(database) {
         if (database == null) flowOf(emptyList<SettingEntity>()) else database.settingDao().observeAll()
     }
@@ -267,6 +268,31 @@ fun SettingsScreenV9(
                 Switch(
                     checked = isDarkTheme,
                     onCheckedChange = onDarkThemeChange
+                )
+            }
+        }
+        Card(
+                shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("بطاقات الملخص", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (showSummaryCards) "ظاهرة في الصفحات" else "مخفية من الصفحات",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Switch(
+                    checked = showSummaryCards,
+                    onCheckedChange = { setSummaryCardsVisibilityV9(context, it) }
                 )
             }
         }
