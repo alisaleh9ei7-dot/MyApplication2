@@ -94,6 +94,7 @@ fun DashboardScreenV9(
     onScanActionReady: ((() -> Unit) -> Unit)
 ) {
     val context = LocalContext.current
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val scope = rememberCoroutineScope()
     val currencySymbol = rememberCurrencySymbolV9(database)
     var scannedItem by remember { mutableStateOf<ItemEntity?>(null) }
@@ -259,6 +260,7 @@ fun DashboardScreenV9(
             } else {
                 "—"
             }
+            if (showSummaryCards) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
                     "مبيعات اليوم",
@@ -315,8 +317,10 @@ fun DashboardScreenV9(
                 )
             }
 
+            }
             DashboardSalesChartV9(data.monthlyDailySales, currencySymbol)
 
+            if (showSummaryCards) {
             DashboardSectionTitleV9("تنبيهات تحتاج متابعة", Icons.Outlined.Inventory2)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 DashboardMetricCardV9(
@@ -339,6 +343,7 @@ fun DashboardScreenV9(
                     labelColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
                     valueColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
+            }
             }
         }
 
