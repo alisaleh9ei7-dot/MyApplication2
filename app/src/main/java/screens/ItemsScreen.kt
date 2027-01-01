@@ -65,6 +65,7 @@ private enum class ItemFilter { ALL, ACTIVE, INACTIVE }
 @Composable
 fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
     val currencySymbol = rememberCurrencySymbolV9(database)
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val allItems by viewModel.items.collectAsState()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(ItemFilter.ACTIVE) }
@@ -138,6 +139,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                     modifier = Modifier.height(32.dp),
                 )
             }
+            if (showSummaryCards) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
@@ -156,6 +158,7 @@ fun ItemsScreen(viewModel: ItemsViewModel, database: PharmacyDatabaseV9) {
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
+            }
             }
             if (visibleItems.isEmpty()) {
                 val emptyMessage = when {
