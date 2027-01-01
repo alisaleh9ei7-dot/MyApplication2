@@ -694,7 +694,7 @@ fun InventoryScreenV9(
                                             "يتطلب متابعة الصلاحية" to if (fullItem.requiresExpiry) "نعم" else "لا",
                                             "الحالة" to if (fullItem.isActive) "نشط" else "موقوف"
                                         )
-                                        itemInfo.chunked(2).forEach { pair ->
+                                        itemInfo.filter { (_, value) -> value.isNotBlank() }.chunked(2).forEach { pair ->
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 pair.forEach { (label, value) ->
                                                     InfoTileV9(label, value.ifBlank { "غير محدد" }, Modifier.weight(1f))
