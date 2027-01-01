@@ -81,6 +81,7 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
     var companyMenuExpanded by remember { mutableStateOf(false) }
     var showAddItemDialog by remember { mutableStateOf(false) }
     var showCartSheet by remember { mutableStateOf(false) }
+    var showClearCartConfirmation by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var addingItemId by remember { mutableStateOf<Long?>(null) }
@@ -378,13 +379,47 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         )
     }
 
+    if (showClearCartConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showClearCartConfirmation = false },
+            title = { Text("تفريغ نموذج الطلبية؟") },
+            text = { Text("سيتم حذف جميع الأصناف والكميات والأسعار من النموذج الحالي فقط. لن يتأثر المخزون أو أي طلبية محفوظة.") },
+            confirmButton = {
+                TextButton(
+                    colors = dangerTextButtonColors(),
+                    onClick = {
+                        cart.clear()
+                        showClearCartConfirmation = false
+                        message = "تم تفريغ نموذج الطلبية."
+                    }
+                ) { Text("تفريغ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCartConfirmation = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
     if (showCartSheet) {
         ModalBottomSheet(onDismissRequest = { showCartSheet = false }) {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("الطلبية", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("الطلبية", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        enabled = cart.isNotEmpty() && !addingAllShortages && addingItemId == null,
+                        colors = dangerTextButtonColors(),
+                        onClick = { showClearCartConfirmation = true }
+                    ) {
+                        Text("تفريغ الطلبية")
+                    }
+                }
                 if (cart.isEmpty()) {
                     Text("لم تضف أصنافاً إلى الطلبية بعد.")
                 } else {
