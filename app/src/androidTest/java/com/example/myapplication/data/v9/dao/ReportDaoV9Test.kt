@@ -143,6 +143,35 @@ class ReportDaoV9Test {
     }
 
     @Test
+    fun confirmedSalesRowsByConfirmationDateExcludesCancelledAndPendingInvoices() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+
+        db.salesDao().insertInvoice(invoice("confirmed", SaleStatus.CONFIRMED, 1_500L, 900L))
+        db.salesDao().insertInvoice(
+            invoice(
+                "cancelled",
+                SaleStatus.CANCELLED,
+                1_700L,
+                800L,
+                cancelledAt = 2_500L
+            )
+        )
+        db.salesDao().insertInvoice(invoice("pending", SaleStatus.PENDING, null, 700L))
+        db.salesDao().insertInvoice(invoice("outside-range", SaleStatus.CONFIRMED, 2_500L, 600L))
+
+        val result = db.reportDao().confirmedSalesRowsByConfirmationDate(
+            fromMillis = 1_000L,
+            toMillis = 2_000L
+        )
+
+        assertEquals(listOf("confirmed"), result.map { it.displayNo })
+        assertEquals(listOf(900L), result.map { it.netTotal })
+    }
+
+    @Test
     fun cancelledSaleRemainsInConfirmationMonthAndCancellationIsReportedInCancellationMonth() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(
             context,
