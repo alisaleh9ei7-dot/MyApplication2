@@ -251,34 +251,8 @@ fun AppMainShell(
                                 }
                             }
                             if (currentScreen == "reports") {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box {
-                                        TextButton(onClick = { reportsMenuExpanded = true }) {
-                                            Text(
-                                                V9_REPORT_TITLES.getOrElse(reportsSelectedTab) { "التقارير" },
-                                                maxLines = 1,
-                                                style = MaterialTheme.typography.labelLarge
-                                            )
-                                            Icon(Icons.Default.ExpandMore, contentDescription = "اختيار التقرير")
-                                        }
-                                        DropdownMenu(
-                                            expanded = reportsMenuExpanded,
-                                            onDismissRequest = { reportsMenuExpanded = false }
-                                        ) {
-                                            V9_REPORT_TITLES.forEachIndexed { index, title ->
-                                                DropdownMenuItem(
-                                                    text = { Text(title) },
-                                                    onClick = {
-                                                        reportsSelectedTab = index
-                                                        reportsMenuExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                    IconButton(onClick = { reportsRefreshRequest++ }) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "تحديث التقارير")
-                                    }
+                                IconButton(onClick = { reportsRefreshRequest++ }) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "تحديث التقارير")
                                 }
                             }
                         }
@@ -286,6 +260,52 @@ fun AppMainShell(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
                             thickness = 1.dp
                         )
+                        if (currentScreen == "reports") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Box {
+                                    TextButton(onClick = { reportsMenuExpanded = true }) {
+                                        Text(
+                                            V9_REPORT_TITLES.getOrElse(reportsSelectedTab) { "التقارير" },
+                                            maxLines = 1,
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                        Icon(Icons.Default.ExpandMore, contentDescription = "اختيار التقرير")
+                                    }
+                                    DropdownMenu(
+                                        expanded = reportsMenuExpanded,
+                                        onDismissRequest = { reportsMenuExpanded = false }
+                                    ) {
+                                        V9_REPORT_TITLES.forEachIndexed { index, title ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        title,
+                                                        fontWeight = if (index == reportsSelectedTab) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (index == reportsSelectedTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    if (index == reportsSelectedTab) {
+                                                        Icon(
+                                                            Icons.Default.Check,
+                                                            contentDescription = "التقرير المحدد",
+                                                            tint = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    reportsSelectedTab = index
+                                                    reportsMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },
