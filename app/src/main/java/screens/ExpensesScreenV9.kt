@@ -68,7 +68,6 @@ fun ExpensesScreenV9(
     var description by rememberSaveable { mutableStateOf("") }
     var selectedExpenseDate by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
     var showExpenseDatePicker by remember { mutableStateOf(false) }
-    var showAddForm by rememberSaveable { mutableStateOf(false) }
     var selectedForCancel by remember { mutableStateOf<ExpenseEntity?>(null) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +84,6 @@ fun ExpensesScreenV9(
 
     LaunchedEffect(addExpenseRequest) {
         if (addExpenseRequest > 0) {
-            showAddForm = true
             onAddExpenseRequestHandled()
         }
     }
@@ -160,19 +158,6 @@ fun ExpensesScreenV9(
         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            Button(
-                onClick = { showAddForm = !showAddForm },
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null)
-                Text(if (showAddForm) "إخفاء نموذج الإضافة" else "إضافة مصروف")
-            }
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -304,7 +289,7 @@ fun ExpensesScreenV9(
         }
         }
 
-        AnimatedVisibility(visible = showAddForm) {
+        AnimatedVisibility(visible = true) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 shape = MaterialTheme.shapes.large
@@ -319,7 +304,6 @@ fun ExpensesScreenV9(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         Text("مصروف جديد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { showAddForm = false }) { Text("إغلاق") }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -384,7 +368,6 @@ fun ExpensesScreenV9(
                                                 category = ""
                                                 description = ""
                                                 selectedExpenseDate = System.currentTimeMillis()
-                                                showAddForm = false
                                                 message = "تم حفظ المصروف."
                                             }
                                             else -> message = "تعذر حفظ المصروف؛ تحقق من التصنيف والمبلغ."
