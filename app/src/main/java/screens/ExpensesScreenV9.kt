@@ -58,6 +58,7 @@ fun ExpensesScreenV9(
     onAddExpenseRequestHandled: () -> Unit = {}
 ) {
     val currencySymbol = rememberCurrencySymbolV9(database)
+    val showSummaryCards = rememberSummaryCardsVisibilityV9()
     val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var amountText by rememberSaveable { mutableStateOf("") }
@@ -332,6 +333,7 @@ fun ExpensesScreenV9(
             }
         }
 
+        if (showSummaryCards) {
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             shape = MaterialTheme.shapes.large
@@ -354,6 +356,7 @@ fun ExpensesScreenV9(
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
+        }
         }
 
         AnimatedVisibility(visible = showAddForm) {
