@@ -50,9 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.example.myapplication.core.PharmacyPdfHeaderV9
 import com.example.myapplication.utils.ExpiryDatePolicy
-import com.example.myapplication.data.v9.dao.CurrentInventoryReportRowV9
 import com.example.myapplication.data.v9.dao.BatchExpiryReportRowV9
-import com.example.myapplication.data.v9.dao.TodaySalesReportRowV9
 import com.example.myapplication.data.v9.dao.ItemMovementReportRowV9
 import com.example.myapplication.data.v9.dao.MonthlySummaryReportV9
 import com.example.myapplication.data.v9.dao.MonthlyProfitReportV9
@@ -67,10 +65,8 @@ import java.io.FileOutputStream
 import java.math.BigInteger
 
 data class V9ReportsData(
-    val inventory: List<CurrentInventoryReportRowV9>,
     val expiring: List<BatchExpiryReportRowV9>,
     val expired: List<BatchExpiryReportRowV9>,
-    val todaySales: List<TodaySalesReportRowV9>,
     val expiryAlertDays: Long,
     val todayEpochDay: Long
 )
@@ -84,24 +80,19 @@ suspend fun loadV9ReportsData(database: PharmacyDatabaseV9): V9ReportsData {
     val to = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
     val dao = database.reportDao()
     return V9ReportsData(
-        inventory = dao.currentInventoryRows(),
         expiring = dao.expiringBatchRows(today.toEpochDay(), today.plusDays(expiryDays).toEpochDay()),
         expired = dao.expiredBatchRows(today.toEpochDay()),
-        todaySales = dao.todaySalesRows(from, to),
         expiryAlertDays = expiryDays,
         todayEpochDay = today.toEpochDay()
     )
 }
 
 val V9_REPORT_TITLES = listOf(
-    "المخزون الحالي",
     "قرب الانتهاء",
     "المنتهية",
-    "مبيعات اليوم",
     "حركة الأصناف",
-    "الملخص الشهري",
-    "الأكثر مبيعاً",
-    "الأرباح"
+    "الملخص الشهري والأرباح",
+    "الأكثر مبيعاً"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -142,18 +133,15 @@ fun ReportsScreenV9(
     var topSellingRows by remember { mutableStateOf<List<ItemMovementReportRowV9>>(emptyList()) }
     var topSellingLoading by remember { mutableStateOf(false) }
     var topSellingError by remember { mutableStateOf<String?>(null) }
-    var selectedSummaryMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
-    val selectedSummaryMonth = remember(selectedSummaryMonthText) {
-        runCatching { YearMonth.parse(selectedSummaryMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) }
+    var selectedMonthlyReportMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
+    val selectedMonthlyReportMonth = remember(selectedMonthlyReportMonthText) {
+        runCatching { YearMonth.parse(selectedMonthlyReportMonthText) }
+            .getOrElse { YearMonth.now(ZoneId.systemDefault()) }
     }
     var monthlySummary by remember { mutableStateOf<MonthlySummaryReportV9?>(null) }
-    var selectedProfitMonthText by rememberSaveable { mutableStateOf(YearMonth.now(ZoneId.systemDefault()).toString()) }
-    val selectedProfitMonth = remember(selectedProfitMonthText) { runCatching { YearMonth.parse(selectedProfitMonthText) }.getOrElse { YearMonth.now(ZoneId.systemDefault()) } }
     var monthlyProfit by remember { mutableStateOf<MonthlyProfitReportV9?>(null) }
-    var profitLoading by remember { mutableStateOf(false) }
-    var profitError by remember { mutableStateOf<String?>(null) }
-    var summaryLoading by remember { mutableStateOf(false) }
-    var summaryError by remember { mutableStateOf<String?>(null) }
+    var monthlyReportLoading by remember { mutableStateOf(false) }
+    var monthlyReportError by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<V9ReportsData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(database, refreshRequest) {
@@ -165,31 +153,20 @@ fun ReportsScreenV9(
         }
     }
 
-    LaunchedEffect(database, selectedSummaryMonthText, refreshRequest) {
-        summaryLoading = true
+    LaunchedEffect(database, selectedMonthlyReportMonthText, refreshRequest) {
+        monthlyReportLoading = true
         try {
             val zone = ZoneId.systemDefault()
-            val from = selectedSummaryMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val to = selectedSummaryMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val from = selectedMonthlyReportMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val to = selectedMonthlyReportMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
             monthlySummary = database.reportDao().monthlySummary(from, to)
-            summaryError = null
+            monthlyProfit = database.reportDao().monthlyProfitSummary(from, to)
+            monthlyReportError = null
         } catch (failure: Exception) {
-            summaryError = failure.message ?: "تعذر تحميل الملخص الشهري."
+            monthlyReportError = failure.message ?: "تعذر تحميل الملخص الشهري والأرباح."
         } finally {
-            summaryLoading = false
+            monthlyReportLoading = false
         }
-    }
-
-    LaunchedEffect(database, selectedProfitMonthText, refreshRequest) {
-        profitLoading=true
-        try {
-            val zone=ZoneId.systemDefault()
-            val from=selectedProfitMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val to=selectedProfitMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            monthlyProfit=database.reportDao().monthlyProfitSummary(from,to)
-            profitError=null
-        } catch(failure:Exception) { profitError=failure.message ?: "تعذر تحميل تقرير الأرباح." }
-        finally { profitLoading=false }
     }
 
     LaunchedEffect(database, selectedMovementMonthText, refreshRequest) {
@@ -235,11 +212,9 @@ fun ReportsScreenV9(
             androidx.compose.material3.CircularProgressIndicator()
         } else if (report != null) {
             when (selectedTab) {
-                0 -> InventoryReportV9(report.inventory)
-                1 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
-                2 -> ExpiredReportV9(report.expired)
-                3 -> TodaySalesReportV9(report.todaySales, currencySymbol)
-                4 -> ItemMovementReportV9(
+                0 -> ExpiryReportV9(report.expiring, report.todayEpochDay, report.expiryAlertDays)
+                1 -> ExpiredReportV9(report.expired)
+                2 -> ItemMovementReportV9(
                     rows = movementRows,
                     month = selectedMovementMonth,
                     loading = movementLoading,
@@ -271,17 +246,18 @@ fun ReportsScreenV9(
                         }
                     }
                 )
-                5 -> MonthlySummaryReportV9Screen(
-                    month = selectedSummaryMonth,
+                3 -> MonthlySummaryAndProfitReportV9(
+                    month = selectedMonthlyReportMonth,
                     summary = monthlySummary,
-                    loading = summaryLoading,
-                    error = summaryError,
+                    profit = monthlyProfit,
+                    loading = monthlyReportLoading,
+                    error = monthlyReportError,
                     currencySymbol = currencySymbol,
-                    onPreviousMonth = { selectedSummaryMonthText = selectedSummaryMonth.minusMonths(1).toString() },
-                    onNextMonth = { selectedSummaryMonthText = selectedSummaryMonth.plusMonths(1).toString() },
-                    onCurrentMonth = { selectedSummaryMonthText = YearMonth.now(ZoneId.systemDefault()).toString() }
+                    onPreviousMonth = { selectedMonthlyReportMonthText = selectedMonthlyReportMonth.minusMonths(1).toString() },
+                    onNextMonth = { selectedMonthlyReportMonthText = selectedMonthlyReportMonth.plusMonths(1).toString() },
+                    onCurrentMonth = { selectedMonthlyReportMonthText = YearMonth.now(ZoneId.systemDefault()).toString() }
                 )
-                6 -> TopSellingItemsReportV9(
+                4 -> TopSellingItemsReportV9(
                     rows = topSellingRows,
                     month = selectedTopSellingMonth,
                     loading = topSellingLoading,
@@ -295,13 +271,6 @@ fun ReportsScreenV9(
                     onCurrentMonth = {
                         selectedTopSellingMonthText = YearMonth.now(ZoneId.systemDefault()).toString()
                     }
-                )
-                7 -> MonthlyProfitReportV9Screen(
-                    month=selectedProfitMonth, summary=monthlyProfit, loading=profitLoading,
-                    error=profitError, currencySymbol=currencySymbol,
-                    onPreviousMonth={selectedProfitMonthText=selectedProfitMonth.minusMonths(1).toString()},
-                    onNextMonth={selectedProfitMonthText=selectedProfitMonth.plusMonths(1).toString()},
-                    onCurrentMonth={selectedProfitMonthText=YearMonth.now(ZoneId.systemDefault()).toString()}
                 )
             }
         }
