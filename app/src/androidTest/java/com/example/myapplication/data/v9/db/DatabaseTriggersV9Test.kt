@@ -1865,6 +1865,46 @@ class DatabaseTriggersV9Test {
         )
     }
 
+    @Test
+    fun manualBatchAdjustmentPreservesLedgerAndAllowsCorrectedRemainingQuantity() {
+        val db = helper.createDatabase(testDb, 16)
+        try {
+            DatabaseTriggersV9.ensureTriggers(db)
+            val itemId = insertItem(db, "Manual batch adjustment item")
+            val batchId = insertOpeningBatch(
+                db, itemId, qtyReceived = 2, qtyRemaining = 2, costRemaining = 200
+            )
+            insertOpeningMovement(db, batchId, itemId, 2, 200)
+
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=3,costRemaining=300 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate,type,batchId,itemId,qtyDelta,costDelta,reason,note
+                ) VALUES(2,'BATCH_ADJUSTMENT',?,?,1,100,'MANUAL_BATCH_EDIT','increase')""",
+                arrayOf(batchId, itemId)
+            )
+            db.execSQL(
+                "UPDATE batches SET qtyRemaining=1,costRemaining=100 WHERE batchId=?",
+                arrayOf(batchId)
+            )
+            db.execSQL(
+                """INSERT INTO stock_movements(
+                    movementDate,type,batchId,itemId,qtyDelta,costDelta,reason,note
+                ) VALUES(3,'BATCH_ADJUSTMENT',?,?,-2,-200,'MANUAL_BATCH_EDIT','decrease')""",
+                arrayOf(batchId, itemId)
+            )
+
+            val result = DatabaseVerifierV9.verify(db)
+            assertTrue(result.errors.joinToString(), result.isValid)
+        } finally {
+            db.close()
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase(testDb)
+        }
+    }
+
     private fun insertOpeningBatch(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         itemId: Long,

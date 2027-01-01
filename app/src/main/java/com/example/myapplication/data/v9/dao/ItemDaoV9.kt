@@ -4,10 +4,14 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import com.example.myapplication.data.v9.entity.ItemEntity
+import com.example.myapplication.data.v9.entity.ItemChangeEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ItemDaoV9 {
+    @Insert
+    suspend fun insertChange(change: ItemChangeEntity): Long
+
     @Insert
     suspend fun insert(item: ItemEntity): Long
 

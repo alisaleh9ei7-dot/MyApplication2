@@ -30,15 +30,7 @@ object DatabaseTriggersV9 {
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_BALANCE_INVALID'); END""",
         """CREATE TRIGGER trg_v9_batches_balance_bounds BEFORE UPDATE ON batches
            WHEN NEW.qtyRemaining < 0 OR NEW.costRemaining < 0
-             OR NEW.qtyRemaining > NEW.qtyReceived
              OR (NEW.qtyRemaining = 0 AND NEW.costRemaining <> 0)
-             OR (EXISTS(SELECT 1 FROM stock_movements m WHERE m.batchId = OLD.batchId
-                        AND m.type IN ('OPENING','PURCHASE'))
-                 AND NEW.costRemaining > COALESCE((
-                     SELECT SUM(m.costDelta) FROM stock_movements m
-                     WHERE m.batchId = OLD.batchId AND m.type IN ('OPENING','PURCHASE')
-                       AND m.costDelta > 0
-                 ), 0))
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_BALANCE_INVALID'); END""",
         """CREATE TRIGGER trg_v9_batches_no_delete BEFORE DELETE ON batches
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_RECORD_DELETE_NOT_ALLOWED'); END""",
@@ -356,6 +348,18 @@ object DatabaseTriggersV9 {
                              AND b.source IN ('PURCHASE','OPENING'))
            )
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_STOCK_OUT_INVALID'); END""",
+        """CREATE TRIGGER trg_v9_batch_adjustment_validate BEFORE INSERT ON stock_movements
+           WHEN NEW.type = 'BATCH_ADJUSTMENT' AND (
+             NEW.batchId IS NULL OR NEW.qtyDelta = 0
+             OR NEW.reason <> 'MANUAL_BATCH_EDIT'
+             OR NEW.saleId IS NOT NULL OR NEW.allocId IS NOT NULL
+             OR NEW.invoiceRef IS NOT NULL OR NEW.reversesMovementId IS NOT NULL
+             OR NEW.customerReturnId IS NOT NULL OR NEW.purchaseCorrectionLineId IS NOT NULL
+             OR NOT EXISTS(SELECT 1 FROM batches b
+                           WHERE b.batchId = NEW.batchId AND b.itemId = NEW.itemId
+                             AND b.source IN ('PURCHASE','OPENING'))
+           )
+           BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_BATCH_ADJUSTMENT_INVALID'); END""",
         /** Each movement must exactly explain the batch balance already written in the same transaction. */
         """CREATE TRIGGER trg_v9_movement_matches_batch_delta BEFORE INSERT ON stock_movements
            WHEN NOT EXISTS(
@@ -389,9 +393,16 @@ object DatabaseTriggersV9 {
                   OR NEW.customerReturnId IS NOT NULL
                   OR NEW.purchaseCorrectionLineId IS NOT NULL
              ))
+             OR (NEW.type = 'BATCH_ADJUSTMENT' AND (
+                  NEW.reason <> 'MANUAL_BATCH_EDIT'
+                  OR NEW.saleId IS NOT NULL OR NEW.allocId IS NOT NULL
+                  OR NEW.invoiceRef IS NOT NULL OR NEW.reversesMovementId IS NOT NULL
+                  OR NEW.customerReturnId IS NOT NULL
+                  OR NEW.purchaseCorrectionLineId IS NOT NULL
+             ))
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_MOVEMENT_LINK_INVALID'); END""",
         """CREATE TRIGGER trg_v9_movement_type_pilot BEFORE INSERT ON stock_movements
-           WHEN NEW.type NOT IN ('OPENING','PURCHASE','SALE','SALE_CANCEL','STOCK_OUT')
+           WHEN NEW.type NOT IN ('OPENING','PURCHASE','SALE','SALE_CANCEL','STOCK_OUT','BATCH_ADJUSTMENT')
            BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_MOVEMENT_TYPE_UNSUPPORTED'); END""",
 
         // Generic item history is append-only; do not constrain it to a retired unit field.

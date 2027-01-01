@@ -48,7 +48,7 @@ object DatabaseVerifierV9 {
         check(
             "unsupported_movement_type",
             """SELECT COUNT(*) FROM stock_movements
-               WHERE type NOT IN ('OPENING','PURCHASE','SALE','SALE_CANCEL','STOCK_OUT')"""
+               WHERE type NOT IN ('OPENING','PURCHASE','SALE','SALE_CANCEL','STOCK_OUT','BATCH_ADJUSTMENT')"""
         )
         check(
             "unsupported_batch_source",
@@ -269,12 +269,13 @@ object DatabaseVerifierV9 {
         check(
             "batch_balance_bounds",
             """SELECT COUNT(*) FROM batches b
-               WHERE b.qtyReceived <= 0 OR b.qtyRemaining < 0 OR b.qtyRemaining > b.qtyReceived
+               WHERE b.qtyReceived <= 0 OR b.qtyRemaining < 0
                   OR b.costRemaining < 0
                   OR (b.qtyRemaining = 0 AND b.costRemaining <> 0)
                   OR b.costRemaining > COALESCE((
                     SELECT SUM(m.costDelta) FROM stock_movements m
-                    WHERE m.batchId = b.batchId AND m.type IN ('OPENING','PURCHASE')
+                    WHERE m.batchId = b.batchId
+                      AND m.type IN ('OPENING','PURCHASE','BATCH_ADJUSTMENT')
                       AND m.costDelta > 0
                   ), 0)"""
         )
@@ -355,6 +356,11 @@ object DatabaseVerifierV9 {
                         OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))
                   OR (m.type = 'STOCK_OUT' AND (
                         m.qtyDelta >= 0 OR m.costDelta > 0 OR m.reason IS NULL
+                        OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
+                        OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
+                        OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))
+                  OR (m.type = 'BATCH_ADJUSTMENT' AND (
+                        m.reason <> 'MANUAL_BATCH_EDIT'
                         OR m.saleId IS NOT NULL OR m.allocId IS NOT NULL
                         OR m.invoiceRef IS NOT NULL OR m.reversesMovementId IS NOT NULL
                         OR m.customerReturnId IS NOT NULL OR m.purchaseCorrectionLineId IS NOT NULL))"""

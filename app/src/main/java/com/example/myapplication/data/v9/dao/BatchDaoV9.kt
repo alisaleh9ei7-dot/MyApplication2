@@ -88,6 +88,23 @@ interface BatchDaoV9 {
     @Query("SELECT * FROM batches WHERE batchId = :batchId LIMIT 1")
     suspend fun getById(batchId: Long): BatchEntity?
 
+    @Query("""
+        UPDATE batches SET qtyRemaining = :newQtyRemaining, costRemaining = :newCostRemaining,
+            unitCost = :newUnitCost, salePrice = :newSalePrice, expiryDate = :newExpiryDate
+        WHERE batchId = :batchId AND qtyRemaining = :oldQtyRemaining
+            AND costRemaining = :oldCostRemaining
+    """)
+    suspend fun updateForManualEdit(
+        batchId: Long,
+        oldQtyRemaining: Long,
+        oldCostRemaining: Long,
+        newQtyRemaining: Long,
+        newCostRemaining: Long,
+        newUnitCost: Long,
+        newSalePrice: Long?,
+        newExpiryDate: Long?
+    ): Int
+
     @Query("""SELECT * FROM batches WHERE itemId = :itemId AND isSellable = 1 AND qtyRemaining > 0
         AND (expiryDate IS NULL OR expiryDate >= :todayEpochDay)
         ORDER BY (expiryDate IS NULL) ASC, expiryDate ASC, receivedAt ASC, batchId ASC""")
@@ -103,7 +120,6 @@ interface BatchDaoV9 {
     @Query("""UPDATE batches SET qtyRemaining = qtyRemaining + :qty,
         costRemaining = costRemaining + :costBack
         WHERE batchId = :batchId AND :qty > 0 AND :costBack >= 0
-        AND qtyRemaining <= qtyReceived - :qty
         AND qtyRemaining <= 9223372036854775807 - :qty
         AND costRemaining <= 9223372036854775807 - :costBack""")
     suspend fun restoreSale(batchId: Long, qty: Long, costBack: Long): Int
