@@ -56,14 +56,26 @@ class MainActivity : ComponentActivity() {
         )
 
         val themePreferences = getSharedPreferences("app_preferences", MODE_PRIVATE)
+        val savedHomeScreen = themePreferences.getString("home_screen", "dashboard")
+        val initialHomeScreen = savedHomeScreen?.takeIf {
+            it == "dashboard" || it == "items" || it == "sales"
+        } ?: "dashboard"
 
         setContent {
             var darkTheme by remember {
                 mutableStateOf(themePreferences.getBoolean("dark_theme", true))
             }
+            var selectedHomeScreen by remember {
+                mutableStateOf(initialHomeScreen)
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MyApplication2Theme(darkTheme = darkTheme) {
                     AppMainShell(
+                        homeScreen = selectedHomeScreen,
+                        onHomeScreenChange = { route ->
+                            selectedHomeScreen = route
+                            themePreferences.edit().putString("home_screen", route).apply()
+                        },
                         darkTheme = darkTheme,
                         onDarkThemeChange = { enabled ->
                             darkTheme = enabled
@@ -81,10 +93,12 @@ data class NavItem(val title: String, val icon: ImageVector, val route: String)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppMainShell(
+    homeScreen: String,
+    onHomeScreenChange: (String) -> Unit,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
 ) {
-    var currentScreen by remember { mutableStateOf("dashboard") }
+    var currentScreen by remember { mutableStateOf(homeScreen) }
     var itemsViewModel by remember { mutableStateOf<ItemsViewModel?>(null) }
     var v9Database by remember { mutableStateOf<PharmacyDatabaseV9?>(null) }
     var itemsLoadError by remember { mutableStateOf<String?>(null) }
@@ -491,12 +505,16 @@ fun AppMainShell(
                         when {
                             v9Database != null -> SettingsScreenV9(
                                 database = v9Database!!,
+                                homeScreen = homeScreen,
+                                onHomeScreenChange = onHomeScreenChange,
                                 isDarkTheme = darkTheme,
                                 onDarkThemeChange = onDarkThemeChange
                             )
                             itemsLoadError != null -> SettingsScreenV9(
                                 database = null,
                                 safeModeMessage = itemsLoadError,
+                                homeScreen = homeScreen,
+                                onHomeScreenChange = onHomeScreenChange,
                                 isDarkTheme = darkTheme,
                                 onDarkThemeChange = onDarkThemeChange
                             )
