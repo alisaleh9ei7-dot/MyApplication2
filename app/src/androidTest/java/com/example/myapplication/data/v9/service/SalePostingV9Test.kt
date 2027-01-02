@@ -162,9 +162,9 @@ class SalePostingV9Test {
         sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
             VALUES(2,?,1,'PURCHASE',2,1,1,0,120,120,0,?,1,200)""", arrayOf(itemId, now + 1))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
-            VALUES(?,'PURCHASE',1,?,1,60,'PUR-2')""", arrayOf(now, itemId))
+            VALUES(?,'PURCHASE',1,?,1,60,'PUR-1')""", arrayOf(now, itemId))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
-            VALUES(?,'PURCHASE',2,?,1,120,'PUR-2')""", arrayOf(now + 1, itemId))
+            VALUES(?,'PURCHASE',2,?,1,120,'PUR-1')""", arrayOf(now + 1, itemId))
         sql.execSQL(
             "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=? WHERE purchaseId=1",
             arrayOf(now + 2)
