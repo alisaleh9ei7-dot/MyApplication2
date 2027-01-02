@@ -53,7 +53,10 @@ data class MonthlySummaryReportV9(
 data class MonthlyProfitReportV9(
     val salesTotal: Long, val salesCount: Int,
     val cancellationsTotal: Long, val cancellationCount: Int,
-    val referenceCostOfSales: Long, val actualCostOfSales: Long,
+    val referenceCostOfSales: Long,
+    val basicPurchasePriceOfSales: Long,
+    val basicPurchasePriceMissingAllocationCount: Int,
+    val actualCostOfSales: Long,
     val writeOffLoss: Long, val expensesTotal: Long
 )
 
@@ -218,6 +221,21 @@ interface ReportDaoV9 {
             INNER JOIN sale_allocations a ON a.allocId=originalSale.allocId
             WHERE m.type IN ('SALE','SALE_CANCEL') AND m.movementDate>=:fromMillis AND m.movementDate<:toMillis),0)
             AS referenceCostOfSales,
+          COALESCE((SELECT SUM(CASE WHEN m.type='SALE' THEN a.basicPurchasePriceFrozen ELSE -a.basicPurchasePriceFrozen END)
+            FROM stock_movements m
+            INNER JOIN stock_movements originalSale ON originalSale.movementId=
+              CASE WHEN m.type='SALE' THEN m.movementId ELSE m.reversesMovementId END
+            INNER JOIN sale_allocations a ON a.allocId=originalSale.allocId
+            WHERE m.type IN ('SALE','SALE_CANCEL') AND m.movementDate>=:fromMillis AND m.movementDate<:toMillis),0)
+            AS basicPurchasePriceOfSales,
+          (SELECT COUNT(DISTINCT a.allocId)
+            FROM stock_movements m
+            INNER JOIN stock_movements originalSale ON originalSale.movementId=
+              CASE WHEN m.type='SALE' THEN m.movementId ELSE m.reversesMovementId END
+            INNER JOIN sale_allocations a ON a.allocId=originalSale.allocId
+            WHERE m.type IN ('SALE','SALE_CANCEL') AND m.movementDate>=:fromMillis AND m.movementDate<:toMillis
+              AND a.basicPurchasePriceFrozen IS NULL)
+            AS basicPurchasePriceMissingAllocationCount,
           COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type IN ('SALE','SALE_CANCEL')
             AND movementDate>=:fromMillis AND movementDate<:toMillis),0) AS actualCostOfSales,
           COALESCE((SELECT SUM(-costDelta) FROM stock_movements WHERE type='STOCK_OUT'

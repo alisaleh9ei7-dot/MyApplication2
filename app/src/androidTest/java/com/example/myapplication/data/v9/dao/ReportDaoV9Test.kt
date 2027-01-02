@@ -323,6 +323,75 @@ class ReportDaoV9Test {
         assertEquals(100L, result.expensesTotal)
         assertEquals(2, result.expensesCount)
     }
+    @Test
+    fun unknownBasicPriceAllocationIsCountedOnceAcrossSaleAndCancellationMovements() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            context,
+            PharmacyDatabaseV9::class.java
+        ).allowMainThreadQueries().build().also { database = it }
+        val itemId = db.itemDao().insert(ItemEntity(tradeName = "صنف بلا سعر أساسي", createdAt = 1L))
+        val batchId = db.batchDao().insert(
+            BatchEntity(
+                itemId = itemId,
+                source = BatchSource.OPENING,
+                qtyReceived = 1L,
+                qtyRemaining = 0L,
+                costRemaining = 0L,
+                receivedAt = 1L
+            )
+        )
+        val saleId = db.salesDao().insertInvoice(
+            SalesInvoiceEntity(
+                displayNo = "INV-UNKNOWN",
+                status = SaleStatus.CANCELLED,
+                confirmedAt = 1_500L,
+                cancelledAt = 2_500L,
+                grossTotal = 100L,
+                netTotal = 100L,
+                cartUuid = "unknown-basic-price"
+            )
+        )
+        val lineId = db.salesDao().insertLine(
+            SalesLineEntity(
+                saleId = saleId,
+                itemId = itemId,
+                unitType = UnitType.BOX,
+                qty = 1L,
+                stripsPerBoxFrozen = 1,
+                baseQty = 1L,
+                unitPrice = 100L,
+                lineTotal = 100L
+            )
+        )
+        val allocationId = db.salesDao().insertAllocation(
+            SaleAllocationEntity(
+                lineId = lineId,
+                batchId = batchId,
+                qtyBase = 1L,
+                revenueFrozen = 100L,
+                costFrozen = 50L,
+                basicPurchasePriceFrozen = null
+            )
+        )
+        db.openHelper.writableDatabase.execSQL(
+            """INSERT INTO stock_movements(
+                movementId,movementDate,type,batchId,itemId,qtyDelta,costDelta,
+                invoiceRef,saleId,allocId,reversesMovementId,reason
+            ) VALUES
+                (1,1500,'SALE',?,?,-1,-50,'INV-UNKNOWN',?,?,NULL,NULL),
+                (2,2000,'SALE_CANCEL',?,?,1,50,'INV-UNKNOWN',?,NULL,1,NULL)""",
+            arrayOf(batchId,itemId,saleId,allocationId,batchId,itemId,saleId)
+        )
+
+        val result = db.reportDao().monthlyProfitSummary(1_000L, 3_000L)
+
+        assertEquals(100L, result.salesTotal)
+        assertEquals(100L, result.cancellationsTotal)
+        assertEquals(0L, result.basicPurchasePriceOfSales)
+        assertEquals(1, result.basicPurchasePriceMissingAllocationCount)
+        assertEquals(0L, result.actualCostOfSales)
+    }
+
     private suspend fun insertMovementSale(
         db: PharmacyDatabaseV9,
         displayNo: String,

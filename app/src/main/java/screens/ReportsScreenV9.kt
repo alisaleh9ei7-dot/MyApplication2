@@ -298,11 +298,13 @@ private fun MonthlySummaryAndProfitReportV9(
     val netSales = remember(profit) {
         profit?.let { BigInteger.valueOf(it.salesTotal).subtract(BigInteger.valueOf(it.cancellationsTotal)) } ?: BigInteger.ZERO
     }
-    val referenceCost = BigInteger.valueOf(profit?.referenceCostOfSales ?: 0L)
+    val basicPurchasePrice = BigInteger.valueOf(profit?.basicPurchasePriceOfSales ?: 0L)
     val actualCost = BigInteger.valueOf(profit?.actualCostOfSales ?: 0L)
-    val basicProfit = netSales.subtract(referenceCost)
-    val promotionEffect = referenceCost.subtract(actualCost)
-    val finalProfit = netSales.subtract(actualCost)
+    val basicPriceMissingCount = profit?.basicPurchasePriceMissingAllocationCount ?: 0
+    val basicPriceSplitComplete = basicPriceMissingCount == 0
+    val basicSalesProfit = netSales.subtract(basicPurchasePrice)
+    val bonusProfit = basicPurchasePrice.subtract(actualCost)
+    val actualProfit = netSales.subtract(actualCost)
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -338,17 +340,24 @@ private fun MonthlySummaryAndProfitReportV9(
                     ReportCardV9 {
                         Text("الأرباح الشهرية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text("صافي المبيعات: ${money(netSales)}")
-                        Text("الربح النهائي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(money(finalProfit), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("إجمالي الربح الفعلي", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(money(actualProfit), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("تفاصيل حساب الربح", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("المبيعات المؤكدة: ${money(BigInteger.valueOf(profit.salesTotal))}")
                         Text("عدد الفواتير: ${profit.salesCount}", style = MaterialTheme.typography.bodySmall)
                         Text("إلغاءات الفواتير: ${money(BigInteger.valueOf(profit.cancellationsTotal))}")
                         Text("عدد الإلغاءات: ${profit.cancellationCount}", style = MaterialTheme.typography.bodySmall)
-                        Text("تكلفة المبيعات المرجعية: ${money(referenceCost)}")
-                        Text("الربح الأساسي: ${money(basicProfit)}", fontWeight = FontWeight.SemiBold)
-                        Text("أثر العرض المحقق: ${money(promotionEffect)}")
+                        Text("سعر الشراء الأساسي المجمد: ${if (basicPriceSplitComplete) money(basicPurchasePrice) else "غير مكتمل"}")
+                        Text("ربح البيع الأساسي: ${if (basicPriceSplitComplete) money(basicSalesProfit) else "غير مكتمل"}", fontWeight = FontWeight.SemiBold)
+                        Text("ربح العروض والبونص: ${if (basicPriceSplitComplete) money(bonusProfit) else "غير مكتمل"}")
+                        if (!basicPriceSplitComplete) {
+                            Text(
+                                "تعذر فصل الربح الأساسي وربح البونص لوجود ${basicPriceMissingCount} تخصيص بيع بلا سعر شراء أساسي محفوظ.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text("التكلفة الفعلية للمبيعات: ${money(actualCost)}")
                         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("بنود مستقلة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
