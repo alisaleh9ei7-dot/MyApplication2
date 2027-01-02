@@ -152,31 +152,31 @@ class SalePostingV9Test {
         val sql = database.openHelper.writableDatabase
         sql.execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Two batch supplier',1,?)", arrayOf(now))
         sql.execSQL("""INSERT INTO purchase_invoices(purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt)
-            VALUES(1,1,'DRAFT',?,0,180,'two-batch-purchase',?,NULL)""", arrayOf(now, now))
+            VALUES(1,1,'DRAFT',?,0,300,'two-batch-purchase',?,NULL)""", arrayOf(now, now))
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
-            VALUES(1,1,?,1,1,0,60,0,0,1,0,100,60,0)""", arrayOf(itemId))
+            VALUES(1,1,?,1,1,1,100,0,0,1,1,100,50,0)""", arrayOf(itemId))
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
-            VALUES(2,1,?,1,1,0,120,0,0,1,0,200,120,0)""", arrayOf(itemId))
+            VALUES(2,1,?,1,1,1,200,0,0,1,1,200,100,0)""", arrayOf(itemId))
         sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
-            VALUES(1,?,1,'PURCHASE',1,1,1,0,60,60,0,?,1,100)""", arrayOf(itemId, now))
+            VALUES(1,?,1,'PURCHASE',1,2,2,0,100,50,0,?,1,100)""", arrayOf(itemId, now))
         sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
-            VALUES(2,?,1,'PURCHASE',2,1,1,0,120,120,0,?,1,200)""", arrayOf(itemId, now + 1))
+            VALUES(2,?,1,'PURCHASE',2,2,2,0,200,100,0,?,1,200)""", arrayOf(itemId, now + 1))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
-            VALUES(?,'PURCHASE',1,?,1,60,'PUR-1')""", arrayOf(now, itemId))
+            VALUES(?,'PURCHASE',1,?,2,100,'PUR-1')""", arrayOf(now, itemId))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
-            VALUES(?,'PURCHASE',2,?,1,120,'PUR-1')""", arrayOf(now + 1, itemId))
+            VALUES(?,'PURCHASE',2,?,2,200,'PUR-1')""", arrayOf(now + 1, itemId))
         sql.execSQL(
             "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=? WHERE purchaseId=1",
             arrayOf(now + 2)
         )
 
-        val saleId = insertPendingSale(database, itemId, "INV-TWO-BATCH", "cart-two-batch", 2, 300L, UnitType.BOX)
+        val saleId = insertPendingSale(database, itemId, "INV-TWO-BATCH", "cart-two-batch", 3, 300L, UnitType.BOX)
         val result = SaleServiceV9(database, FixedAppClock(now + 2, TimeZone.getTimeZone("UTC")))
             .confirmPendingSale(saleId)
         assertTrue(result is SaleConfirmationResultV9.Confirmed)
 
         sql.query(
-            """SELECT a.batchId, a.costFrozen, a.basicPurchasePriceFrozen
+            """SELECT a.batchId, a.qtyBase, a.costFrozen, a.basicPurchasePriceFrozen
                FROM sale_allocations a
                INNER JOIN sales_lines l ON l.lineId = a.lineId
                WHERE l.saleId = ? ORDER BY a.batchId""",
@@ -184,12 +184,14 @@ class SalePostingV9Test {
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals(1L, cursor.getLong(0))
-            assertEquals(60L, cursor.getLong(1))
+            assertEquals(2L, cursor.getLong(1))
             assertEquals(100L, cursor.getLong(2))
+            assertEquals(200L, cursor.getLong(3))
             assertTrue(cursor.moveToNext())
             assertEquals(2L, cursor.getLong(0))
-            assertEquals(120L, cursor.getLong(1))
-            assertEquals(200L, cursor.getLong(2))
+            assertEquals(1L, cursor.getLong(1))
+            assertEquals(100L, cursor.getLong(2))
+            assertEquals(200L, cursor.getLong(3))
             assertTrue(!cursor.moveToNext())
         }
     }
