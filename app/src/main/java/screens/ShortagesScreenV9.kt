@@ -673,7 +673,34 @@ private fun sharePurchaseOrderPdfV9(
     try {
         startPage(firstPage = true)
 
-        lines.forEachIndexed { index, line ->
+        fun drawCompanyHeader(companyName: String) {
+            val canvas = page!!.canvas
+            val headerHeight = 25f
+            val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cream }
+            val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = brown
+                strokeWidth = 2.5f
+            }
+            canvas.drawRoundRect(margin, y, pageWidth - margin, y + headerHeight, 5f, 5f, background)
+            canvas.drawLine(pageWidth - margin - 3f, y + 5f, pageWidth - margin - 3f, y + headerHeight - 5f, accent)
+            drawCell(
+                canvas,
+                companyName,
+                margin + 7f,
+                y,
+                tableWidth - 14f,
+                headerHeight,
+                pharmacyPaint
+            )
+            y += headerHeight
+        }
+
+        val sortedLines = lines.sortedWith(
+            compareBy<PurchaseOrderLineV9> { it.company.trim().lowercase(Locale.ROOT) }
+                .thenBy { it.tradeName.trim().lowercase(Locale.ROOT) }
+        )
+
+        sortedLines.forEachIndexed { index, line ->
             val quantity = line.quantity() ?: error("كمية غير صالحة في الطلبية.")
             val price = line.unitPrice() ?: error("سعر شراء غير صالح في الطلبية.")
             val lineTotal = line.total() ?: error("تعذر حساب إجمالي البند.")
@@ -681,26 +708,33 @@ private fun sharePurchaseOrderPdfV9(
                 "إجمالي أحد الأصناف يتجاوز الحد المسموح."
             }
 
+            val companyKey = line.company.trim().lowercase(Locale.ROOT)
+            val companyName = line.company.trim().ifBlank { "شركة غير محددة" }
+            val isNewCompany = index == 0 ||
+                sortedLines[index - 1].company.trim().lowercase(Locale.ROOT) != companyKey
+
             val values = listOf(
                 formatCurrencyV9(lineTotal.toLong(), currencySymbol),
                 formatCurrencyV9(price, currencySymbol),
                 "$quantity علبة",
-                buildString {
-                    append(line.tradeName)
-                    if (line.company.isNotBlank()) append("\n${line.company}")
-                },
+                line.tradeName,
                 (index + 1).toString()
             )
             val layouts = values.mapIndexed { column, value ->
                 makeLayout(value, bodyPaint, (columnWidths[column] - cellPadding * 2).toInt())
             }
             val rowHeight = (layouts.maxOfOrNull { it.height } ?: 0).toFloat() + rowPadding * 2
+            val companyHeaderHeight = if (isNewCompany) 25f else 0f
             val availableBottom = pageHeight - 43f
 
-            if (y + rowHeight > availableBottom) {
+            if (y + companyHeaderHeight + rowHeight > availableBottom) {
                 drawFooter()
                 document.finishPage(page!!)
                 startPage(firstPage = false)
+                // Repeat the company heading when its rows continue on a new page.
+                drawCompanyHeader(companyName)
+            } else if (isNewCompany) {
+                drawCompanyHeader(companyName)
             }
 
             val canvas = page!!.canvas
