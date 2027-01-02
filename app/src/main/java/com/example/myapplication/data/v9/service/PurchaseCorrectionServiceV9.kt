@@ -155,7 +155,8 @@ class PurchaseCorrectionServiceV9(
                         qtyRemaining = plan.batch.qtyRemaining,
                         costRemaining = plan.batch.costRemaining,
                         unitCost = plan.batch.unitCost,
-                        lastMovementId = plan.lastMovementId
+                        lastMovementId = plan.lastMovementId,
+                        basicPurchasePrice = plan.batch.basicPurchasePrice
                     ) != 1
                 ) error("PHARMACY_V9:E_PURCHASE_CORRECTION_PREVIEW_SNAPSHOT_FAILED")
             }
@@ -225,10 +226,12 @@ class PurchaseCorrectionServiceV9(
                         expectedQtyRemaining = batch.qtyRemaining,
                         expectedCostRemaining = batch.costRemaining,
                         expectedUnitCost = batch.unitCost,
+                        expectedBasicPurchasePrice = batch.basicPurchasePrice,
                         newQtyReceived = newQtyReceived,
                         newQtyRemaining = calc.newQtyRemaining,
                         newCostRemaining = newCostRemaining,
-                        newUnitCost = calc.correctedUnitCost
+                        newUnitCost = calc.correctedUnitCost,
+                        newBasicPurchasePrice = plan.line.correctedUnitPurchasePrice
                     ) != 1
                 ) error("PHARMACY_V9:E_PURCHASE_CORRECTION_BATCH_UPDATE_FAILED")
 
@@ -280,7 +283,7 @@ class PurchaseCorrectionServiceV9(
     private fun PurchaseCorrectionLineEntity.hasFullPreviewSnapshot(): Boolean =
         previewQtyReceived != null && previewQtyRemaining != null &&
             previewCostRemaining != null && previewUnitCost != null &&
-            previewLastMovementId != null
+            previewLastMovementId != null && previewBasicPurchasePriceCaptured
 
     private fun matchesStoredPreview(line: PurchaseCorrectionLineEntity, plan: PlannedLine): Boolean {
         val batch = plan.batch
@@ -290,6 +293,8 @@ class PurchaseCorrectionServiceV9(
             line.previewCostRemaining == batch.costRemaining &&
             line.previewUnitCost == batch.unitCost &&
             line.previewLastMovementId == plan.lastMovementId &&
+            line.previewBasicPurchasePriceCaptured &&
+            line.previewBasicPurchasePrice == batch.basicPurchasePrice &&
             line.correctedLineTotal == plan.correctedLineTotal &&
             line.correctedUnitCost == calc.correctedUnitCost &&
             line.qtyDeltaBase == calc.qtyDeltaBase &&

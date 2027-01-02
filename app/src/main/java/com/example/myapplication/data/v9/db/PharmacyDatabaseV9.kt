@@ -38,7 +38,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 17,
+    version = 18,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -257,6 +257,22 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+        /**
+         * Schema 18 snapshots the nullable basic purchase price during purchase-correction preview.
+         * Old draft previews are invalidated because they did not capture this new input.
+         */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewBasicPurchasePrice INTEGER")
+                database.execSQL("ALTER TABLE purchase_correction_lines ADD COLUMN previewBasicPurchasePriceCaptured INTEGER NOT NULL DEFAULT 0")
+                database.execSQL(
+                    """UPDATE purchase_corrections
+                       SET previewedAt = NULL
+                       WHERE status = 'DRAFT' AND previewedAt IS NOT NULL"""
+                )
+            }
+        }
+
         private const val MARKER_NAME = "pharmacy_v9.ok"
 
         @Volatile
@@ -344,13 +360,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
                 .addCallback(callback)
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 17 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 17")
+                if (opened.version != 18 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 18")
                 }
                 return opened.version
             } catch (failure: Throwable) {
@@ -442,6 +458,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                         DatabasePreflightV9.isEmptySchema13(databaseFile) -> 13
                         DatabasePreflightV9.isEmptySchema14(databaseFile) -> 14
                         DatabasePreflightV9.isEmptySchema15(databaseFile) -> 15
+                        DatabasePreflightV9.isEmptySchema18(databaseFile) -> 18
                         DatabasePreflightV9.isEmptySchema17(databaseFile) -> 17
                         DatabasePreflightV9.isEmptySchema16(databaseFile) -> 16
                         else -> null
@@ -561,7 +578,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
 
         private fun hasKnownMarker(marker: File): Boolean = try {
             marker.isFile && marker.readText(StandardCharsets.UTF_8).trim() in
-                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim(), markerContent(15).trim(), markerContent(16).trim())
+                setOf(markerContent(11).trim(), markerContent(12).trim(), markerContent(13).trim(), markerContent(14).trim(), markerContent(15).trim(), markerContent(16).trim(), markerContent(17).trim(), markerContent(18).trim())
         } catch (_: Exception) {
             false
         }

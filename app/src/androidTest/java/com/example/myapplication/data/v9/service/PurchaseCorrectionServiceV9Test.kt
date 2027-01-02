@@ -201,6 +201,47 @@ class PurchaseCorrectionServiceV9Test {
         }
     }
 
+    @Test
+    fun basicPurchasePriceChangeAfterPreviewInvalidatesAndCorrectionUpdatesBatchPrice() = runBlocking {
+        val setup = setUpSoldPurchase()
+        val service = PurchaseCorrectionServiceV9(setup.database, clock)
+        val correctionId = insertDraftCorrection(
+            setup,
+            correctedPaidBoxes = 3,
+            correctedUnitPurchasePrice = 1_600L
+        )
+
+        assertTrue(service.previewCorrection(correctionId) is PurchaseCorrectionPreviewResultV9.Ready)
+        assertEquals(1_500L, setup.database.batchDao().getById(setup.batchId)!!.basicPurchasePrice)
+
+        val beforeEdit = setup.database.batchDao().getById(setup.batchId)!!
+        val edit = BatchEditServiceV9(setup.database, FixedAppClock(t0 + 150_000L)).update(
+            batchId = setup.batchId,
+            expiryDate = beforeEdit.expiryDate,
+            unitCost = beforeEdit.unitCost,
+            salePrice = beforeEdit.salePrice,
+            qtyRemaining = beforeEdit.qtyRemaining,
+            basicPurchasePrice = 1_550L
+        )
+        assertTrue(edit is BatchEditResultV9.Saved)
+        assertEquals(1_550L, setup.database.batchDao().getById(setup.batchId)!!.basicPurchasePrice)
+
+        assertEquals(PurchaseCorrectionConfirmResultV9.StalePreview, service.confirmCorrection(correctionId))
+        setup.database.openHelper.writableDatabase.query(
+            "SELECT previewedAt FROM purchase_corrections WHERE correctionId = $correctionId"
+        ).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.isNull(0))
+        }
+
+        assertTrue(service.previewCorrection(correctionId) is PurchaseCorrectionPreviewResultV9.Ready)
+        assertTrue(service.confirmCorrection(correctionId) is PurchaseCorrectionConfirmResultV9.Confirmed)
+        val correctedBatch = setup.database.batchDao().getById(setup.batchId)!!
+        assertEquals(1_600L, correctedBatch.basicPurchasePrice)
+        assertEquals(3_200L, correctedBatch.costRemaining)
+        assertEquals(400L, correctedBatch.unitCost)
+    }
+
     // ---------------------------------------------------------------------------------------
 
     private class Setup(
@@ -282,7 +323,11 @@ class PurchaseCorrectionServiceV9Test {
         )
     }
 
-    private suspend fun insertDraftCorrection(setup: Setup, correctedPaidBoxes: Long): Long {
+    private suspend fun insertDraftCorrection(
+        setup: Setup,
+        correctedPaidBoxes: Long,
+        correctedUnitPurchasePrice: Long = 1_500L
+    ): Long {
         val dao = setup.database.purchaseCorrectionDao()
         val correctionId = dao.insertCorrection(
             PurchaseCorrectionEntity(
@@ -306,9 +351,9 @@ class PurchaseCorrectionServiceV9Test {
                 previousFreeBoxes = 1,
                 correctedFreeBoxes = 1,
                 previousUnitPurchasePrice = 1_500,
-                correctedUnitPurchasePrice = 1_500,
+                correctedUnitPurchasePrice = correctedUnitPurchasePrice,
                 previousLineTotal = 3_000,
-                correctedLineTotal = correctedPaidBoxes * 1_500,
+                correctedLineTotal = correctedPaidBoxes * correctedUnitPurchasePrice,
                 previousUnitCost = 333,
                 correctedUnitCost = 0,
                 qtyDeltaBase = 0,

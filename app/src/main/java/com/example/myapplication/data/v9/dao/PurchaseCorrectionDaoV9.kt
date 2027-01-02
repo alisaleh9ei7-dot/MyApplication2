@@ -77,7 +77,9 @@ interface PurchaseCorrectionDaoV9 {
             previewQtyRemaining = :qtyRemaining,
             previewCostRemaining = :costRemaining,
             previewUnitCost = :unitCost,
-            previewLastMovementId = :lastMovementId
+            previewLastMovementId = :lastMovementId,
+            previewBasicPurchasePrice = :basicPurchasePrice,
+            previewBasicPurchasePriceCaptured = 1
         WHERE correctionLineId = :correctionLineId
           AND correctionId = :correctionId
           AND EXISTS (
@@ -95,7 +97,8 @@ interface PurchaseCorrectionDaoV9 {
         qtyRemaining: Long,
         costRemaining: Long,
         unitCost: Long,
-        lastMovementId: Long
+        lastMovementId: Long,
+        basicPurchasePrice: Long?
     ): Int
 
     @Query("""
@@ -119,6 +122,7 @@ interface PurchaseCorrectionDaoV9 {
                     OR previewCostRemaining IS NULL
                     OR previewUnitCost IS NULL
                     OR previewLastMovementId IS NULL
+                    OR previewBasicPurchasePriceCaptured = 0
                 )
           )
     """)
@@ -143,7 +147,9 @@ interface PurchaseCorrectionDaoV9 {
             previewQtyRemaining = NULL,
             previewCostRemaining = NULL,
             previewUnitCost = NULL,
-            previewLastMovementId = NULL
+            previewLastMovementId = NULL,
+            previewBasicPurchasePrice = NULL,
+            previewBasicPurchasePriceCaptured = 0
         WHERE correctionLineId = :correctionLineId
           AND correctionId = :correctionId
           AND EXISTS (
@@ -259,12 +265,14 @@ interface PurchaseCorrectionDaoV9 {
         SET qtyReceived = :newQtyReceived,
             qtyRemaining = :newQtyRemaining,
             costRemaining = :newCostRemaining,
-            unitCost = :newUnitCost
+            unitCost = :newUnitCost,
+            basicPurchasePrice = :newBasicPurchasePrice
         WHERE batchId = :batchId
           AND qtyReceived = :expectedQtyReceived
           AND qtyRemaining = :expectedQtyRemaining
           AND costRemaining = :expectedCostRemaining
           AND unitCost = :expectedUnitCost
+          AND basicPurchasePrice IS :expectedBasicPurchasePrice
     """)
     suspend fun updateBatchAfterCorrection(
         batchId: Long,
@@ -272,10 +280,12 @@ interface PurchaseCorrectionDaoV9 {
         expectedQtyRemaining: Long,
         expectedCostRemaining: Long,
         expectedUnitCost: Long,
+        expectedBasicPurchasePrice: Long?,
         newQtyReceived: Long,
         newQtyRemaining: Long,
         newCostRemaining: Long,
-        newUnitCost: Long
+        newUnitCost: Long,
+        newBasicPurchasePrice: Long
     ): Int
 
     /** Final header transition; ledgerMark is captured by the service immediately beforehand. */

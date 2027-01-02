@@ -15,6 +15,7 @@ sealed interface BatchEditResultV9 {
     data object ItemNotFound : BatchEditResultV9
     data object ExpiryRequired : BatchEditResultV9
     data object InvalidUnitCost : BatchEditResultV9
+    data object InvalidBasicPurchasePrice : BatchEditResultV9
     data object InvalidSalePrice : BatchEditResultV9
     data object InvalidQuantity : BatchEditResultV9
     data object InvalidBalance : BatchEditResultV9
@@ -31,9 +32,13 @@ class BatchEditServiceV9(
         expiryDate: Long?,
         unitCost: Long,
         salePrice: Long?,
-        qtyRemaining: Long
+        qtyRemaining: Long,
+        basicPurchasePrice: Long?
     ): BatchEditResultV9 = database.withReadyTransaction {
         if (unitCost < 0L) return@withReadyTransaction BatchEditResultV9.InvalidUnitCost
+        if (basicPurchasePrice != null && basicPurchasePrice < 0L) {
+            return@withReadyTransaction BatchEditResultV9.InvalidBasicPurchasePrice
+        }
         if (salePrice != null && salePrice <= 0L) return@withReadyTransaction BatchEditResultV9.InvalidSalePrice
         if (qtyRemaining < 0L) return@withReadyTransaction BatchEditResultV9.InvalidQuantity
 
@@ -80,18 +85,21 @@ class BatchEditServiceV9(
 
         val changed = batch.expiryDate != expiryDate ||
             batch.unitCost != unitCost || batch.salePrice != salePrice ||
-            batch.qtyRemaining != qtyRemaining
+            batch.qtyRemaining != qtyRemaining ||
+            batch.basicPurchasePrice != basicPurchasePrice
         if (!changed) return@withReadyTransaction BatchEditResultV9.Saved(null)
 
         if (database.batchDao().updateForManualEdit(
                 batchId = batchId,
                 oldQtyRemaining = batch.qtyRemaining,
                 oldCostRemaining = batch.costRemaining,
+                oldBasicPurchasePrice = batch.basicPurchasePrice,
                 newQtyRemaining = qtyRemaining,
                 newCostRemaining = newCostRemaining,
                 newUnitCost = unitCost,
                 newSalePrice = salePrice,
-                newExpiryDate = expiryDate
+                newExpiryDate = expiryDate,
+                newBasicPurchasePrice = basicPurchasePrice
             ) != 1
         ) return@withReadyTransaction BatchEditResultV9.StaleBatch
 
@@ -127,6 +135,7 @@ class BatchEditServiceV9(
         audit("unitCost", batch.unitCost, unitCost)
         audit("salePrice", batch.salePrice, salePrice)
         audit("qtyRemaining", batch.qtyRemaining, qtyRemaining)
+        audit("basicPurchasePrice", batch.basicPurchasePrice, basicPurchasePrice)
 
         BatchEditResultV9.Saved(movementId)
     }

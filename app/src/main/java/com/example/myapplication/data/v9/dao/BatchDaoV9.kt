@@ -28,6 +28,7 @@ data class InventoryBatchDetailRowV9(
     val qtySupplierReturned: Long,
     val costRemaining: Long,
     val unitCost: Long,
+    val basicPurchasePrice: Long?,
     val costIsEstimated: Boolean,
     val salePrice: Long?,
     val expiryDate: Long?,
@@ -68,7 +69,8 @@ interface BatchDaoV9 {
         SELECT b.batchId AS batchId, b.itemId AS itemId, b.source AS source,
             b.qtyReceived AS qtyReceived, b.qtyRemaining AS qtyRemaining,
             b.qtySupplierReturned AS qtySupplierReturned, b.costRemaining AS costRemaining,
-            b.unitCost AS unitCost, b.costIsEstimated AS costIsEstimated,
+            b.unitCost AS unitCost, b.basicPurchasePrice AS basicPurchasePrice,
+            b.costIsEstimated AS costIsEstimated,
             b.salePrice AS salePrice, b.expiryDate AS expiryDate,
             b.receivedAt AS receivedAt, b.isSellable AS isSellable,
             pi.supplierInvoiceNo AS supplierInvoiceNo, pi.invoiceDate AS invoiceDate,
@@ -90,19 +92,23 @@ interface BatchDaoV9 {
 
     @Query("""
         UPDATE batches SET qtyRemaining = :newQtyRemaining, costRemaining = :newCostRemaining,
-            unitCost = :newUnitCost, salePrice = :newSalePrice, expiryDate = :newExpiryDate
+            unitCost = :newUnitCost, salePrice = :newSalePrice, expiryDate = :newExpiryDate,
+            basicPurchasePrice = :newBasicPurchasePrice
         WHERE batchId = :batchId AND qtyRemaining = :oldQtyRemaining
             AND costRemaining = :oldCostRemaining
+            AND basicPurchasePrice IS :oldBasicPurchasePrice
     """)
     suspend fun updateForManualEdit(
         batchId: Long,
         oldQtyRemaining: Long,
         oldCostRemaining: Long,
+        oldBasicPurchasePrice: Long?,
         newQtyRemaining: Long,
         newCostRemaining: Long,
         newUnitCost: Long,
         newSalePrice: Long?,
-        newExpiryDate: Long?
+        newExpiryDate: Long?,
+        newBasicPurchasePrice: Long?
     ): Int
 
     @Query("""SELECT * FROM batches WHERE itemId = :itemId AND isSellable = 1 AND qtyRemaining > 0

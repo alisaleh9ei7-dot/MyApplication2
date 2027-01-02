@@ -371,7 +371,9 @@ data class PurchaseCorrectionLineEntity(
     val previewQtyRemaining: Long? = null,
     val previewCostRemaining: Long? = null,
     val previewUnitCost: Long? = null,
-    val previewLastMovementId: Long? = null
+    val previewLastMovementId: Long? = null,
+    val previewBasicPurchasePrice: Long? = null,
+    @ColumnInfo(defaultValue = "0") val previewBasicPurchasePriceCaptured: Boolean = false
 )
 
 @Entity(

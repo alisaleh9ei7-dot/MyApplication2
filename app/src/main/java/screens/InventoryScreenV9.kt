@@ -144,6 +144,7 @@ fun InventoryScreenV9(
     var showBatchEditor by rememberSaveable { mutableStateOf(false) }
     var batchExpiryInput by rememberSaveable { mutableStateOf("") }
     var batchUnitCostInput by rememberSaveable { mutableStateOf("") }
+    var batchBasicPurchasePriceInput by rememberSaveable { mutableStateOf("") }
     var batchSalePriceInput by rememberSaveable { mutableStateOf("") }
     var batchQtyInput by rememberSaveable { mutableStateOf("") }
     var batchEditorFeedback by remember { mutableStateOf<String?>(null) }
@@ -153,6 +154,7 @@ fun InventoryScreenV9(
         editingBatch = batch
         batchExpiryInput = batch.expiryDate?.let { ExpiryDatePolicy.formatEpochDay(it) } ?: ""
         batchUnitCostInput = batch.unitCost.toString()
+        batchBasicPurchasePriceInput = batch.basicPurchasePrice?.toString() ?: ""
         batchSalePriceInput = batch.salePrice?.toString() ?: ""
         batchQtyInput = batch.qtyRemaining.toString()
         batchEditorFeedback = null
@@ -840,8 +842,8 @@ fun InventoryScreenV9(
                                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                                     ) {
                                                                         InfoTileV9(
-                                                                            "سعر الشراء المرجعي",
-                                                                            batch.unitPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "-"
+                                                                            "سعر الشراء الأساسي",
+                                                                            batch.basicPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير معروف"
                                                                         )
                                                                         InfoTileV9(
                                                                             if (batch.costIsEstimated) "سعر الصافي • تقديري" else "سعر الصافي",
@@ -849,11 +851,19 @@ fun InventoryScreenV9(
                                                                         )
                                                                     }
                                                                 } else {
-                                                                    InfoTileV9(
-                                                                        if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
-                                                                        formatCurrencyV9(batch.unitCost, currencySymbol),
-                                                                        Modifier.weight(1f)
-                                                                    )
+                                                                    Column(
+                                                                        modifier = Modifier.weight(1f),
+                                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                                    ) {
+                                                                        InfoTileV9(
+                                                                            "سعر الشراء الأساسي",
+                                                                            batch.basicPurchasePrice?.let { formatCurrencyV9(it, currencySymbol) } ?: "غير معروف"
+                                                                        )
+                                                                        InfoTileV9(
+                                                                            if (batch.costIsEstimated) "تكلفة العلبة • تقديرية" else "تكلفة العلبة",
+                                                                            formatCurrencyV9(batch.unitCost, currencySymbol)
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                             if (batch.source == "PURCHASE") {
@@ -930,6 +940,13 @@ fun InventoryScreenV9(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                     OutlinedTextField(
+                        value = batchBasicPurchasePriceInput,
+                        onValueChange = { batchBasicPurchasePriceInput = it.filter(Char::isDigit).take(12) },
+                        label = { Text("سعر الشراء الأساسي للعلبة (اتركه فارغاً إذا كان غير معروف)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    OutlinedTextField(
                         value = batchSalePriceInput,
                         onValueChange = { batchSalePriceInput = it.filter(Char::isDigit).take(12) },
                         label = { Text("سعر البيع للوحدة (اتركه فارغاً لاستخدام سعر الصنف)") },
@@ -948,6 +965,11 @@ fun InventoryScreenV9(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        "تعديل سعر الشراء الأساسي يؤثر على الدفعة والمبيعات المستقبلية فقط، ولا يغير تكلفة المخزون الفعلية أو أسعار المبيعات السابقة المجمدة.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     batchEditorFeedback?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -959,6 +981,7 @@ fun InventoryScreenV9(
                     val expiry = if (batchExpiryInput.isBlank()) null
                         else ExpiryDatePolicy.parseExpiryDateToEpochDay(batchExpiryInput)
                     val unitCost = batchUnitCostInput.toLongOrNull()
+                    val basicPurchasePrice = if (batchBasicPurchasePriceInput.isBlank()) null else batchBasicPurchasePriceInput.toLongOrNull()
                     val salePrice = if (batchSalePriceInput.isBlank()) null else batchSalePriceInput.toLongOrNull()
                     val qty = batchQtyInput.toLongOrNull()
                     when {
@@ -966,6 +989,8 @@ fun InventoryScreenV9(
                             batchEditorFeedback = "أدخل تاريخ صلاحية صحيحاً بصيغة MM/YYYY."
                         unitCost == null || unitCost < 0L ->
                             batchEditorFeedback = "أدخل تكلفة وحدة صحيحة."
+                        batchBasicPurchasePriceInput.isNotBlank() && (basicPurchasePrice == null || basicPurchasePrice < 0L) ->
+                            batchEditorFeedback = "سعر الشراء الأساسي يجب أن يكون رقماً غير سالب أو يُترك فارغاً."
                         batchSalePriceInput.isNotBlank() && (salePrice == null || salePrice <= 0L) ->
                             batchEditorFeedback = "سعر البيع يجب أن يكون أكبر من صفر أو يُترك فارغاً."
                         qty == null || qty < 0L ->
@@ -980,7 +1005,8 @@ fun InventoryScreenV9(
                                         expiryDate = expiry,
                                         unitCost = unitCost,
                                         salePrice = salePrice,
-                                        qtyRemaining = qty
+                                        qtyRemaining = qty,
+                                        basicPurchasePrice = basicPurchasePrice
                                     )) {
                                         is BatchEditResultV9.Saved -> {
                                             message = "تم تعديل بيانات الدفعة."
@@ -991,6 +1017,7 @@ fun InventoryScreenV9(
                                         BatchEditResultV9.ItemNotFound -> batchEditorFeedback = "الصنف المرتبط بالدفعة غير موجود."
                                         BatchEditResultV9.ExpiryRequired -> batchEditorFeedback = "هذا الصنف يتطلب تاريخ صلاحية."
                                         BatchEditResultV9.InvalidUnitCost -> batchEditorFeedback = "تكلفة الوحدة غير صحيحة."
+                                        BatchEditResultV9.InvalidBasicPurchasePrice -> batchEditorFeedback = "سعر الشراء الأساسي غير صحيح."
                                         BatchEditResultV9.InvalidSalePrice -> batchEditorFeedback = "سعر البيع غير صحيح."
                                         BatchEditResultV9.InvalidQuantity -> batchEditorFeedback = "الكمية غير صحيحة."
                                         BatchEditResultV9.InvalidBalance -> batchEditorFeedback = "تعذر احتساب تكلفة تسوية الكمية."

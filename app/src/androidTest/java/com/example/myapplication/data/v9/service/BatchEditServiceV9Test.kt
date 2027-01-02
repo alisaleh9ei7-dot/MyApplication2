@@ -79,7 +79,8 @@ class BatchEditServiceV9Test {
             expiryDate = 20_365L,
             unitCost = 120,
             salePrice = 650,
-            qtyRemaining = 3
+            qtyRemaining = 3,
+            basicPurchasePrice = 300
         )
         assertTrue(result is BatchEditResultV9.Saved)
         val saved = database.batchDao().getById(batchId)!!
@@ -87,6 +88,7 @@ class BatchEditServiceV9Test {
         assertEquals(320L, saved.costRemaining)
         assertEquals(120L, saved.unitCost)
         assertEquals(650L, saved.salePrice)
+        assertEquals(300L, saved.basicPurchasePrice)
         assertEquals(20_365L, saved.expiryDate)
 
         val movementsAfterIncrease = database.stockMovementDao().forBatch(batchId)
@@ -102,7 +104,8 @@ class BatchEditServiceV9Test {
             expiryDate = saved.expiryDate,
             unitCost = 135,
             salePrice = saved.salePrice,
-            qtyRemaining = saved.qtyRemaining
+            qtyRemaining = saved.qtyRemaining,
+            basicPurchasePrice = saved.basicPurchasePrice
         )
         assertTrue(unitCostOnly is BatchEditResultV9.Saved)
         assertEquals(
@@ -116,7 +119,8 @@ class BatchEditServiceV9Test {
             expiryDate = saved.expiryDate,
             unitCost = 135,
             salePrice = saved.salePrice,
-            qtyRemaining = 1
+            qtyRemaining = 1,
+            basicPurchasePrice = saved.basicPurchasePrice
         )
         assertTrue(reduced is BatchEditResultV9.Saved)
         val afterReduction = database.batchDao().getById(batchId)!!
@@ -162,15 +166,80 @@ class BatchEditServiceV9Test {
         val service = BatchEditServiceV9(database, FixedAppClock(now))
         assertEquals(
             BatchEditResultV9.ExpiryRequired,
-            service.update(batchId, null, 50, null, 1)
+            service.update(batchId, null, 50, null, 1, null)
         )
         assertEquals(
             BatchEditResultV9.InvalidQuantity,
-            service.update(batchId, 20_100L, 50, null, -1)
+            service.update(batchId, 20_100L, 50, null, -1, null)
         )
         assertEquals(1L, database.batchDao().getById(batchId)!!.qtyRemaining)
         assertEquals(1, database.stockMovementDao().forBatch(batchId).size)
         assertTrue(DatabaseVerifierV9.verify(database.openHelper.writableDatabase).isValid)
+    }
+
+    @Test
+    fun basicPriceEditIsAuditedWithoutChangingActualCostOrFrozenSaleAllocation() = runBlocking {
+        val database = newDatabase()
+        val itemId = database.itemDao().insert(
+            ItemEntity(tradeName = "Basic price audit", createdAt = now)
+        )
+        val batchId = database.batchDao().insert(
+            BatchEntity(
+                itemId = itemId,
+                source = BatchSource.OPENING,
+                qtyReceived = 2,
+                qtyRemaining = 2,
+                costRemaining = 200,
+                unitCost = 100,
+                basicPurchasePrice = 200,
+                receivedAt = now
+            )
+        )
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL(
+            """INSERT INTO sales_invoices(displayNo,status,grossTotal,discountTotal,netTotal,cartUuid)
+               VALUES('INV-BATCH-PRICE','PENDING',100,0,100,'batch-price-cart')"""
+        )
+        val saleId = sql.query("SELECT saleId FROM sales_invoices WHERE cartUuid='batch-price-cart'").use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+        sql.execSQL(
+            """INSERT INTO sales_lines(saleId,itemId,unitType,qty,stripsPerBoxFrozen,baseQty,unitPrice,lineDiscount,lineTotal)
+               VALUES($saleId,$itemId,'BOX',1,1,1,100,0,100)"""
+        )
+        val lineId = sql.query("SELECT lineId FROM sales_lines WHERE saleId=$saleId").use {
+            check(it.moveToFirst())
+            it.getLong(0)
+        }
+        sql.execSQL(
+            """INSERT INTO sale_allocations(lineId,batchId,qtyBase,revenueFrozen,costFrozen,referenceCostFrozen,basicPurchasePriceFrozen)
+               VALUES($lineId,$batchId,1,100,100,100,200)"""
+        )
+
+        val result = BatchEditServiceV9(database, FixedAppClock(now + 1)).update(
+            batchId = batchId,
+            expiryDate = null,
+            unitCost = 100,
+            salePrice = null,
+            qtyRemaining = 2,
+            basicPurchasePrice = 350
+        )
+        assertTrue(result is BatchEditResultV9.Saved)
+        val updated = database.batchDao().getById(batchId)!!
+        assertEquals(350L, updated.basicPurchasePrice)
+        assertEquals(200L, updated.costRemaining)
+
+        sql.query("SELECT basicPurchasePriceFrozen,costFrozen FROM sale_allocations WHERE lineId=$lineId").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(200L, it.getLong(0))
+            assertEquals(100L, it.getLong(1))
+        }
+        sql.query("SELECT oldValue,newValue FROM item_changes WHERE fieldName='batch.basicPurchasePrice'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("200", it.getString(0))
+            assertEquals("350", it.getString(1))
+        }
     }
 
     private fun newDatabase(): PharmacyDatabaseV9 {

@@ -377,4 +377,45 @@ class PharmacyDatabaseV9MigrationTest {
     }
 
 
+    @Test
+    fun migration17To18AddsBasicPricePreviewSnapshotAndInvalidatesOldDraftPreviews() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 17).apply {
+            execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Migration Supplier',1,1)")
+            execSQL("""INSERT INTO purchase_invoices(
+                purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(1,1,'CONFIRMED',1,0,100,'migration18-purchase',1,2)""")
+            execSQL("""INSERT INTO purchase_corrections(
+                correctionId,purchaseId,requestUuid,correctionDate,reason,status,supplierAmountDelta,createdAt,ledgerMark,previewedAt
+            ) VALUES(1,1,'migration18-correction',3,'legacy preview','DRAFT',0,3,0,123)""")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 18, true, PharmacyDatabaseV9.MIGRATION_17_18
+        )
+        try {
+            migrated.query("SELECT previewedAt FROM purchase_corrections WHERE correctionId=1").use {
+                assertTrue(it.moveToFirst())
+                assertTrue("Pre-V18 draft previews must be invalidated", it.isNull(0))
+            }
+            val columns = mutableMapOf<String, Pair<Int, String?>>()
+            migrated.query("PRAGMA table_info(purchase_correction_lines)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                val notNullIndex = cursor.getColumnIndexOrThrow("notnull")
+                val defaultIndex = cursor.getColumnIndexOrThrow("dflt_value")
+                while (cursor.moveToNext()) {
+                    columns[cursor.getString(nameIndex)] = cursor.getInt(notNullIndex) to
+                        if (cursor.isNull(defaultIndex)) null else cursor.getString(defaultIndex)
+                }
+            }
+            assertTrue(columns.containsKey("previewBasicPurchasePrice"))
+            assertEquals(1, columns["previewBasicPurchasePriceCaptured"]?.first)
+            assertEquals("0", columns["previewBasicPurchasePriceCaptured"]?.second)
+        } finally {
+            migrated.close()
+            context.deleteDatabase(testDb)
+        }
+    }
+
 }
