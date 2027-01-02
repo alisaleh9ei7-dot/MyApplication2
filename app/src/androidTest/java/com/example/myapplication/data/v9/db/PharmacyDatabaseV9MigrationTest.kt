@@ -296,4 +296,85 @@ class PharmacyDatabaseV9MigrationTest {
     }
 
 
+
+    @Test
+    fun migration16To17SeparatesBasicPurchasePriceAndPreservesUnknownOpeningPrices() {
+        context.deleteDatabase(testDb)
+        helper.createDatabase(testDb, 16).apply {
+            execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Supplier',1,1)")
+            execSQL("""INSERT INTO items(
+                itemId,tradeName,activeIngredient,strength,dosageForm,company,category,
+                requiresPrescription,reorderLevel,isActive,createdAt,requiresExpiry
+            ) VALUES
+                (1,'Purchased item','','','','','',0,0,1,1,0),
+                (2,'Opening item','','','','','',0,0,1,1,0)""")
+            execSQL("""INSERT INTO purchase_invoices(
+                purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt
+            ) VALUES(1,1,'CONFIRMED',1,0,200,'basic-price-migration',1,2)""")
+            execSQL("""INSERT INTO purchase_lines(
+                lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,
+                costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta
+            ) VALUES(1,1,1,1,2,0,200,0,0,2,0,100,100,0)""")
+            execSQL("""INSERT INTO batches(
+                batchId,itemId,baseUnitsPerBox,source,purchaseLineId,parentBatchId,qtyReceived,qtyRemaining,
+                qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable
+            ) VALUES
+                (1,1,1,'PURCHASE',1,NULL,2,1,0,50,50,0,2,1),
+                (2,2,1,'OPENING',NULL,NULL,1,1,0,40,40,0,2,1)""")
+            execSQL("""INSERT INTO sales_invoices(
+                saleId,displayNo,status,confirmedAt,grossTotal,discountTotal,netTotal,cartUuid
+            ) VALUES
+                (1,'INV-BASIC-1','CONFIRMED',3,150,0,150,'basic-cart-1'),
+                (2,'INV-BASIC-2','CONFIRMED',4,100,0,100,'basic-cart-2')""")
+            execSQL("""INSERT INTO sales_lines(
+                lineId,saleId,itemId,unitType,qty,stripsPerBoxFrozen,baseQty,unitPrice,lineDiscount,lineTotal
+            ) VALUES
+                (1,1,1,'BOX',1,1,1,150,0,150),
+                (2,2,2,'BOX',1,1,1,100,0,100)""")
+            execSQL("""INSERT INTO sale_allocations(
+                allocId,lineId,batchId,qtyBase,revenueFrozen,costFrozen,referenceCostFrozen
+            ) VALUES
+                (1,1,1,1,150,50,100),
+                (2,2,2,1,100,40,40)""")
+            execSQL("""CREATE TRIGGER trg_v9_allocations_no_update
+                BEFORE UPDATE ON sale_allocations
+                BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_ALLOCATION_IMMUTABLE'); END""")
+            close()
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDb, 17, true, PharmacyDatabaseV9.MIGRATION_16_17
+        )
+        try {
+            migrated.query("SELECT basicPurchasePrice FROM batches ORDER BY batchId").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(100L, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertTrue("Opening-stock basic price must remain unknown", it.isNull(0))
+            }
+            migrated.query(
+                "SELECT basicPurchasePriceFrozen FROM sale_allocations ORDER BY allocId"
+            ).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(100L, it.getLong(0))
+                assertTrue(it.moveToNext())
+                assertTrue("Opening allocation basic price must remain unknown", it.isNull(0))
+            }
+
+            var allocationUpdateRejected = false
+            try {
+                migrated.execSQL(
+                    "UPDATE sale_allocations SET basicPurchasePriceFrozen=999 WHERE allocId=1"
+                )
+            } catch (_: Exception) {
+                allocationUpdateRejected = true
+            }
+            assertTrue("Allocation append-only protection must be restored", allocationUpdateRejected)
+        } finally {
+            migrated.close()
+            context.deleteDatabase(testDb)
+        }
+    }
+
+
 }

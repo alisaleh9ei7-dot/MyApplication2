@@ -38,7 +38,7 @@ import com.example.myapplication.data.v9.dao.PurchaseCorrectionDaoV9
         CustomerReturnEntity::class, PurchaseCorrectionEntity::class,
         PurchaseCorrectionLineEntity::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = true
 )
 abstract class PharmacyDatabaseV9 : RoomDatabase() {
@@ -196,6 +196,67 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
             }
         }
 
+
+        /**
+         * Schema 17 separates the batch's basic purchase price from its actual remaining cost.
+         * Historical purchase batches are recoverable from their immutable purchase lines.
+         * Opening-stock prices are intentionally left unknown rather than guessed from actual cost.
+         */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE batches ADD COLUMN basicPurchasePrice INTEGER")
+                database.execSQL("ALTER TABLE sale_allocations ADD COLUMN basicPurchasePriceFrozen INTEGER")
+
+                // The allocation ledger is append-only; temporarily remove its update guard
+                // only for this one-time historical snapshot backfill.
+                database.execSQL("DROP TRIGGER IF EXISTS trg_v9_allocations_no_update")
+
+                database.execSQL(
+                    """UPDATE batches
+                       SET basicPurchasePrice = (
+                           SELECT p.unitPurchasePrice
+                           FROM purchase_lines p
+                           WHERE p.lineId = batches.purchaseLineId
+                       )
+                       WHERE source = 'PURCHASE'"""
+                )
+                database.execSQL(
+                    """UPDATE sale_allocations
+                       SET basicPurchasePriceFrozen = referenceCostFrozen
+                       WHERE EXISTS (
+                           SELECT 1 FROM batches b
+                           WHERE b.batchId = sale_allocations.batchId
+                             AND b.source = 'PURCHASE'
+                       )"""
+                )
+
+                val invalidPurchasedBatches = database.query(
+                    """SELECT COUNT(*) FROM batches
+                       WHERE source = 'PURCHASE'
+                         AND (purchaseLineId IS NULL OR basicPurchasePrice IS NULL OR basicPurchasePrice < 0)"""
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
+                check(invalidPurchasedBatches == 0L) {
+                    "Schema 17 could not recover basic purchase price for $invalidPurchasedBatches purchased batches"
+                }
+
+                val invalidPurchasedAllocations = database.query(
+                    """SELECT COUNT(*) FROM sale_allocations a
+                       JOIN batches b ON b.batchId = a.batchId
+                       WHERE b.source = 'PURCHASE'
+                         AND (a.basicPurchasePriceFrozen IS NULL OR a.basicPurchasePriceFrozen < 0)"""
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else -1L }
+                check(invalidPurchasedAllocations == 0L) {
+                    "Schema 17 could not recover basic purchase price for $invalidPurchasedAllocations purchased allocations"
+                }
+
+                database.execSQL(
+                    """CREATE TRIGGER trg_v9_allocations_no_update
+                       BEFORE UPDATE ON sale_allocations
+                       BEGIN SELECT RAISE(ABORT, 'PHARMACY_V9:E_ALLOCATION_IMMUTABLE'); END"""
+                )
+            }
+        }
+
         private const val MARKER_NAME = "pharmacy_v9.ok"
 
         @Volatile
@@ -283,13 +344,13 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 appContext,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                 .addCallback(callback)
                 .build()
             try {
                 val opened = restored.openHelper.writableDatabase
-                if (opened.version != 16 || !hasValidMarker(marker, opened.version)) {
-                    throw safeMode("restored database did not complete verified migration to schema 16")
+                if (opened.version != 17 || !hasValidMarker(marker, opened.version)) {
+                    throw safeMode("restored database did not complete verified migration to schema 17")
                 }
                 return opened.version
             } catch (failure: Throwable) {
@@ -409,7 +470,7 @@ abstract class PharmacyDatabaseV9 : RoomDatabase() {
                 context,
                 PharmacyDatabaseV9::class.java,
                 DATABASE_NAME
-            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+            ).addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
                 .addCallback(callback)
                 .build()
 

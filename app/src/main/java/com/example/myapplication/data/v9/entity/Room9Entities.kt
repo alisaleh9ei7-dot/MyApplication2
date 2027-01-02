@@ -193,7 +193,9 @@ data class BatchEntity(
     /** Expiry calendar date stored as days since 1970-01-01 (epochDay). */
     val expiryDate: Long? = null,
     val receivedAt: Long,
-    val isSellable: Boolean = true
+    val isSellable: Boolean = true,
+    /** Basic purchase price per box, independent from actual allocated cost. */
+    val basicPurchasePrice: Long? = null
 )
 
 @Entity(
@@ -255,7 +257,9 @@ data class SaleAllocationEntity(
     val qtyBase: Long,
     val revenueFrozen: Long,
     val costFrozen: Long,
-    @ColumnInfo(defaultValue = "0") val referenceCostFrozen: Long = costFrozen
+    @ColumnInfo(defaultValue = "0") val referenceCostFrozen: Long = costFrozen,
+    /** Frozen basic purchase amount for this allocation (unit price × allocated boxes). */
+    val basicPurchasePriceFrozen: Long? = null
 )
 
 @Entity(tableName = "invoice_counters")
