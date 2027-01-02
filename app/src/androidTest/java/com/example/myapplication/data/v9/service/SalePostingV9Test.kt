@@ -194,6 +194,53 @@ class SalePostingV9Test {
             assertEquals(200L, cursor.getLong(3))
             assertTrue(!cursor.moveToNext())
         }
+
+        // Cancellation must restore both batches using the original frozen actual costs,
+        // while leaving each allocation's frozen basic purchase price untouched.
+        val cancellation = SaleCancellationServiceV9(
+            database, FixedAppClock(now + 3, TimeZone.getTimeZone("UTC"))
+        ).cancelConfirmedSale(saleId, "two-batch cancellation")
+        assertEquals(SaleCancellationResultV9.Cancelled(saleId, 2), cancellation)
+
+        assertBatchBalance(database, 1L, expectedQty = 2L, expectedCost = 100L)
+        assertBatchBalance(database, 2L, expectedQty = 2L, expectedCost = 200L)
+
+        sql.query(
+            """SELECT a.batchId, a.qtyBase, a.costFrozen, a.basicPurchasePriceFrozen
+               FROM sale_allocations a
+               INNER JOIN sales_lines l ON l.lineId = a.lineId
+               WHERE l.saleId = ? ORDER BY a.batchId""",
+            arrayOf(saleId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals(2L, cursor.getLong(1))
+            assertEquals(100L, cursor.getLong(2))
+            assertEquals(200L, cursor.getLong(3))
+            assertTrue(cursor.moveToNext())
+            assertEquals(2L, cursor.getLong(0))
+            assertEquals(1L, cursor.getLong(1))
+            assertEquals(100L, cursor.getLong(2))
+            assertEquals(200L, cursor.getLong(3))
+            assertTrue(!cursor.moveToNext())
+        }
+
+        sql.query(
+            """SELECT COUNT(*)
+               FROM stock_movements cancelled
+               INNER JOIN stock_movements original
+                 ON original.movementId = cancelled.reversesMovementId
+               WHERE cancelled.saleId = ? AND cancelled.type = 'SALE_CANCEL'
+                 AND original.type = 'SALE'
+                 AND cancelled.qtyDelta = -original.qtyDelta
+                 AND cancelled.costDelta = -original.costDelta""",
+            arrayOf(saleId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(2, cursor.getInt(0))
+        }
+        val verification = DatabaseVerifierV9.verify(sql)
+        assertTrue(verification.errors.joinToString(), verification.isValid)
     }
 
     @Test
