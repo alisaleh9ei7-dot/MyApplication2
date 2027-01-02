@@ -77,12 +77,13 @@ class SalePostingV9Test {
         assertTrue(saleService.confirmPendingSale(firstSaleId) is SaleConfirmationResultV9.Confirmed)
         assertBatchBalance(database, batchId, expectedQty = 2L, expectedCost = 667L)
         sql.query(
-            "SELECT qtyBase, costFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId = ?)",
+            "SELECT qtyBase, costFrozen, basicPurchasePriceFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId = ?)",
             arrayOf(firstSaleId.toString())
         ).use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(1L, c.getLong(0))
             assertEquals(333L, c.getLong(1))
+            assertTrue(c.isNull(2))
         }
 
         val secondSaleId = insertPendingSale(database, itemId, "INV-TEST-2", "cart-2", 2, 1_000L, UnitType.BOX)
@@ -127,16 +128,65 @@ class SalePostingV9Test {
             VALUES(1,1,'DRAFT',?,0,0,'purchase-test',?)""",arrayOf(now,now))
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
             VALUES(1,1,?,1,1,1,100,0,0,1,1,100,50,0)""",arrayOf(itemId))
-        sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable)
-            VALUES(1,?,1,'PURCHASE',1,2,2,0,100,50,0,?,1)""",arrayOf(itemId,now))
+        sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
+            VALUES(1,?,1,'PURCHASE',1,2,2,0,100,50,0,?,1,150)""",arrayOf(itemId,now))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
             VALUES(?,'PURCHASE',1,?,2,100,'PUR-1')""",arrayOf(now,itemId))
         sql.execSQL("UPDATE purchase_invoices SET status='CONFIRMED',confirmedAt=?,netTotal=100 WHERE purchaseId=1",arrayOf(now))
         val saleId=insertPendingSale(database,itemId,"INV-PROMO-1","cart-promo",1,200L,UnitType.BOX)
         val result=SaleServiceV9(database,FixedAppClock(now,TimeZone.getTimeZone("UTC"))).confirmPendingSale(saleId)
         assertTrue(result is SaleConfirmationResultV9.Confirmed)
-        sql.query("SELECT costFrozen,referenceCostFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId=?)",arrayOf(saleId.toString())).use{
-            assertTrue(it.moveToFirst());assertEquals(50L,it.getLong(0));assertEquals(100L,it.getLong(1))
+        sql.query("SELECT costFrozen,referenceCostFrozen,basicPurchasePriceFrozen FROM sale_allocations WHERE lineId IN (SELECT lineId FROM sales_lines WHERE saleId=?)",arrayOf(saleId.toString())).use{
+            assertTrue(it.moveToFirst())
+            assertEquals(50L,it.getLong(0))
+            assertEquals(100L,it.getLong(1))
+            assertEquals(150L,it.getLong(2))
+        }
+    }
+
+
+    @Test
+    fun saleAcrossPurchasedBatchesFreezesEachBatchBasicPurchasePrice() = runBlocking {
+        val database = newDatabase()
+        val itemId = database.itemDao().insert(ItemEntity(tradeName = "Two batch medicine", createdAt = now))
+        val sql = database.openHelper.writableDatabase
+        sql.execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Two batch supplier',1,?)", arrayOf(now))
+        sql.execSQL("""INSERT INTO purchase_invoices(purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt)
+            VALUES(1,1,'CONFIRMED',?,0,180,'two-batch-purchase',?,?)""", arrayOf(now, now, now))
+        sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
+            VALUES(1,1,?,1,1,0,60,0,0,1,0,100,60,0)""", arrayOf(itemId))
+        sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
+            VALUES(2,1,?,1,1,0,120,0,0,1,0,200,120,0)""", arrayOf(itemId))
+        sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
+            VALUES(1,?,1,'PURCHASE',1,1,1,0,60,60,0,?,1,100)""", arrayOf(itemId, now))
+        sql.execSQL("""INSERT INTO batches(batchId,itemId,baseUnitsPerBox,source,purchaseLineId,qtyReceived,qtyRemaining,qtySupplierReturned,costRemaining,unitCost,costIsEstimated,receivedAt,isSellable,basicPurchasePrice)
+            VALUES(2,?,1,'PURCHASE',2,1,1,0,120,120,0,?,1,200)""", arrayOf(itemId, now + 1))
+        sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
+            VALUES(?,'PURCHASE',1,?,1,60,'PUR-2')""", arrayOf(now, itemId))
+        sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
+            VALUES(?,'PURCHASE',2,?,1,120,'PUR-2')""", arrayOf(now + 1, itemId))
+
+        val saleId = insertPendingSale(database, itemId, "INV-TWO-BATCH", "cart-two-batch", 2, 300L, UnitType.BOX)
+        val result = SaleServiceV9(database, FixedAppClock(now + 2, TimeZone.getTimeZone("UTC")))
+            .confirmPendingSale(saleId)
+        assertTrue(result is SaleConfirmationResultV9.Confirmed)
+
+        sql.query(
+            """SELECT a.batchId, a.costFrozen, a.basicPurchasePriceFrozen
+               FROM sale_allocations a
+               INNER JOIN sales_lines l ON l.lineId = a.lineId
+               WHERE l.saleId = ? ORDER BY a.batchId""",
+            arrayOf(saleId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals(60L, cursor.getLong(1))
+            assertEquals(100L, cursor.getLong(2))
+            assertTrue(cursor.moveToNext())
+            assertEquals(2L, cursor.getLong(0))
+            assertEquals(120L, cursor.getLong(1))
+            assertEquals(200L, cursor.getLong(2))
+            assertTrue(!cursor.moveToNext())
         }
     }
 
@@ -303,7 +353,7 @@ class SalePostingV9Test {
             is SaleConfirmationResultV9.Confirmed)
 
         sql.query(
-            """SELECT b.expiryDate FROM sale_allocations a
+            """SELECT b.expiryDate, a.basicPurchasePriceFrozen FROM sale_allocations a
                INNER JOIN batches b ON b.batchId = a.batchId
                INNER JOIN sales_lines l ON l.lineId = a.lineId
                WHERE l.saleId = ? ORDER BY b.expiryDate ASC""",
@@ -311,8 +361,10 @@ class SalePostingV9Test {
         ).use { cursor ->
             assertTrue(cursor.moveToFirst())
             assertEquals(today + 5L, cursor.getLong(0))
+            assertTrue(cursor.isNull(1))
             assertTrue(cursor.moveToNext())
             assertEquals(today + 20L, cursor.getLong(0))
+            assertTrue(cursor.isNull(1))
             assertTrue(!cursor.moveToNext())
         }
 

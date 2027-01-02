@@ -138,10 +138,15 @@ class SaleServiceV9(
                             BatchSource.OPENING -> take.cost
                             else -> return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
                         }
+                        val basicPurchasePriceFrozen = take.batch.basicPurchasePrice?.let { price ->
+                            multiplyExactNonNegative(price, take.qty)
+                                ?: return@withReadyTransaction SaleConfirmationResultV9.InvalidBatchCostBalance
+                        }
                         planned += PlannedAllocation(
                             lineId = line.lineId, itemId = line.itemId, batch = take.batch,
                             qtyBase = take.qty, revenueFrozen = revenueShares[index],
-                            costFrozen = take.cost, referenceCostFrozen = referenceCost
+                            costFrozen = take.cost, referenceCostFrozen = referenceCost,
+                            basicPurchasePriceFrozen = basicPurchasePriceFrozen
                         )
                     }
                 }
@@ -164,7 +169,8 @@ class SaleServiceV9(
                             qtyBase = allocation.qtyBase,
                             revenueFrozen = allocation.revenueFrozen,
                             costFrozen = allocation.costFrozen,
-                            referenceCostFrozen = allocation.referenceCostFrozen
+                            referenceCostFrozen = allocation.referenceCostFrozen,
+                            basicPurchasePriceFrozen = allocation.basicPurchasePriceFrozen
                         )
                     )
                     movementDao.insert(
@@ -266,7 +272,8 @@ class SaleServiceV9(
         val qtyBase: Long,
         val revenueFrozen: Long,
         val costFrozen: Long,
-        val referenceCostFrozen: Long
+        val referenceCostFrozen: Long,
+        val basicPurchasePriceFrozen: Long?
     )
 
     private class SaleConfirmationAbortV9(val result: SaleConfirmationResultV9) :
