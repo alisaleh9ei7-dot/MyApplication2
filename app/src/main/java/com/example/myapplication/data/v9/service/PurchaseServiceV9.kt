@@ -203,7 +203,8 @@ class PurchaseServiceV9(
                             salePrice = null,
                             expiryDate = plan.line.expiryDate,
                             receivedAt = now,
-                            isSellable = true
+                            isSellable = true,
+                            basicPurchasePrice = plan.line.unitPurchasePrice
                         )
                     )
 

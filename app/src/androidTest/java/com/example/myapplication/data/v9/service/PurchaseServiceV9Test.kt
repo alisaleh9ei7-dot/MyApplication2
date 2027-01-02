@@ -81,7 +81,7 @@ class PurchaseServiceV9Test {
             assertEquals(667L, c.getLong(3))
             assertEquals(-1L, c.getLong(4))
         }
-        sql.query("SELECT qtyReceived, qtyRemaining, costRemaining, unitCost, source, isSellable FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
+        sql.query("SELECT qtyReceived, qtyRemaining, costRemaining, unitCost, source, isSellable, basicPurchasePrice FROM batches WHERE purchaseLineId IN (SELECT lineId FROM purchase_lines WHERE purchaseId = $purchaseId)").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(3L, c.getLong(0))
             assertEquals(3L, c.getLong(1))
@@ -89,6 +89,7 @@ class PurchaseServiceV9Test {
             assertEquals(667L, c.getLong(3))
             assertEquals("PURCHASE", c.getString(4))
             assertEquals(1, c.getInt(5))
+            assertEquals(1_000L, c.getLong(6))
         }
         sql.query("SELECT COUNT(*) FROM stock_movements WHERE type = 'PURCHASE' AND invoiceRef = 'PUR-$purchaseId'").use { c ->
             assertTrue(c.moveToFirst())
