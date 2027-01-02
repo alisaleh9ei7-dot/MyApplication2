@@ -152,7 +152,7 @@ class SalePostingV9Test {
         val sql = database.openHelper.writableDatabase
         sql.execSQL("INSERT INTO suppliers(supplierId,name,isActive,createdAt) VALUES(1,'Two batch supplier',1,?)", arrayOf(now))
         sql.execSQL("""INSERT INTO purchase_invoices(purchaseId,supplierId,status,invoiceDate,generalDiscount,netTotal,requestUuid,createdAt,confirmedAt)
-            VALUES(1,1,'CONFIRMED',?,0,180,'two-batch-purchase',?,?)""", arrayOf(now, now, now))
+            VALUES(1,1,'DRAFT',?,0,180,'two-batch-purchase',?,NULL)""", arrayOf(now, now))
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
             VALUES(1,1,?,1,1,0,60,0,0,1,0,100,60,0)""", arrayOf(itemId))
         sql.execSQL("""INSERT INTO purchase_lines(lineId,purchaseId,itemId,baseUnitsPerBox,paidQty,freeQty,lineTotal,lineDiscount,costIsEstimated,paidBoxes,freeBoxes,unitPurchasePrice,unitCost,initialRoundingDelta)
@@ -165,6 +165,10 @@ class SalePostingV9Test {
             VALUES(?,'PURCHASE',1,?,1,60,'PUR-2')""", arrayOf(now, itemId))
         sql.execSQL("""INSERT INTO stock_movements(movementDate,type,batchId,itemId,qtyDelta,costDelta,invoiceRef)
             VALUES(?,'PURCHASE',2,?,1,120,'PUR-2')""", arrayOf(now + 1, itemId))
+        sql.execSQL(
+            "UPDATE purchase_invoices SET status='CONFIRMED', confirmedAt=? WHERE purchaseId=1",
+            arrayOf(now + 2)
+        )
 
         val saleId = insertPendingSale(database, itemId, "INV-TWO-BATCH", "cart-two-batch", 2, 300L, UnitType.BOX)
         val result = SaleServiceV9(database, FixedAppClock(now + 2, TimeZone.getTimeZone("UTC")))
