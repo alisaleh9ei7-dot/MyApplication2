@@ -727,7 +727,7 @@ private fun sharePurchaseOrderPdfV9(
             val companyHeaderHeight = if (isNewCompany) 25f else 0f
             val availableBottom = pageHeight - 43f
 
-            if (y + companyHeaderHeight + rowHeight > availableBottom) {
+            if (y + maxOf(companyHeaderHeight, 25f) + rowHeight > availableBottom) {
                 drawFooter()
                 document.finishPage(page!!)
                 startPage(firstPage = false)
