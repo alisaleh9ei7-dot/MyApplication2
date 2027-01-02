@@ -24,8 +24,8 @@ object DatabasePreflightV9 {
     private const val SCHEMA_16_IDENTITY_HASH = "53ea5d4aa07007984392d7ec0533b757"
     // Exact Room KSP identityHash generated for schema 17.
     private const val SCHEMA_17_IDENTITY_HASH = "3f59fc6e8e0cfee3235f39a4b047a6ee"
-    // Filled from the exact Room KSP output in the follow-up schema commit.
-    private const val SCHEMA_18_IDENTITY_HASH = "PENDING_ROOM_KSP_SCHEMA_18_HASH"
+    // Exact Room KSP identityHash generated for schema 18.
+    private const val SCHEMA_18_IDENTITY_HASH = "0a58b5b78530ef28d6aa22867c4e0cd0"
 
     private val requiredTables = setOf(
         "items",
@@ -181,7 +181,7 @@ object DatabasePreflightV9 {
         15 -> SCHEMA_15_IDENTITY_HASH
         16 -> SCHEMA_16_IDENTITY_HASH
         17 -> SCHEMA_17_IDENTITY_HASH
-        18 -> SCHEMA_18_IDENTITY_HASH.takeUnless { it.startsWith("PENDING_") }
+        18 -> SCHEMA_18_IDENTITY_HASH
         else -> null
     }
 
