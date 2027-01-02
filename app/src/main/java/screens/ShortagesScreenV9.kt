@@ -41,14 +41,16 @@ private data class PurchaseOrderLineV9(
     val tradeName: String,
     val company: String,
     val quantityText: String = "1",
+    val freeQuantityText: String = "0",
     val priceText: String = ""
 ) {
     fun quantity(): Long? = quantityText.toLongOrNull()?.takeIf { it > 0L }
+    fun freeQuantity(): Long? = freeQuantityText.toLongOrNull()?.takeIf { it >= 0L }
     fun unitPrice(): Long? = Money.parse(priceText)?.takeIf { it > 0L }
     fun total(): BigInteger? {
-        val qty = quantity() ?: return null
+        val paidQty = quantity() ?: return null
         val price = unitPrice() ?: return null
-        return BigInteger.valueOf(qty).multiply(BigInteger.valueOf(price))
+        return BigInteger.valueOf(paidQty).multiply(BigInteger.valueOf(price))
     }
 }
 
@@ -102,7 +104,9 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
         }
     }
     val cartTotal = cart.fold(BigInteger.ZERO) { sum, line -> sum.add(line.total() ?: BigInteger.ZERO) }
-    val cartValid = cart.isNotEmpty() && cart.all { it.quantity() != null && it.unitPrice() != null }
+    val cartValid = cart.isNotEmpty() && cart.all {
+        it.quantity() != null && it.freeQuantity() != null && it.unitPrice() != null
+    }
     val totalFitsLong = cartTotal <= BigInteger.valueOf(Long.MAX_VALUE)
     val pendingShortagesCount = shortages.count { row ->
         activeItems.any { it.itemId == row.itemId } && cart.none { it.itemId == row.itemId }
@@ -448,29 +452,44 @@ fun ShortagesScreenV9(database: PharmacyDatabaseV9) {
                                             shape = RoundedCornerShape(14.dp),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.bodyMedium,
-                                            label = { Text("الكمية بالعلبة", style = MaterialTheme.typography.labelSmall) },
+                                            label = { Text("الكمية المدفوعة (علبة)", style = MaterialTheme.typography.labelSmall) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
                                         OutlinedTextField(
-                                            value = line.priceText,
+                                            value = line.freeQuantityText,
                                             onValueChange = { value ->
                                                 val index = cart.indexOfFirst { it.itemId == line.itemId }
-                                                if (index >= 0) cart[index] = cart[index].copy(priceText = value)
+                                                if (index >= 0) cart[index] = cart[index].copy(freeQuantityText = value)
                                             },
                                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                                             shape = RoundedCornerShape(14.dp),
                                             singleLine = true,
                                             textStyle = MaterialTheme.typography.bodyMedium,
-                                            label = { Text("سعر شراء العلبة", style = MaterialTheme.typography.labelSmall) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                            label = { Text("الكمية المجانية (علبة)", style = MaterialTheme.typography.labelSmall) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                         )
                                     }
+                                    OutlinedTextField(
+                                        value = line.priceText,
+                                        onValueChange = { value ->
+                                            val index = cart.indexOfFirst { it.itemId == line.itemId }
+                                            if (index >= 0) cart[index] = cart[index].copy(priceText = value)
+                                        },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyMedium,
+                                        label = { Text("سعر شراء العلبة المدفوعة", style = MaterialTheme.typography.labelSmall) },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                    )
                                     val lineTotal = line.total()
+                                    val lineValid = line.quantity() != null &&
+                                        line.freeQuantity() != null && line.unitPrice() != null
                                     Text(
-                                        if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
-                                            "إجمالي البند: " + formatCurrencyV9(lineTotal.toLong(), currencySymbol)
-                                        else "أدخل كمية وسعر شراء صحيحين ضمن المجال المسموح.",
-                                        color = if (lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
+                                        if (lineValid && lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
+                                            "إجمالي البند (المدفوع فقط): " + formatCurrencyV9(lineTotal.toLong(), currencySymbol)
+                                        else "أدخل الكميات وسعر الشراء بصورة صحيحة؛ المجانية لا تدخل في قيمة الطلبية.",
+                                        color = if (lineValid && lineTotal != null && lineTotal <= BigInteger.valueOf(Long.MAX_VALUE))
                                             MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                                         style = MaterialTheme.typography.bodySmall
                                     )
@@ -560,8 +579,8 @@ private fun sharePurchaseOrderPdfV9(
     }
 
     // Visual order from left to right; reading order is right to left.
-    val columnWidths = floatArrayOf(105f, 100f, 65f, 215f, 40f)
-    val headers = listOf("الإجمالي", "سعر العلبة", "الكمية", "اسم الصنف", "#")
+    val columnWidths = floatArrayOf(85f, 85f, 72f, 72f, 169f, 42f)
+    val headers = listOf("الإجمالي", "سعر العلبة", "المجانية", "المدفوعة", "اسم الصنف", "#")
     var pageNumber = 0
     var page: PdfDocument.Page? = null
     var y = 0f
@@ -609,7 +628,7 @@ private fun sharePurchaseOrderPdfV9(
         headers.forEachIndexed { index, label ->
             drawCell(
                 canvas, label, x, y, columnWidths[index], headerHeight,
-                headerPaint, center = index == 2 || index == 4
+                headerPaint, center = index == 2 || index == 3 || index == 5
             )
             x += columnWidths[index]
         }
@@ -701,7 +720,8 @@ private fun sharePurchaseOrderPdfV9(
         )
 
         sortedLines.forEachIndexed { index, line ->
-            val quantity = line.quantity() ?: error("كمية غير صالحة في الطلبية.")
+            val paidQuantity = line.quantity() ?: error("الكمية المدفوعة غير صالحة في الطلبية.")
+            val freeQuantity = line.freeQuantity() ?: error("الكمية المجانية غير صالحة في الطلبية.")
             val price = line.unitPrice() ?: error("سعر شراء غير صالح في الطلبية.")
             val lineTotal = line.total() ?: error("تعذر حساب إجمالي البند.")
             require(lineTotal <= BigInteger.valueOf(Long.MAX_VALUE)) {
@@ -716,7 +736,8 @@ private fun sharePurchaseOrderPdfV9(
             val values = listOf(
                 formatCurrencyV9(lineTotal.toLong(), currencySymbol),
                 formatCurrencyV9(price, currencySymbol),
-                "$quantity علبة",
+                freeQuantity.toString(),
+                paidQuantity.toString(),
                 line.tradeName,
                 (index + 1).toString()
             )
@@ -747,7 +768,7 @@ private fun sharePurchaseOrderPdfV9(
             values.forEachIndexed { column, value ->
                 drawCell(
                     canvas, value, x, y, columnWidths[column], rowHeight, bodyPaint,
-                    center = column == 2 || column == 4
+                    center = column == 2 || column == 3 || column == 5
                 )
                 x += columnWidths[column]
             }
