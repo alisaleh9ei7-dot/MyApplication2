@@ -22,6 +22,8 @@ object DatabasePreflightV9 {
     private const val SCHEMA_15_IDENTITY_HASH = SCHEMA_14_IDENTITY_HASH
     // Replace with the exact Room KSP identityHash for schema 16 before installation.
     private const val SCHEMA_16_IDENTITY_HASH = "53ea5d4aa07007984392d7ec0533b757"
+    // Exact Room KSP identityHash generated for schema 17.
+    private const val SCHEMA_17_IDENTITY_HASH = "3f59fc6e8e0cfee3235f39a4b047a6ee"
 
     private val requiredTables = setOf(
         "items",
@@ -141,6 +143,7 @@ object DatabasePreflightV9 {
 
     fun isEmptySchema15(file: File): Boolean = isEmptySchema(file, 15)
     fun isEmptySchema16(file: File): Boolean = isEmptySchema(file, 16)
+    fun isEmptySchema17(file: File): Boolean = isEmptySchema(file, 17)
 
     private fun isEmptySchema(file: File, expectedVersion: Int): Boolean {
         val expectedHash = identityHashFor(expectedVersion) ?: return false
@@ -174,6 +177,7 @@ object DatabasePreflightV9 {
         14 -> SCHEMA_14_IDENTITY_HASH.takeUnless { it == "PENDING_ROOM_KSP_SCHEMA_14_HASH" }
         15 -> SCHEMA_15_IDENTITY_HASH
         16 -> SCHEMA_16_IDENTITY_HASH
+        17 -> SCHEMA_17_IDENTITY_HASH
         else -> null
     }
 
