@@ -203,12 +203,14 @@ class PurchaseCorrectionServiceV9Test {
 
     @Test
     fun basicPurchasePriceChangeAfterPreviewInvalidatesAndCorrectionUpdatesBatchPrice() = runBlocking {
-        val setup = setUpSoldPurchase()
+        val setup = setUpUnsoldPurchase()
         val service = PurchaseCorrectionServiceV9(setup.database, clock)
         val correctionId = insertDraftCorrection(
             setup,
             correctedPaidBoxes = 3,
-            correctedUnitPurchasePrice = 1_600L
+            correctedUnitPurchasePrice = 1_600L,
+            baseUnitsPerBox = 1L,
+            previousUnitCost = 1_000L
         )
 
         assertTrue(service.previewCorrection(correctionId) is PurchaseCorrectionPreviewResultV9.Ready)
@@ -238,8 +240,10 @@ class PurchaseCorrectionServiceV9Test {
         assertTrue(service.confirmCorrection(correctionId) is PurchaseCorrectionConfirmResultV9.Confirmed)
         val correctedBatch = setup.database.batchDao().getById(setup.batchId)!!
         assertEquals(1_600L, correctedBatch.basicPurchasePrice)
-        assertEquals(3_200L, correctedBatch.costRemaining)
-        assertEquals(400L, correctedBatch.unitCost)
+        assertEquals(4L, correctedBatch.qtyReceived)
+        assertEquals(4L, correctedBatch.qtyRemaining)
+        assertEquals(4_800L, correctedBatch.costRemaining)
+        assertEquals(1_200L, correctedBatch.unitCost)
     }
 
     // ---------------------------------------------------------------------------------------
@@ -305,6 +309,60 @@ class PurchaseCorrectionServiceV9Test {
         return setup
     }
 
+    /**
+     * Current box-only purchase fixture: PurchaseServiceV9 posts one stock unit per box.
+     * Keep this unsold so the basic-price correction test focuses on preview snapshots,
+     * without relying on a synthetic sale setup.
+     */
+    private suspend fun setUpUnsoldPurchase(): Setup {
+        context.deleteDatabase(dbName)
+        val database = Room.databaseBuilder(context, PharmacyDatabaseV9::class.java, dbName)
+            .allowMainThreadQueries()
+            .build()
+            .also { db = it }
+        val sql = database.openHelper.writableDatabase
+
+        sql.execSQL("INSERT INTO suppliers(name, isActive, createdAt) VALUES ('Test Supplier', 1, 1000)")
+        val supplierId = scalar("SELECT supplierId FROM suppliers ORDER BY supplierId DESC LIMIT 1")
+        sql.execSQL(
+            """INSERT INTO items(tradeName, activeIngredient, strength, dosageForm, company, category,
+               location, barcode, requiresPrescription, stripsPerBox, boxSalePrice, reorderLevel,
+               isActive, createdAt, requiresExpiry)
+               VALUES ('Test Item', '', '', '', '', '', NULL, NULL, 0, 3, NULL, 0, 1, 1000, 0)"""
+        )
+        val itemId = scalar("SELECT itemId FROM items ORDER BY itemId DESC LIMIT 1")
+
+        val purchaseDao = database.purchaseDao()
+        val purchaseId = purchaseDao.insertInvoice(
+            PurchaseInvoiceEntity(
+                supplierId = supplierId,
+                status = PurchaseStatus.DRAFT,
+                invoiceDate = t0,
+                requestUuid = UUID.randomUUID().toString(),
+                createdAt = t0
+            )
+        )
+        purchaseDao.insertLine(
+            PurchaseLineEntity(
+                purchaseId = purchaseId,
+                itemId = itemId,
+                baseUnitsPerBox = 1,
+                paidQty = 0,
+                freeQty = 0,
+                lineTotal = 0,
+                paidBoxes = 2,
+                freeBoxes = 1,
+                unitPurchasePrice = 1_500
+            )
+        )
+        val posted = PurchaseServiceV9(database, FixedAppClock(t0)).confirmDraftPurchase(purchaseId)
+        assertTrue(posted is PurchaseConfirmationResultV9.Confirmed)
+
+        val purchaseLineId = purchaseDao.linesFor(purchaseId).single().lineId
+        val batchId = scalar("SELECT batchId FROM batches WHERE purchaseLineId = $purchaseLineId")
+        return Setup(database, purchaseId, purchaseLineId, batchId, itemId)
+    }
+
     /** Equivalent of a posted sale on the batch: batch deduction + SALE movement. */
     private suspend fun simulateSale(setup: Setup, qty: Long) {
         val unitCost = 333L
@@ -326,7 +384,9 @@ class PurchaseCorrectionServiceV9Test {
     private suspend fun insertDraftCorrection(
         setup: Setup,
         correctedPaidBoxes: Long,
-        correctedUnitPurchasePrice: Long = 1_500L
+        correctedUnitPurchasePrice: Long = 1_500L,
+        baseUnitsPerBox: Long = 3L,
+        previousUnitCost: Long = 333L
     ): Long {
         val dao = setup.database.purchaseCorrectionDao()
         val correctionId = dao.insertCorrection(
@@ -345,7 +405,7 @@ class PurchaseCorrectionServiceV9Test {
                 correctionId = correctionId,
                 purchaseLineId = setup.purchaseLineId,
                 batchId = setup.batchId,
-                baseUnitsPerBox = 3,
+                baseUnitsPerBox = baseUnitsPerBox,
                 previousPaidBoxes = 2,
                 correctedPaidBoxes = correctedPaidBoxes,
                 previousFreeBoxes = 1,
@@ -354,7 +414,7 @@ class PurchaseCorrectionServiceV9Test {
                 correctedUnitPurchasePrice = correctedUnitPurchasePrice,
                 previousLineTotal = 3_000,
                 correctedLineTotal = correctedPaidBoxes * correctedUnitPurchasePrice,
-                previousUnitCost = 333,
+                previousUnitCost = previousUnitCost,
                 correctedUnitCost = 0,
                 qtyDeltaBase = 0,
                 remainingCostDelta = 0,
