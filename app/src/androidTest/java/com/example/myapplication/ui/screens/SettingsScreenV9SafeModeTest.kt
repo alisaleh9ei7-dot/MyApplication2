@@ -39,6 +39,8 @@ class SettingsScreenV9SafeModeTest {
                 SettingsScreenV9(
                     database = null,
                     safeModeMessage = "E_SAFE_MODE: test-only startup failure",
+                    homeScreen = "dashboard",
+                    onHomeScreenChange = {},
                     isDarkTheme = false,
                     onDarkThemeChange = {}
                 )
@@ -72,6 +74,8 @@ class SettingsScreenV9SafeModeTest {
                 SettingsScreenV9(
                     database = null,
                     safeModeMessage = null,
+                    homeScreen = "dashboard",
+                    onHomeScreenChange = {},
                     isDarkTheme = false,
                     onDarkThemeChange = {}
                 )
