@@ -514,82 +514,234 @@ private fun sharePurchaseOrderPdfV9(
     currencySymbol: String
 ) {
     require(lines.isNotEmpty()) { "الطلبية فارغة." }
+
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 38f
+    val margin = 35f
+    val tableWidth = pageWidth - margin * 2
+    val rowPadding = 7f
+    val cellPadding = 5f
+
+    val brown = android.graphics.Color.rgb(56, 39, 31)
+    val cream = android.graphics.Color.rgb(250, 245, 237)
+    val alternate = android.graphics.Color.rgb(247, 243, 237)
+    val divider = android.graphics.Color.rgb(218, 209, 198)
+    val dark = android.graphics.Color.rgb(38, 34, 31)
+    val muted = android.graphics.Color.rgb(105, 96, 88)
+
     val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12f
-        color = android.graphics.Color.BLACK
+        textSize = 10.5f
+        color = dark
     }
-    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 19f
-        color = android.graphics.Color.BLACK
+    val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 9.5f
+        color = android.graphics.Color.WHITE
         isFakeBoldText = true
     }
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 20f
+        color = brown
+        isFakeBoldText = true
+    }
+    val pharmacyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 11f
+        color = brown
+        isFakeBoldText = true
+    }
+    val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 9f
+        color = muted
+    }
+    val totalPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 14f
+        color = brown
+        isFakeBoldText = true
+    }
+
+    // Visual order from left to right; reading order is right to left.
+    val columnWidths = floatArrayOf(105f, 100f, 65f, 215f, 40f)
+    val headers = listOf("الإجمالي", "سعر العلبة", "الكمية", "اسم الصنف", "#")
     var pageNumber = 0
     var page: PdfDocument.Page? = null
     var y = 0f
 
-    fun drawRtl(text: String, paint: TextPaint, top: Float): Int {
-        val width = (pageWidth - margin * 2).toInt()
-        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+    fun makeLayout(text: String, paint: TextPaint, width: Int): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
             .setTextDirection(TextDirectionHeuristics.RTL)
             .setIncludePad(false)
             .build()
-        page!!.canvas.save()
-        page!!.canvas.translate(margin, top)
-        layout.draw(page!!.canvas)
-        page!!.canvas.restore()
-        return layout.height
+
+    fun drawCell(
+        canvas: android.graphics.Canvas,
+        text: String,
+        x: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        paint: TextPaint,
+        center: Boolean = false
+    ) {
+        val cellLayout = if (center) {
+            StaticLayout.Builder.obtain(
+                text, 0, text.length, paint, (width - cellPadding * 2).toInt().coerceAtLeast(1)
+            ).setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setTextDirection(TextDirectionHeuristics.RTL)
+                .setIncludePad(false)
+                .build()
+        } else {
+            makeLayout(text, paint, (width - cellPadding * 2).toInt())
+        }
+        val textTop = top + ((height - cellLayout.height) / 2f).coerceAtLeast(cellPadding)
+        canvas.save()
+        canvas.translate(x + cellPadding, textTop)
+        cellLayout.draw(canvas)
+        canvas.restore()
     }
 
-    fun startPage() {
+    fun drawTableHeader() {
+        val canvas = page!!.canvas
+        val headerHeight = 31f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = brown }
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + headerHeight, 5f, 5f, paint)
+        var x = margin
+        headers.forEachIndexed { index, label ->
+            drawCell(
+                canvas, label, x, y, columnWidths[index], headerHeight,
+                headerPaint, center = index == 2 || index == 4
+            )
+            x += columnWidths[index]
+        }
+        y += headerHeight
+    }
+
+    fun drawFooter() {
+        val canvas = page!!.canvas
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = divider
+            strokeWidth = 0.8f
+        }
+        canvas.drawLine(margin, pageHeight - 34f, pageWidth - margin, pageHeight - 34f, linePaint)
+        drawCell(canvas, "صفحة $pageNumber", margin, pageHeight - 29f, tableWidth, 18f, metaPaint)
+    }
+
+    fun startPage(firstPage: Boolean) {
         pageNumber += 1
         val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
         page = document.startPage(info)
-        y = 36f
-        pharmacyHeader.displayLines().forEach { line ->
-            y += drawRtl(line, bodyPaint, y) + 4f
+        y = 32f
+        val canvas = page!!.canvas
+
+        if (firstPage) {
+            pharmacyHeader.displayLines().forEach { headerLine ->
+                val paint = if (headerLine == pharmacyHeader.name.trim()) pharmacyPaint else metaPaint
+                val layout = makeLayout(headerLine, paint, tableWidth.toInt())
+                canvas.save()
+                canvas.translate(margin, y)
+                layout.draw(canvas)
+                canvas.restore()
+                y += layout.height + 3f
+            }
+            if (pharmacyHeader.displayLines().isNotEmpty()) y += 7f
+
+            val titleLayout = makeLayout("طلبية مشتريات", titlePaint, tableWidth.toInt())
+            canvas.save()
+            canvas.translate(margin, y)
+            titleLayout.draw(canvas)
+            canvas.restore()
+            y += titleLayout.height + 5f
+
+            val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date())
+            val metaLayout = makeLayout("تاريخ إصدار الطلبية: $date", metaPaint, tableWidth.toInt())
+            canvas.save()
+            canvas.translate(margin, y)
+            metaLayout.draw(canvas)
+            canvas.restore()
+            y += metaLayout.height + 13f
+        } else {
+            val continued = makeLayout("طلبية مشتريات - متابعة", pharmacyPaint, tableWidth.toInt())
+            canvas.save()
+            canvas.translate(margin, y)
+            continued.draw(canvas)
+            canvas.restore()
+            y += continued.height + 12f
         }
-        if (pharmacyHeader.displayLines().isNotEmpty()) y += 4f
-        y += drawRtl("طلبية مشتريات", titlePaint, y) + 8f
-        y += drawRtl("التاريخ: " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date()), bodyPaint, y) + 8f
-        y += drawRtl("الصفحة: " + pageNumber, bodyPaint, y) + 12f
+        drawTableHeader()
     }
 
     try {
-        startPage()
+        startPage(firstPage = true)
+
         lines.forEachIndexed { index, line ->
             val quantity = line.quantity() ?: error("كمية غير صالحة في الطلبية.")
             val price = line.unitPrice() ?: error("سعر شراء غير صالح في الطلبية.")
             val lineTotal = line.total() ?: error("تعذر حساب إجمالي البند.")
-            val block = buildString {
-                append((index + 1).toString() + ". " + line.tradeName)
-                if (line.company.isNotBlank()) append(" - " + line.company)
-                append("\nالكمية: " + quantity + " علبة")
-                append(" | سعر العلبة: " + formatCurrencyV9(price, currencySymbol))
-                append("\nإجمالي البند: " + formatCurrencyV9(lineTotal.longValueExact(), currencySymbol))
+            require(lineTotal <= BigInteger.valueOf(Long.MAX_VALUE)) {
+                "إجمالي أحد الأصناف يتجاوز الحد المسموح."
             }
-            val blockLayout = StaticLayout.Builder.obtain(
-                block, 0, block.length, bodyPaint, (pageWidth - margin * 2).toInt()
-            ).setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
-                .setTextDirection(TextDirectionHeuristics.RTL)
-                .setIncludePad(false)
-                .build()
-            if (y + blockLayout.height + 18f > pageHeight - margin) {
+
+            val values = listOf(
+                formatCurrencyV9(lineTotal.toLong(), currencySymbol),
+                formatCurrencyV9(price, currencySymbol),
+                "$quantity علبة",
+                buildString {
+                    append(line.tradeName)
+                    if (line.company.isNotBlank()) append("\n\${line.company}")
+                },
+                (index + 1).toString()
+            )
+            val layouts = values.mapIndexed { column, value ->
+                makeLayout(value, bodyPaint, (columnWidths[column] - cellPadding * 2).toInt())
+            }
+            val rowHeight = (layouts.maxOfOrNull { it.height } ?: 0).toFloat() + rowPadding * 2
+            val availableBottom = pageHeight - 43f
+
+            if (y + rowHeight > availableBottom) {
+                drawFooter()
                 document.finishPage(page!!)
-                startPage()
+                startPage(firstPage = false)
             }
-            y += drawRtl(block, bodyPaint, y) + 18f
+
+            val canvas = page!!.canvas
+            val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (index % 2 == 0) cream else alternate
+            }
+            canvas.drawRect(margin, y, pageWidth - margin, y + rowHeight, background)
+
+            var x = margin
+            values.forEachIndexed { column, value ->
+                drawCell(
+                    canvas, value, x, y, columnWidths[column], rowHeight, bodyPaint,
+                    center = column == 2 || column == 4
+                )
+                x += columnWidths[column]
+            }
+
+            val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = divider
+                strokeWidth = 0.6f
+            }
+            canvas.drawLine(margin, y + rowHeight, pageWidth - margin, y + rowHeight, linePaint)
+            y += rowHeight
         }
-        if (y + 50f > pageHeight - margin) {
+
+        val totalSectionHeight = 62f
+        if (y + totalSectionHeight > pageHeight - 43f) {
+            drawFooter()
             document.finishPage(page!!)
-            startPage()
+            startPage(firstPage = false)
         }
-        y += 8f
-        y += drawRtl("الإجمالي الكلي: " + formatCurrencyV9(total, currencySymbol), titlePaint, y)
+
+        y += 13f
+        val totalBackground = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cream }
+        page!!.canvas.drawRoundRect(margin, y, pageWidth - margin, y + 42f, 7f, 7f, totalBackground)
+        drawCell(
+            page!!.canvas,
+            "الإجمالي الكلي: \${formatCurrencyV9(total, currencySymbol)}",
+            margin + 8f, y, tableWidth - 16f, 42f, totalPaint
+        )
+        drawFooter()
         document.finishPage(page!!)
 
         val file = File(context.cacheDir, "PurchaseOrderV9_" + System.currentTimeMillis() + ".pdf")
