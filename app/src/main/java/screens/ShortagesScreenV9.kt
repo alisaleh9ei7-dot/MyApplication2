@@ -687,7 +687,7 @@ private fun sharePurchaseOrderPdfV9(
                 "$quantity علبة",
                 buildString {
                     append(line.tradeName)
-                    if (line.company.isNotBlank()) append("\n\${line.company}")
+                    if (line.company.isNotBlank()) append("\n${line.company}")
                 },
                 (index + 1).toString()
             )
@@ -738,7 +738,7 @@ private fun sharePurchaseOrderPdfV9(
         page!!.canvas.drawRoundRect(margin, y, pageWidth - margin, y + 42f, 7f, 7f, totalBackground)
         drawCell(
             page!!.canvas,
-            "الإجمالي الكلي: \${formatCurrencyV9(total, currencySymbol)}",
+            "الإجمالي الكلي: ${formatCurrencyV9(total, currencySymbol)}",
             margin + 8f, y, tableWidth - 16f, 42f, totalPaint
         )
         drawFooter()
